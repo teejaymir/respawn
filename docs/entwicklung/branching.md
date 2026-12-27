@@ -182,7 +182,10 @@ Features geschnitten.
 ## Release erstellen
 
 1. Kurzen Freeze auf `develop` ankündigen. Ab jetzt werden nur noch Bugfixes gemergt.
-2. Stand abnehmen – bis es eine Testumgebung gibt im Dev-System auf dem Stand von `develop`.
+2. Stand abnehmen – bis es eine Testumgebung gibt im Dev-System auf dem Stand von `develop`. Dazu einmal eine neue Installation mit
+   den Dateien aus `deploy/` starten, wie unter
+   [Lokal bauen und ausprobieren](container-image.md#lokal-bauen-und-ausprobieren), und in `.env` nur ändern, was dort steht. Grund: In
+   `0.7.0` startete eine neue Installation nicht, weil eine Zeile der Vorlage auskommentiert war. Im Dev-System fällt das nicht auf.
 3. CHANGELOG per Pull Request in `develop` aktualisieren (Branch z. B. `feature/release-1-5-0`). Die
    Einträge ergeben sich aus den Commit-Titeln seit dem letzten Tag:
 
@@ -235,7 +238,8 @@ Für dringende Fixes der Produktion.
    ```
 
 2. Fix umsetzen und testen, den Eintrag für die Patch-Version in `CHANGELOG.md` ergänzen, Pull Request
-   gegen `main` öffnen, Review abwarten und mit Merge-Commit mergen.
+   gegen `main` öffnen, Review abwarten und mit Merge-Commit mergen. Ändert der Fix `deploy/`, vorher eine neue Installation damit
+   starten (wie beim [Release](#release-erstellen), Schritt 2).
 3. Patch-Version taggen, z. B. `v1.4.1`, beide Läufe abwarten und deployen (wie beim
    [Release](#release-erstellen), Schritte 5 und 6). Auch dieser Tag veröffentlicht sofort und endgültig, und kein Build von `develop` hat den Stand vorher
    geprüft: `check-private-data.sh` aus Schritt 5 nicht auslassen.

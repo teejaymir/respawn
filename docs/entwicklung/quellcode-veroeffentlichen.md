@@ -52,7 +52,8 @@ HOMELAB_REPOSITORY=git.example.org bash scripts/check-private-data.sh HEAD
 
 **Auf GitHub:**
 
-1. Leeres öffentliches Repository anlegen, ohne README und ohne Lizenz. Der erste Lauf füllt es.
+1. Leeres öffentliches Repository anlegen, ohne README und ohne Lizenz. Bietet GitHub ein Hash-Verfahren an, **SHA-1** wählen: Unser
+   Repository nutzt es, und Git überträgt nicht zwischen SHA-1 und SHA-256. Der erste Lauf füllt das Repository.
 2. Unter **Settings → Developer settings → Fine-grained tokens** ein Token nur für dieses Repository erstellen, mit dem Recht
    **Contents: Read and write**. Den Ablauf notieren, danach scheitert der Workflow bis zum neuen Token.
 3. Unter **Settings → Emails** die Noreply-Adresse nachsehen und mit `PUBLISH_AUTHOR_EMAIL` im Workflow vergleichen. Bei neueren Konten steht
@@ -81,7 +82,7 @@ Dateien, Skript und Workflow **aus dem Tag**. Liegt der Fehler darin, hilft nur 
 |---|---|
 | `private data: … in <Datei>` | Siehe [Private Angaben im Release](#private-angaben-im-release) |
 | `public repository not reachable or login refused`, `fetching from the public repository failed` | GitHub nicht erreichbar oder Token abgelaufen. Token bei Bedarf in Gitea erneuern, dann den Lauf wiederholen |
-| `push failed, v0.7.0 is not public so far` | Der Grund steht darüber. Bei fehlendem Schreibrecht das Token berichtigen und den Lauf wiederholen, nach einem Abbruch der Verbindung oder zwei Läufen zugleich nur wiederholen. Lehnt GitHub den Inhalt ab, ihn mit einer neuen Patch-Version korrigieren |
+| `push failed, v0.7.0 is not public so far` | Der Grund steht darüber. Bei fehlendem Schreibrecht das Token berichtigen und den Lauf wiederholen, nach einem Abbruch der Verbindung oder zwei Läufen zugleich nur wiederholen. Bei `the receiving end does not support this repository's hash algorithm` ist das Repository auf GitHub mit SHA-256 angelegt: löschen, mit SHA-1 [neu anlegen](#einmalig-einrichten), das Token dem neuen Repository zuordnen und den Lauf wiederholen. Lehnt GitHub den Inhalt ab, ihn mit einer neuen Patch-Version korrigieren |
 | `push failed and the public repository does not answer` | **Unklar, ob die Version öffentlich ist.** Auf GitHub nachsehen, ob es den Tag gibt, dann den Lauf wiederholen |
 | `PUBLISH_TOKEN missing`, `HOMELAB_REPOSITORY missing`, `HOMELAB_REPOSITORY must be only a host` | Secret oder Variable anlegen oder berichtigen, dann den Lauf wiederholen |
 | `commit … in the public repository is no release` | Siehe [Auf GitHub liegt ein fremder Commit](#auf-github-liegt-ein-fremder-commit) |

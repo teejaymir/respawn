@@ -11,6 +11,7 @@ mit ihrer Lösung.
 - [Health-Check /healthz](#health-check-healthz)
 - [Typische Fehler](#typische-fehler)
   - [POSTGRES_PASSWORD in .env setzen](#postgres_password-in-env-setzen)
+  - [Platzhalter statt Einstellung](#platzhalter-statt-einstellung)
   - [Image lässt sich nicht holen](#image-lässt-sich-nicht-holen)
   - [Datenbank nicht erreichbar](#datenbank-nicht-erreichbar)
   - [Datenbank stammt von einem anderen Migrationsstand](#datenbank-stammt-von-einem-anderen-migrationsstand)
@@ -94,6 +95,43 @@ Compose startet gar nicht, weil das Datenbank-Passwort fehlt.
 [Installation](installation.md#installation-mit-podman) und [Konfiguration](konfiguration.md). Der
 Befehl muss im Projektordner laufen, sonst findet Compose die Datei `.env` nicht.
 
+### Platzhalter statt Einstellung
+
+```
+level=ERROR msg="server stopped" err="APP_TRUSTED_PROXIES \"${APP_TRUSTED_PROXIES:-}\": netip.ParsePrefix(\"${APP_TRUSTED_PROXIES:-}\"): no '/'"
+```
+
+In `.env` fehlt eine Zeile der Vorlage, oder sie ist auskommentiert. podman-compose 1.3 (Debian 13) gibt dann den Platzhalter
+`${…}` aus `compose.yaml` wörtlich an den Container weiter, statt den Standard einzusetzen. Die App oder die Datenbank kann damit
+nichts anfangen und startet immer wieder neu. In der Vorlage der Version `0.7.0` war `APP_TRUSTED_PROXIES` auskommentiert.
+
+**Lösung:** Deine `.env` mit der [Vorlage](https://github.com/teejaymir/respawn/blob/main/deploy/.env.example) vergleichen und die
+fehlende Zeile ergänzen, ohne `#` davor. Ein leerer Wert (`APP_TRUSTED_PROXIES=`) bedeutet den Standard. Nur `RESPAWN_IMAGE` darf
+fehlen, und `POSTGRES_PASSWORD` braucht einen Wert. Danach die Container neu erzeugen:
+
+```sh
+podman compose up -d --force-recreate
+```
+
+Welche Zeile fehlt, zeigt das Log der App:
+
+| Im Log | Fehlende Zeile |
+|---|---|
+| eine Einstellung mit `${…}` als Wert | die genannte |
+| `APP_SECRET_KEY: must be 64 hex characters` | `APP_SECRET_KEY`. Steht sie da, ist ihr Wert falsch, siehe [Konfiguration](konfiguration.md#einstellungen-in-env). |
+| `database not reachable: … connection refused`, und `podman compose up -d` kehrt nicht zurück | `POSTGRES_USER`. Mit Strg+C abbrechen, dann die Zeile ergänzen. |
+| `database "respawn" does not exist` bei einer neuen Installation | `POSTGRES_DB`. Die Datenbank ist schon unter falschem Namen angelegt, siehe unten. |
+
+Fehlte `POSTGRES_DB` beim allerersten Start, legst du nach dem Neuerzeugen die richtige Datenbank noch an, hier mit den Namen aus
+der Vorlage. Die App findet sie beim nächsten Versuch von selbst, und unter `/setup` geht es weiter:
+
+```sh
+podman compose exec db createdb -U respawn respawn
+```
+
+Lief die Installation schon einmal, ist das der falsche Weg: Die App bekäme eine leere Datenbank. Dann hat sich `POSTGRES_DB`
+geändert, siehe [Datenbank nicht erreichbar](#datenbank-nicht-erreichbar).
+
 ### Image lässt sich nicht holen
 
 `podman compose up -d` oder `podman compose pull` bricht beim App-Image
@@ -118,8 +156,8 @@ Container neu und versucht es erneut). Die Ursache steht hinter `database not re
 | Ursache im Log | Lösung |
 |---|---|
 | `password authentication failed` | Das Passwort in `.env` passt nicht zur Datenbank. Häufig: Sonderzeichen oder URL-Kodierung (`%2F`) im Passwort, oder das Passwort wurde nach dem ersten Start in `.env` geändert. Siehe [Konfiguration → Datenbank-Passwort nachträglich ändern](konfiguration.md#datenbank-passwort-nachträglich-ändern). Bei einer frischen Installation ohne Daten geht es schneller: `podman compose down -v`, Passwort aus Buchstaben und Ziffern setzen, neu starten. |
-| `no such host` / `connection refused` | Der Datenbank-Container läuft nicht. `podman compose ps` und `podman compose logs db` prüfen, dann `podman compose up -d`. |
-| `database "…" does not exist` | `POSTGRES_DB` wurde nach dem ersten Start geändert. Alten Wert wieder eintragen. |
+| `no such host` / `connection refused` | Der Datenbank-Container läuft nicht. `podman compose ps` und `podman compose logs db` prüfen, dann `podman compose up -d`. Bei einer neuen Installation siehe [Platzhalter statt Einstellung](#platzhalter-statt-einstellung). |
+| `database "…" does not exist` | `POSTGRES_DB` wurde nach dem ersten Start geändert. Alten Wert wieder eintragen. Bei einer neuen Installation siehe [Platzhalter statt Einstellung](#platzhalter-statt-einstellung). |
 
 ### Datenbank stammt von einem anderen Migrationsstand
 

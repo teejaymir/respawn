@@ -20,7 +20,14 @@ Projektordner neben `compose.yaml` als `.env` speichern (Schritte unter
 [Installation](installation.md#installation-mit-podman)).
 
 Aufbau: eine Einstellung pro Zeile, `NAME=wert`, ohne Leerzeichen um das `=`. Zeilen mit `#` sind
-Kommentare. Die Datei enthält das Datenbank-Passwort – sie gehört nicht ins Git-Repository (sie steht
+Kommentare.
+
+> **Zeilen der Vorlage nicht löschen oder auskommentieren, sondern leer lassen** (`APP_TRUSTED_PROXIES=`). Fehlt eine Variable, gibt
+> podman-compose 1.3 (Debian 13) der App statt des Standards den Platzhalter aus `compose.yaml` weiter, und sie
+> [startet nicht](fehlersuche.md#platzhalter-statt-einstellung). Zwei Ausnahmen: `RESPAWN_IMAGE` darf auskommentiert bleiben, und
+> `POSTGRES_PASSWORD` braucht immer einen Wert.
+
+Die Datei enthält das Datenbank-Passwort – sie gehört nicht ins Git-Repository (sie steht
 in `.gitignore`) und sollte nur für dich lesbar sein:
 
 ```sh

@@ -140,7 +140,9 @@ curl -fL -o compose.yaml https://raw.githubusercontent.com/teejaymir/respawn/mai
 curl -fL -o .env https://raw.githubusercontent.com/teejaymir/respawn/main/deploy/.env.example
 ```
 
-`main` ist immer das neueste Release. Für eine bestimmte Version steht dort stattdessen ihr Tag, z. B. `v0.7.0`.
+`main` ist immer das neueste Release. Für eine bestimmte Version steht dort stattdessen ihr Tag, z. B. `v0.7.1`. Mit der Vorlage von
+`v0.7.0` startet die App unter podman-compose 1.3 nicht, siehe
+[Fehlersuche](fehlersuche.md#platzhalter-statt-einstellung).
 
 **3. Konfiguration anpassen**
 
@@ -196,7 +198,7 @@ level=WARN msg="no users yet – initial setup at /setup"
 level=INFO msg="server started" addr=:8080 env=production
 ```
 
-Getestet mit Podman: Holen des Images aus einer Registry und Start der Beispiel-Dateien.
+Getestet mit Podman 5.4 und podman-compose 1.3: Holen des Images von Docker Hub und Start der Beispiel-Dateien.
 
 Weiter mit der [Ersteinrichtung](#ersteinrichtung-der-erste-administrator).
 

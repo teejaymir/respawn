@@ -196,6 +196,8 @@ podman inspect respawn_app_1 --format '{{index .Config.Labels "org.opencontainer
 Ändert ein Release die Beispiel-Dateien (z. B. neue Variablen), steht das im CHANGELOG. Dann deine
 `compose.yaml` mit `compose.example.yaml` und deine `.env` mit `.env.example` aus dem Ordner
 [`deploy/`](https://github.com/teejaymir/respawn/tree/main/deploy) auf GitHub vergleichen und die Änderungen übernehmen.
+Neue Variablen immer in beide Dateien: Steht eine nur in `compose.yaml`, startet die App womöglich nicht
+([Platzhalter statt Einstellung](fehlersuche.md#platzhalter-statt-einstellung)).
 
 **3. Version wählen**
 

@@ -4,6 +4,16 @@ All changes to Respawn, by version. Versions follow [Semantic Versioning](https:
 how releases are made is described in [Branching and Releases](docs/entwicklung/branching.md). New entries
 are compiled at release time from the commit titles since the last tag.
 
+## [0.7.1] – 2026-12-27
+
+### Fixed
+
+- **A new installation did not start** with podman-compose 1.3 (Debian 13): the app stopped with
+  `APP_TRUSTED_PROXIES "${APP_TRUSTED_PROXIES:-}"`, because the line was commented out in `deploy/.env.example`. Whoever
+  sees this message adds the empty line `APP_TRUSTED_PROXIES=` to `.env` and runs `podman compose up -d --force-recreate`
+  ([Troubleshooting](docs/betrieb/fehlersuche.md#platzhalter-statt-einstellung)). The program itself is the same as in 0.7.0, a
+  running installation needs no change.
+
 ## [0.7.0] – 2026-12-27
 
 Respawn is open source: licensed under the AGPL-3.0, with the source code on GitHub and the image on Docker Hub.
@@ -411,4 +421,5 @@ First version under the branching concept. It covers everything that had been bu
 - **Wiki** under `docs/` for participants, Orga, operators and developers, with installation guide and
   screenshots
 
+[0.7.1]: https://github.com/teejaymir/respawn/tree/v0.7.1
 [0.7.0]: https://github.com/teejaymir/respawn/tree/v0.7.0
