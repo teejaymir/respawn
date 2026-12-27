@@ -1,0 +1,25 @@
+/*
+ * Admin → Sicherheit (package internal/security): tables of the active blocks and the incidents.
+ * Everything else uses the shared building blocks (components.css).
+ */
+
+/* Heading, explanation, filter and table of one part */
+.security-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+/* Columns with typed addresses, pages and blocked addresses: untrusted and possibly long without a
+   space, so they break anywhere instead of widening the table without end. The minimum keeps
+   usual e-mail addresses in one line; on a smartphone the table scrolls in its frame. */
+.security-table__input {
+  min-width: 14rem;
+  overflow-wrap: anywhere;
+}
+
+/* Networks and times are short and read badly in pieces, an IPv6 network in particular */
+.security-table__network,
+.security-table__time {
+  white-space: nowrap;
+}

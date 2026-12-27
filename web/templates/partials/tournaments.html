@@ -1,0 +1,524 @@
+{{/* Public fragments of the tournaments: card on the event page, section
+   "Teilnahme" and tournament bracket of the tournament page (tournament_bracket,
+   also used by the management). The fragments of the management are in
+   partials/tournaments_admin.html. */}}
+
+{{/* ---------- Event page ---------- */}}
+
+{{/* Card "Turniere" on the event page (events.eventTournamentsCard, only if
+   there are tournaments): for each tournament name with link, start, team size, teams,
+   costs and status; for eligible viewers the free tokens above it. */}}
+{{define "event_tournaments"}}
+<section class="card event-tournaments">
+  <h2 class="card__title">Turniere</h2>
+  {{if .HasTokenBalance}}<p class="event-tournaments__tokens">Deine Tokens: <strong>{{.FreeTokens}} von {{.MaxTokens}}</strong> frei</p>{{end}}
+  <ul class="event-tournaments__list">
+    {{range .Rows}}
+    <li class="event-tournaments__item">
+      <div class="event-tournaments__main">
+        <a class="event-tournaments__name" href="/events/{{$.EventID}}/tournaments/{{.ID}}">{{.Name}}</a>
+        <span class="event-tournaments__meta">{{.StartsAtLabel}} · {{.Version.TeamSizeLabel}} · {{.TeamCount}} / {{.MaxTeams}} Teams · {{.TokenCostLabel}}</span>
+      </div>
+      <span class="tag">{{.PublicStatusLabel}}</span>
+    </li>
+    {{end}}
+  </ul>
+</section>
+{{end}}
+
+{{/* ---------- Tournament page: participation ----------
+   Section "Teilnehmer" or "Teams" (tournaments.participationData). On top the
+   action of the viewer – or a short reason why it is not possible –,
+   below the teams with joining via team password (open teams), the password for the captain, leaving (own team)
+   and removing (captain). Every action returns the whole section anew;
+   hx-target and hx-swap are therefore on the outer element and apply to all
+   buttons in it. Forms with action also work without JavaScript
+   (redirect to the tournament page); withdrawing, leaving and removing need HTMX
+   (DELETE), like withdrawing from the event. */}}
+{{define "tournament_participation"}}
+{{$base := printf "/events/%d/tournaments/%d" .EventID .Tournament.ID}}
+{{$tournament := .Tournament}}
+<section id="tournament-participation" class="card tournament-participation"
+         hx-target="#tournament-participation" hx-swap="outerHTML">
+  <h2 class="card__title">{{if .IsSinglePlayer}}Teilnehmer{{else}}Teams{{end}} ({{$tournament.TeamCount}} / {{$tournament.MaxTeams}})</h2>
+
+  <div class="tournament-participation__actions">
+    {{if and .IsEntered .IsRegistrationOpen}}
+      {{if .IsSinglePlayer}}
+      <p class="tournament-participation__note">Du bist angemeldet.</p>
+      <button class="btn btn--ghost" type="button" hx-delete="{{$base}}/registration"
+              hx-confirm="Von „{{$tournament.Name}}“ abmelden? Die Tokens werden erstattet.">Abmelden</button>
+      {{else}}
+      <p class="tournament-participation__note">Du bist in einem Team{{if .IsCaptain}} und dessen Kapitän{{end}}.</p>
+      {{/* One place per action: the captain dissolves, every other member leaves (same route).
+           expected_role keeps an old page from dissolving the team after its member became captain */}}
+      {{if .CanDissolveTeam}}
+      <button class="btn btn--danger" type="button" hx-delete="{{$base}}/teams/{{.ViewerTeamID}}/members/{{.ViewerID}}"
+              hx-confirm="Team „{{.ViewerTeamLabel}}“ auflösen?{{if .OtherMemberCount}} {{.OtherMemberCount}} andere{{if eq .OtherMemberCount 1}}s Mitglied wird{{else}} Mitglieder werden{{end}} aus dem Team entfernt.{{end}} Alle Tokens werden erstattet.{{if .OtherMemberCount}} Um zu gehen, ohne das Team aufzulösen, mache zuerst jemand anderen zum Kapitän.{{end}}">Team auflösen</button>
+      {{else if .CanLeaveTeam}}
+      <button class="btn btn--ghost" type="button" hx-delete="{{$base}}/teams/{{.ViewerTeamID}}/members/{{.ViewerID}}?expected_role=member"
+              hx-confirm="Team „{{.ViewerTeamLabel}}“ verlassen? Deine Tokens werden erstattet.">Team verlassen</button>
+      {{end}}
+      {{end}}
+    {{else if .IsEntered}}
+      <p class="tournament-participation__note">Du bist dabei. Die Anmeldung ist geschlossen – zum Abmelden sprich die Orga an.</p>
+    {{else if .EntryBlockedReason}}
+      <p class="tournament-reason">{{.EntryBlockedReason}}</p>
+    {{else if not .IsLoggedIn}}
+            {{/* Without login: after logging in, back to the tournament page */}}
+      <a class="btn btn--primary" href="{{.LoginURL}}">Einloggen zum Anmelden</a>
+    {{else if .IsSinglePlayer}}
+      {{if .IsFull}}
+      <p class="tournament-reason">Turnier voll</p>
+      {{else}}
+      <form action="{{$base}}/registration" method="post" hx-post="{{$base}}/registration">
+        <button class="btn btn--primary" type="submit">Anmelden ({{$tournament.TokenCostLabel}})</button>
+      </form>
+      {{end}}
+    {{else if .IsFull}}
+      <p class="tournament-reason">Turnier voll – du kannst einem offenen Team beitreten.</p>
+    {{else}}
+      <form class="tournament-found-form" action="{{$base}}/teams" method="post" hx-post="{{$base}}/teams">
+        <div class="field{{if .Errors.name}} has-error{{end}}">
+          <label for="tournament-team-name">Team gründen <span class="optional">du wirst Kapitän</span></label>
+          <div class="tournament-found-form__row">
+            <input id="tournament-team-name" name="name" type="text" maxlength="40" required value="{{.TeamName}}" placeholder="Teamname">
+            <button class="btn btn--primary" type="submit">Team gründen ({{$tournament.TokenCostLabel}})</button>
+          </div>
+          {{with .Errors.name}}<p class="field__error">{{.}}</p>{{end}}
+        </div>
+      </form>
+    {{end}}
+  </div>
+
+  {{if .Teams}}
+  <ul class="tournament-teams">
+    {{range .Teams}}
+    {{$team := .}}
+    <li class="tournament-team{{if .IsViewerTeam}} is-viewer-team{{end}}">
+      <div class="tournament-team__header">
+        <span class="tournament-team__name">{{.Label}}</span>
+        {{if .IsViewerTeam}}<span class="tag">du</span>{{end}}
+        {{if .IsDisqualified}}<span class="tag tournament-match-admin__disqualified">disqualifiziert</span>{{end}}
+        {{if not $.IsSinglePlayer}}
+          {{if .IsComplete}}<span class="tag">vollständig</span>
+          {{else}}<span class="tag tournament-team__open">offen {{len .Members}}/{{$tournament.Version.TeamSize}}</span>{{end}}
+        {{end}}
+      </div>
+            {{/* Joining only with the team password that the captain passes on;
+         an error appears only at the field of the team where it occurred */}}
+      {{if and (not $.IsSinglePlayer) $.CanJoin (not .IsComplete)}}
+      {{$hasPasswordError := and (eq $.JoinTeamID .ID) $.Errors.team_password}}
+      <form class="tournament-join-form field{{if $hasPasswordError}} has-error{{end}}" action="{{$base}}/teams/{{.ID}}/members" method="post" hx-post="{{$base}}/teams/{{.ID}}/members">
+        <div class="tournament-join-form__row">
+          <input name="team_password" type="text" autocomplete="off" maxlength="{{$.TeamPasswordLength}}" placeholder="Team-Passwort"
+                 aria-label="Team-Passwort für {{.Label}}">
+          <button class="btn btn--small btn--primary" type="submit">Beitreten</button>
+        </div>
+        {{if $hasPasswordError}}<p class="field__error">{{$.Errors.team_password}}</p>{{end}}
+      </form>
+      {{end}}
+            {{/* The password is in the HTML only for the captain (flag from the server) */}}
+      {{if .IsPasswordVisible}}
+      <div class="tournament-team__password">
+        <p>Team-Passwort: <code class="tournament-password">{{.JoinPassword}}</code></p>
+        <p class="tournament-team__meta">Gib es deinen Mitspielern zum Beitreten.</p>
+        {{if .CanRegeneratePassword}}
+        <button class="btn btn--small btn--ghost" type="button" hx-post="{{$base}}/teams/{{.ID}}/password"
+                hx-confirm="Neues Team-Passwort erzeugen? Das alte gilt dann nicht mehr.">Neues Passwort</button>
+        {{end}}
+      </div>
+      {{end}}
+      {{if not $.IsSinglePlayer}}
+      <ul class="tournament-team__members">
+        {{range .Members}}
+        <li class="tournament-team__member">
+          <span>{{.Nickname}}{{if eq .UserID $team.CaptainUserID}} <span class="tag">Kapitän</span>{{end}}</span>
+          {{/* Own entry: no button here – leaving and dissolving are at the top of the section.
+             The buttons of one member stay together in a group (they wrap as a pair on narrow screens). */}}
+          {{if and (ne .UserID $team.CaptainUserID) (or $team.CanRemoveMembers $team.CanHandOverCaptain)}}
+          <span class="tournament-team__member-actions">
+          {{if $team.CanRemoveMembers}}
+          <button class="btn btn--small btn--ghost" type="button" hx-delete="{{$base}}/teams/{{$team.ID}}/members/{{.UserID}}"
+                  hx-confirm="{{.Nickname}} aus dem Team entfernen? Die Tokens werden erstattet.">Entfernen</button>
+          {{end}}
+          {{if $team.CanHandOverCaptain}}
+          <button class="btn btn--small btn--ghost" type="button" hx-post="{{$base}}/teams/{{$team.ID}}/captain" hx-vals='{"user_id": "{{.UserID}}"}'
+                  hx-confirm="{{.Nickname}} zum Kapitän von „{{$team.Label}}“ machen? Das Team-Passwort sieht dann nur noch {{.Nickname}}.">Zum Kapitän machen</button>
+          {{end}}
+          </span>
+          {{end}}
+        </li>
+        {{end}}
+      </ul>
+      {{end}}
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="empty-state">Noch niemand angemeldet.</p>
+  {{end}}
+</section>
+{{end}}
+
+{{/* ---------- Tournament page: bracket ----------
+   Tournament bracket without the orga's forms (tournaments.publicBracketData). If the
+   viewer is captain in open matches, above each match there is "Ergebnis
+   melden" (in the knockout bracket at most one, in groups several): points of their own team and the
+   opponent – the server assigns them to team 1/2. The form sends along which teams the page showed (team1_id,
+   team2_id in the order of the match): if the opponent has changed since then, the server saves nothing.
+   autocomplete="off", because Firefox otherwise refills the hidden fields after a reload. The IDs of the fields carry the
+   match ID so that they stay unique with several forms. In highscore, instead there is "Deine Werte": the
+   form "Wert einreichen" and the own submissions with status (and the reason for a rejection). After
+   reporting or submitting, the server returns the whole section anew. */}}
+{{define "tournament_public_bracket"}}
+<section id="tournament-bracket" class="card" hx-target="#tournament-bracket" hx-swap="outerHTML">
+  <h2 class="card__title">{{.Bracket.CardTitle}}</h2>
+  {{range .OwnMatches}}
+  {{$reportURL := printf "/events/%d/tournaments/%d/matches/%d/report" $.EventID $.TournamentID .MatchID}}
+  <div class="tournament-report">
+    <h3 class="tournament-report__title">Dein Spiel ({{.RoundLabel}}): {{.OwnLabel}} gegen {{.OpponentLabel}}</h3>
+    {{if .IsReported}}
+    <p class="tournament-report__note">Gemeldet{{with .ReportedByNickname}} von {{.}}{{end}}:
+      {{with .ReportedOwnScore}}{{.}}{{end}} : {{with .ReportedOpponentScore}}{{.}}{{end}} – wartet auf die Orga. Erneut melden überschreibt die Meldung.</p>
+    {{end}}
+    <form class="tournament-report__form" action="{{$reportURL}}" method="post" hx-post="{{$reportURL}}"
+          hx-disabled-elt="find button[type=submit]" autocomplete="off">
+      <input type="hidden" name="team1_id" value="{{.ExpectedTeams.Team1ID}}">
+      <input type="hidden" name="team2_id" value="{{.ExpectedTeams.Team2ID}}">
+      <div class="tournament-report__fields">
+        <div class="field{{if .Errors.own_score}} has-error{{end}}">
+          <label for="tournament-own-score-{{.MatchID}}">{{.OwnLabel}}</label>
+          <input id="tournament-own-score-{{.MatchID}}" name="own_score" type="number" min="0" max="999" required value="{{.OwnScoreValue}}">
+        </div>
+        <span class="tournament-report__separator" aria-hidden="true">:</span>
+        <div class="field{{if .Errors.opponent_score}} has-error{{end}}">
+          <label for="tournament-opponent-score-{{.MatchID}}">{{.OpponentLabel}}</label>
+          <input id="tournament-opponent-score-{{.MatchID}}" name="opponent_score" type="number" min="0" max="999" required value="{{.OpponentScoreValue}}">
+        </div>
+        <button class="btn btn--primary" type="submit">Ergebnis melden</button>
+      </div>
+      {{with .Errors.own_score}}<p class="field__error">{{.}}</p>{{else}}{{with .Errors.opponent_score}}<p class="field__error">{{.}}</p>{{end}}{{end}}
+    </form>
+  </div>
+  {{end}}
+    {{/* Highscore: the viewer's own values and – for the captain, as long as
+     submitting is allowed – the form "Wert einreichen" */}}
+  {{with .OwnHighscore}}
+  {{$submitURL := printf "/events/%d/tournaments/%d/highscores" $.EventID $.TournamentID}}
+  <div class="tournament-report tournament-highscore-own">
+    <h3 class="tournament-report__title">Deine Werte{{if not $.Bracket.Highscore.IsSinglePlayer}} (Team {{.TeamLabel}}){{end}}</h3>
+    {{if .CanSubmit}}
+    <form class="tournament-report__form" action="{{$submitURL}}" method="post" hx-post="{{$submitURL}}">
+      <div class="tournament-report__fields">
+        <div class="field{{if .Errors.score}} has-error{{end}}">
+          <label for="tournament-highscore-score">{{if .IsTime}}Zeit{{else}}Punkte{{end}}</label>
+          <input id="tournament-highscore-score" name="score" type="text" autocomplete="off" required
+                 placeholder="{{.ScorePlaceholder}}" value="{{.Values.Score}}">
+        </div>
+        <div class="field tournament-highscore-form__note{{if .Errors.note}} has-error{{end}}">
+          <label for="tournament-highscore-note">Hinweis <span class="optional">optional, z. B. Link zum Screenshot</span></label>
+          <input id="tournament-highscore-note" name="note" type="text" maxlength="300" value="{{.Values.Note}}">
+        </div>
+        <button class="btn btn--primary" type="submit">Wert einreichen</button>
+      </div>
+      {{with .Errors.score}}<p class="field__error">{{.}}</p>{{end}}
+      {{with .Errors.note}}<p class="field__error">{{.}}</p>{{end}}
+      <p class="tournament-highscore-own__hint">{{$isTimeScore := .IsTime}}{{with numberSeparators}}{{if $isTimeScore}}Zeit als Minuten:Sekunden{{.Decimal}}Millisekunden (1:23{{.Decimal}}456) oder nur Sekunden (45{{.Decimal}}120).{{else}}Punkte als ganze Zahl (12500 oder 12{{.Thousands}}500).{{end}}{{end}} Mehrere Versuche sind möglich – die Orga bestätigt, es zählt der beste bestätigte Wert.</p>
+    </form>
+    {{else if .IsDisqualified}}
+    <p class="tournament-reason">Dein Team ist disqualifiziert.</p>
+    {{else if not .IsSubmissionOpen}}
+    <p class="tournament-reason">Einreichen beendet</p>
+    {{else if not .IsCaptain}}
+    <p class="tournament-reason">Werte reicht euer Kapitän ein.</p>
+    {{end}}
+    {{if .Entries}}
+    {{template "tournament_highscore_entry_list" .EntryList}}
+    {{with .EntriesShownLimit}}<p class="field__hint">Ihr habt mehr eingereicht – angezeigt werden nur die neuesten {{.}}.</p>{{end}}
+    {{end}}
+  </div>
+  {{end}}
+  {{template "tournament_bracket" .Bracket}}
+</section>
+{{end}}
+
+{{/* Submissions of one team (tournaments.highscoreEntryList): public under "Deine Werte" and on the
+   team page of the orga – there with time and person of the check (IsReviewShown). */}}
+{{define "tournament_highscore_entry_list"}}
+<ul class="tournament-highscore-entries">
+  {{range .Entries}}
+  <li class="tournament-highscore-entry tournament-highscore-entry--{{.Status}}">
+    <span class="tournament-highscore-entry__value">{{.ValueLabel}}</span>
+    <span class="tag tournament-highscore-entry__status">{{.StatusLabel}}</span>
+    <span class="tournament-highscore-entry__meta">{{.SubmittedAtLabel}}{{with .SubmittedByNickname}} · {{.}}{{end}}{{if $.IsReviewShown}}{{with .ReviewedAtLabel}} · geprüft {{.}}{{end}}{{with .ReviewedByNickname}} von {{.}}{{end}}{{end}}</span>
+    {{with .Note}}<p class="tournament-highscore-entry__note">{{.}}</p>{{end}}
+    {{if or $.IsReviewShown (eq .Status "rejected")}}{{with .ReviewReason}}<p class="tournament-highscore-entry__reason">Begründung: {{.}}</p>{{end}}{{end}}
+  </li>
+  {{end}}
+</ul>
+{{end}}
+
+{{/* ---------- Bracket, groups, Swiss rounds and rankings ----------
+   Shown publicly and in the management area (IsAdmin adds the orga's actions through the locked
+   fragment admin_tournament_match_actions in tournaments_admin.html). */}}
+
+{{/* Placement at the end of the tournament (rank 1 to 3, []tournaments.PlacementView):
+   only when the tournament has ended, otherwise empty and without output. Public and in the admin. */}}
+{{define "tournament_placements"}}
+{{if .}}
+<ol class="tournament-placements" aria-label="Platzierung">
+  {{range .}}
+  <li class="tournament-placements__item tournament-placements__item--rank-{{.Rank}}">
+    <span class="tournament-placements__rank">{{.Rank}}.</span>
+    <span class="tournament-placements__team{{if .IsDisqualified}} is-disqualified{{end}}">{{.Label}}</span>
+  </li>
+  {{end}}
+</ol>
+{{end}}
+{{end}}
+
+{{/* Tournament bracket (tournaments.Bracket) – in the admin and on the public
+   tournament page. In group mode first the groups (fragment
+   tournament_groups), in the Swiss system the table and rounds (fragment tournament_swiss), then the
+   knockout round. One section per stage (double elimination: winners bracket,
+   losers bracket, grand final – with headings; single elimination only one,
+   without). Inside, one column per round (number via --tournament-rounds); the
+   matches of a column spread evenly over the height, so they stand
+   between their two predecessors. The bracket scrolls horizontally in its own
+   frame. Disqualified teams are struck through and marked "(disq.)", the note of the orga
+   is below the match. For byes, "Freilos" stands on the empty slot
+   (in the losers bracket that can also be slot 1),
+   a dropped rematch shows "nicht nötig". Only with IsAdmin do "Bestätigen" (adopts a message)
+   and the link "Verwalten" to the match page appear (also for byes – there for the note). */}}
+{{define "tournament_bracket"}}
+{{/* Highscore has no matches; the ranking comes in its own fragment */}}
+{{template "tournament_placements" .Placements}}
+{{with .Highscore}}{{template "tournament_highscores" .}}{{end}}
+{{with .GroupStage}}{{template "tournament_groups" $}}{{end}}
+{{with .SwissStage}}{{template "tournament_swiss" $}}{{end}}
+{{range .Sections}}
+<section class="tournament-bracket-section tournament-bracket-section--{{.Stage}}">
+{{with .Title}}<h3 class="tournament-bracket-section__title">{{.}}</h3>{{end}}
+<div class="tournament-bracket-frame">
+  <ol class="tournament-bracket" style="--tournament-rounds: {{.RoundCount}}">
+    {{range .Rounds}}
+    <li class="tournament-bracket__round">
+      <header class="tournament-bracket__round-header">
+        <h3 class="tournament-bracket__round-title">{{.Label}}</h3>
+        <p class="tournament-bracket__round-time">{{.StartsAtLabel}}</p>
+      </header>
+      <ol class="tournament-bracket__matches">
+        {{range .Matches}}
+        <li class="tournament-match tournament-match--{{.Status}}">
+          <div class="tournament-match__team{{if .IsTeam1Winner}} is-winner{{end}}{{with .Team1}}{{if .IsDisqualified}} is-disqualified{{end}}{{end}}">
+            <span class="tournament-match__name">{{with .Team1}}{{template "tournament_match_team_name" .}}{{else}}{{template "tournament_match_empty_slot" .}}{{end}}</span>
+            <span class="tournament-match__score">{{with .Score1}}{{.}}{{end}}</span>
+          </div>
+          <div class="tournament-match__team{{if .IsTeam2Winner}} is-winner{{end}}{{with .Team2}}{{if .IsDisqualified}} is-disqualified{{end}}{{end}}">
+            <span class="tournament-match__name">{{with .Team2}}{{template "tournament_match_team_name" .}}{{else}}{{template "tournament_match_empty_slot" .}}{{end}}</span>
+            <span class="tournament-match__score">{{with .Score2}}{{.}}{{end}}</span>
+          </div>
+          <p class="tournament-match__status">{{.StatusLabel}}{{if .HasReport}}{{with .ReportedByNickname}} von {{.}}{{end}}{{end}}</p>
+          {{with .Note}}<p class="tournament-match__note">{{.}}</p>{{end}}
+
+          {{if $.IsAdmin}}{{template "admin_tournament_match_actions" ($.MatchActions .)}}{{end}}
+        </li>
+        {{end}}
+      </ol>
+    </li>
+    {{end}}
+  </ol>
+</div>
+</section>
+{{end}}
+{{end}}
+
+{{/* Ranking of a highscore tournament (tournaments.HighscoreStage) – in the
+   admin and publicly. On top "Einreichen bis …" or "Einreichen beendet" (by the time, not only by the
+   status) and after the end the winner; below it the table in .table-wrap with the
+   classes of the tournament tables: rank, team or player, best value, time of the best value and number of
+   confirmed values (the last two hidden on smartphones). Disqualified teams
+   are missing (BuildHighscoreRanking). */}}
+{{define "tournament_highscores"}}
+<section class="tournament-highscores">
+  {{if .IsSubmissionOpen}}
+  <p class="tournament-highscores__deadline">Einreichen bis <strong>{{.SubmissionsEndLabel}}</strong></p>
+  {{else if .IsSubmissionOver}}
+  <p class="tournament-highscores__deadline">Einreichen beendet{{with .SubmissionsEndLabel}} ({{.}}){{end}}</p>
+  {{end}}
+  {{template "tournament_placements" .Placements}}
+  {{if .Rows}}
+  <div class="table-wrap">
+    <table class="table tournament-standings tournament-highscores__table">
+      <thead>
+        <tr>
+          <th class="tournament-standings__number">Rang</th>
+          <th class="tournament-standings__team-cell">{{if .IsSinglePlayer}}Spieler{{else}}Team{{end}}</th>
+          <th class="tournament-standings__number">Bestwert</th>
+          <th class="tournament-standings__number tournament-standings__detail">Zeitpunkt</th>
+          <th class="tournament-standings__number tournament-standings__detail" title="bestätigte Werte">Werte</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Rows}}
+        <tr class="table__row tournament-standings__row">
+          <td class="tournament-standings__number">{{.Rank}}</td>
+          <td class="tournament-standings__team-cell"><span class="tournament-standings__team">{{.Label}}</span></td>
+          <td class="tournament-standings__number tournament-standings__points">{{.BestValueLabel}}</td>
+          <td class="tournament-standings__number tournament-standings__detail">{{.SubmittedAtLabel}}</td>
+          <td class="tournament-standings__number tournament-standings__detail">{{.ConfirmedCount}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="empty-state">Noch kein bestätigter Wert.</p>
+  {{end}}
+  <p class="tournament-group__legend">Es zählt der beste bestätigte Wert ({{if .IsTime}}kürzeste Zeit{{else}}meiste Punkte{{end}}); bei Gleichstand steht vorn, wer ihn früher eingereicht hat.</p>
+</section>
+{{end}}
+
+{{/* Groups in group mode (tournaments.Bracket with GroupStage) – in the admin and
+   publicly. For each group the table (rank, team, matches, wins, draws,
+   losses, points, difference) in .table-wrap: teams that advance are marked
+   (.is-advancing, note below the table), disqualified ones flagged.
+   Below, the matches per round as a list (fragment tournament_round_matches).
+   Groups stand side by side if there is room (CSS). */}}
+{{define "tournament_groups"}}
+{{$bracket := .}}
+<div class="tournament-groups">
+  {{range .GroupStage.Groups}}
+  <section class="tournament-group">
+    <h3 class="tournament-group__title">Gruppe {{.Letter}}</h3>
+    <div class="table-wrap">
+      <table class="table tournament-standings">
+        <thead>
+          <tr>
+            <th class="tournament-standings__number">Rang</th>
+            <th class="tournament-standings__team-cell">Team</th>
+            <th class="tournament-standings__number" title="Spiele">Sp.</th>
+                        {{/* S/U/N is hidden by CSS on narrow screens */}}
+            <th class="tournament-standings__number tournament-standings__detail" title="Siege">S</th>
+            <th class="tournament-standings__number tournament-standings__detail" title="Unentschieden">U</th>
+            <th class="tournament-standings__number tournament-standings__detail" title="Niederlagen">N</th>
+            <th class="tournament-standings__number" title="Punkte">Pkt.</th>
+            <th class="tournament-standings__number" title="Punktedifferenz">Diff.</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Rows}}
+          <tr class="table__row tournament-standings__row{{if .IsAdvancing}} is-advancing{{end}}{{if .IsDisqualified}} is-disqualified{{end}}">
+            <td class="tournament-standings__number">{{.Rank}}</td>
+            <td class="tournament-standings__team-cell"><span class="tournament-standings__team">{{.Label}}</span>{{if .IsDisqualified}} <span class="tag tournament-match-admin__disqualified">disqualifiziert</span>{{end}}</td>
+            <td class="tournament-standings__number">{{.Played}}</td>
+            <td class="tournament-standings__number tournament-standings__detail">{{.Wins}}</td>
+            <td class="tournament-standings__number tournament-standings__detail">{{.Draws}}</td>
+            <td class="tournament-standings__number tournament-standings__detail">{{.Losses}}</td>
+            <td class="tournament-standings__number tournament-standings__points">{{.Points}}</td>
+            <td class="tournament-standings__number">{{.PointDifference}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    <p class="tournament-group__legend">Markiert: {{if eq $bracket.GroupStage.AdvancingPerGroup 1}}der Erste kommt{{else}}die besten {{$bracket.GroupStage.AdvancingPerGroup}} kommen{{end}} in die K.-o.-Runde.</p>
+
+    {{range .Rounds}}{{template "tournament_round_matches" ($bracket.RoundMatchList .)}}{{end}}
+  </section>
+  {{end}}
+</div>
+{{end}}
+
+{{/* Swiss system (tournaments.Bracket with SwissStage) – in the admin and
+   publicly. After the tournament ends without a knockout round, first "Sieger: …". The
+   table (rank, team, matches, wins, draws, losses, points,
+   Buchholz, difference) in .table-wrap: knockout places or the winner marked
+   (.is-advancing, note below the table), disqualified ones flagged.
+   Below, the rounds with their matches as a list (fragment
+   tournament_round_matches; bye as "Freilos"), side by side if there is room
+   (CSS). */}}
+{{define "tournament_swiss"}}
+{{$bracket := .}}
+{{with .SwissStage}}
+<section class="tournament-swiss">
+  {{if .Rows}}
+  <div class="table-wrap">
+    <table class="table tournament-standings">
+      <thead>
+        <tr>
+          <th class="tournament-standings__number">Rang</th>
+          <th class="tournament-standings__team-cell">Team</th>
+          <th class="tournament-standings__number" title="Spiele">Sp.</th>
+                    {{/* S/U/N – and, because of the extra Buchholz column, also Diff.
+             is hidden by CSS on narrow screens; the rank shows the tiebreak anyway */}}
+          <th class="tournament-standings__number tournament-standings__detail" title="Siege">S</th>
+          <th class="tournament-standings__number tournament-standings__detail" title="Unentschieden">U</th>
+          <th class="tournament-standings__number tournament-standings__detail" title="Niederlagen">N</th>
+          <th class="tournament-standings__number" title="Punkte">Pkt.</th>
+          <th class="tournament-standings__number" title="Buchholz: Summe der Punkte der Gegner">Buchh.</th>
+          <th class="tournament-standings__number tournament-standings__detail" title="Punktedifferenz">Diff.</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Rows}}
+        <tr class="table__row tournament-standings__row{{if .IsAdvancing}} is-advancing{{end}}{{if .IsDisqualified}} is-disqualified{{end}}">
+          <td class="tournament-standings__number">{{.Rank}}</td>
+          <td class="tournament-standings__team-cell"><span class="tournament-standings__team">{{.Label}}</span>{{if .IsDisqualified}} <span class="tag tournament-match-admin__disqualified">disqualifiziert</span>{{end}}</td>
+          <td class="tournament-standings__number">{{.Played}}</td>
+          <td class="tournament-standings__number tournament-standings__detail">{{.Wins}}</td>
+          <td class="tournament-standings__number tournament-standings__detail">{{.Draws}}</td>
+          <td class="tournament-standings__number tournament-standings__detail">{{.Losses}}</td>
+          <td class="tournament-standings__number tournament-standings__points">{{.Points}}</td>
+          <td class="tournament-standings__number">{{.Buchholz}}</td>
+          <td class="tournament-standings__number tournament-standings__detail">{{.PointDifference}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  <p class="tournament-group__legend">{{.RoundCount}} {{if eq .RoundCount 1}}Runde{{else}}Runden{{end}}{{if .PlayoffTeamCount}} · Markiert: die besten {{.PlayoffTeamCount}} kommen in die K.-o.-Runde.{{else}} · Am Ende entscheidet die Tabelle.{{end}} Gleichstand: Buchholz (Punkte der Gegner), dann Differenz.</p>
+  {{end}}
+
+  <div class="tournament-swiss__rounds">
+    {{range .Rounds}}{{template "tournament_round_matches" ($bracket.RoundMatchList .)}}{{end}}
+  </div>
+</section>
+{{end}}
+{{end}}
+
+{{/* One round as a list (tournaments.RoundMatchList) – group rounds and
+   Swiss rounds: heading with the start, below it the matches with result,
+   status and note. A bye has only team 1; the empty slot shows
+   "Freilos". Only with IsAdmin "Bestätigen" (adopt message, replaces
+   #tournament-bracket) and "Verwalten". */}}
+{{define "tournament_round_matches"}}
+{{$list := .}}
+<div class="tournament-group__round">
+  <h4 class="tournament-group__round-title">{{.Round.Label}} <span class="tournament-group__round-time">{{.Round.StartsAtLabel}}</span></h4>
+  <ul class="tournament-group__matches">
+    {{range .Round.Matches}}
+    <li class="tournament-group-match tournament-group-match--{{.Status}}">
+      <div class="tournament-group-match__pairing">
+        <span class="tournament-group-match__team{{if .IsTeam1Winner}} is-winner{{end}}{{with .Team1}}{{if .IsDisqualified}} is-disqualified{{end}}{{end}}">{{with .Team1}}{{template "tournament_match_team_name" .}}{{end}}</span>
+        <span class="tournament-group-match__score">{{if and .Score1 .Score2}}{{.Score1}} : {{.Score2}}{{else}}–{{end}}</span>
+        <span class="tournament-group-match__team tournament-group-match__team--second{{if .IsTeam2Winner}} is-winner{{end}}{{with .Team2}}{{if .IsDisqualified}} is-disqualified{{end}}{{end}}">{{with .Team2}}{{template "tournament_match_team_name" .}}{{else}}{{template "tournament_match_empty_slot" .}}{{end}}</span>
+      </div>
+      <p class="tournament-group-match__status">{{.StatusLabel}}{{if .HasReport}}{{with .ReportedByNickname}} von {{.}}{{end}}{{end}}</p>
+      {{with .Note}}<p class="tournament-match__note">{{.}}</p>{{end}}
+      {{if $list.IsAdmin}}{{template "admin_tournament_match_actions" ($list.MatchActions .)}}{{end}}
+    </li>
+    {{end}}
+  </ul>
+</div>
+{{end}}
+
+{{/* Empty slot of a match in the bracket (tournaments.BracketMatch): "Freilos"
+   for a bye, "–" for a dropped rematch, otherwise "offen" (waiting for a
+   team). */}}
+{{define "tournament_match_empty_slot"}}<span class="text-muted">{{if eq .Status "bye"}}Freilos{{else if eq .Status "skipped"}}–{{else}}offen{{end}}</span>{{end}}
+
+{{/* Name of a team in the bracket (tournaments.TeamRef): disqualified ones
+   struck through (CSS via .is-disqualified on the team) with a visible addition. */}}
+{{define "tournament_match_team_name"}}<span class="tournament-match__label">{{.Label}}</span>{{if .IsDisqualified}} <span class="tournament-match__disqualified" title="disqualifiziert">(disq.)</span>{{end}}{{end}}

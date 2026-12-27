@@ -1,0 +1,299 @@
+{{/* Fragments of the event management: form and list of the registered participants. */}}
+
+{{/* Form for name, period, registration rules, tournament settings,
+   location and seating plan (events.formData). On errors
+   HTMX replaces the form; after saving it goes to the event's page. */}}
+{{define "admin_event_form"}}
+{{$action := "/management/events"}}{{if not .IsNew}}{{$action = printf "/management/events/%d" .Event.ID}}{{end}}
+<form id="event-form" class="card form" action="{{$action}}" method="post"{{if not .IsNew}} autocomplete="off"{{end}}
+      hx-post="{{$action}}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+  {{if not .IsNew}}{{template "form_version" .FormVersion}}{{end}}
+  <div class="field{{if .Errors.name}} has-error{{end}}">
+    <label for="event-name">Name</label>
+    <input id="event-name" name="name" type="text" maxlength="200" required
+           value="{{.Name}}" placeholder="z. B. Respawn 2027">
+    {{with .Errors.name}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <div class="form__grid">
+    <div class="field{{if .Errors.starts_at}} has-error{{end}}">
+      <label for="event-starts-at">Beginn</label>
+      <input id="event-starts-at" name="starts_at" type="datetime-local" required value="{{.StartsAtValue}}">
+      {{with .Errors.starts_at}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.ends_at}} has-error{{end}}">
+      <label for="event-ends-at">Ende</label>
+      <input id="event-ends-at" name="ends_at" type="datetime-local" required value="{{.EndsAtValue}}">
+      {{with .Errors.ends_at}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </div>
+  <div class="form__grid">
+    <div class="field{{if .Errors.max_participants}} has-error{{end}}">
+      <label for="event-max-participants">Max. Teilnehmer</label>
+      <input id="event-max-participants" name="max_participants" type="number" min="1" max="10000" required value="{{.MaxParticipantsValue}}">
+      {{with .Errors.max_participants}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.min_age}} has-error{{end}}">
+      <label for="event-min-age">Mindestalter</label>
+      <input id="event-min-age" name="min_age" type="number" min="0" max="99" required value="{{.MinAgeValue}}">
+      {{with .Errors.min_age}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.registration_opens_at}} has-error{{end}}">
+      <label for="event-registration-opens-at">Anmeldung ab <span class="optional">optional</span></label>
+      <input id="event-registration-opens-at" name="registration_opens_at" type="datetime-local" value="{{.RegistrationOpensAtValue}}">
+      {{with .Errors.registration_opens_at}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </div>
+  <p class="field__hint">Zeitzone: {{.TimeZoneName}}. Ohne Anmeldebeginn ist die Anmeldung sofort offen; sie endet mit dem Event.</p>
+
+    {{/* Entry fee in euros (text, so "25,50" works on every keyboard); empty = free.
+     Registered participants pay it online once PayPal is set up (Admin → PayPal). */}}
+  <div class="form__grid">
+    <div class="field{{if .Errors.entry_fee}} has-error{{end}}">
+      <label for="event-entry-fee">Eintritt in € <span class="optional">optional</span></label>
+      <input id="event-entry-fee" name="entry_fee" type="text" inputmode="decimal" maxlength="12"
+             placeholder="0,00" value="{{.EntryFeeValue}}">
+      {{with .Errors.entry_fee}}<p class="field__error">{{.}}</p>{{end}}
+      <p class="field__hint">Leer oder 0 = Eintritt frei. Mit eingerichtetem PayPal zahlen Angemeldete online und gelten danach als bezahlt.</p>
+    </div>
+  </div>
+
+    {{/* Visibility (internal/eventaccess): a restricted event exists only for the holders of the
+     ticked roles, for registered people and for the event management. The roles show while
+     the box is ticked (CSS, events.css). */}}
+  <fieldset class="form__section event-visibility" id="event-visibility">
+    <legend>Sichtbarkeit</legend>
+    <label class="checkbox">
+      <input name="is_restricted" type="checkbox" value="1"{{if .IsRestricted}} checked{{end}}>
+      Nur für bestimmte Rollen sichtbar
+    </label>
+    <div class="event-visibility__roles">
+      <div class="option-grid">
+        {{range .RoleOptions}}
+        <label class="option" style="--role-color: {{.Color}}">
+          <input type="checkbox" name="visible_role_ids" value="{{.ID}}"{{if .IsChecked}} checked{{end}}>
+          <span class="option__body"><span class="option__title"><span class="role-dot"></span>{{.Name}}</span></span>
+        </label>
+        {{end}}
+      </div>
+      <p class="field__hint">Für alle anderen gibt es das Event nicht: Es steht in keiner Liste, und seine Adresse meldet „nicht gefunden“. Angemeldete sehen es immer, ebenso die Event-Verwaltung und der Check-in – auch wenn du keine Rolle auswählst.</p>
+    </div>
+    {{with .Errors.visible_role_ids}}<p class="field__error">{{.}}</p>{{end}}
+  </fieldset>
+
+    {{/* Tournaments: token budget per person in the event and whether the orga may play.
+     The checkbox only sends a value when ticked – if it is missing, it is off. */}}
+  <div class="form__grid">
+    <div class="field{{if .Errors.max_tournament_tokens}} has-error{{end}}">
+      <label for="event-max-tournament-tokens">Tokens pro Person</label>
+      <input id="event-max-tournament-tokens" name="max_tournament_tokens" type="number" min="0" max="1000" required value="{{.MaxTournamentTokensValue}}">
+      {{with .Errors.max_tournament_tokens}}<p class="field__error">{{.}}</p>{{end}}
+      <p class="field__hint">So viele Tokens darf jede Person bei diesem Event für Turniere ausgeben.</p>
+    </div>
+    <div class="field">
+      <label class="checkbox">
+        <input name="can_orga_join_tournaments" type="checkbox" value="1"{{if .CanOrgaJoinTournaments}} checked{{end}}>
+        Orga darf an Turnieren teilnehmen
+      </label>
+      <p class="field__hint">Ausschalten entfernt die Orga aus Turnieren in der Anmeldephase (Tokens erstattet).</p>
+    </div>
+  </div>
+
+    {{/* Location and seating plan (both optional). When the location changes, HTMX
+     loads the seating plans of this location into the second select (only the <option>s);
+     for GET, HTMX sends the value of the triggering select (name="location_id").
+     hx-disabled-elt="unset": it would inherit the lock of the submit button from the form. */}}
+  <div class="form__grid">
+    <div class="field{{if .Errors.location_id}} has-error{{end}}">
+      <label for="event-location">Location <span class="optional">optional</span></label>
+      <select id="event-location" name="location_id"
+              hx-get="/management/events/seating-plan-options" hx-trigger="change"
+              hx-target="#event-seating-plan" hx-swap="innerHTML" hx-disabled-elt="unset">
+        <option value="">– keine –</option>
+        {{range .LocationOptions}}<option value="{{.ID}}"{{if eq .ID $.SelectedLocationID}} selected{{end}}>{{.Name}}</option>{{end}}
+      </select>
+      {{with .Errors.location_id}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.seating_plan_id}} has-error{{end}}">
+      <label for="event-seating-plan">Sitzplan <span class="optional">optional</span></label>
+      <select id="event-seating-plan" name="seating_plan_id">
+        {{template "admin_event_seating_plan_options" .SeatingPlanChoice}}
+      </select>
+      {{with .Errors.seating_plan_id}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </div>
+
+    {{/* Seat selection (internal/seats): paid participants pick their seat themselves within
+     the window; empty "Platzwahl ab" = off. The orga assigns seats at any time. */}}
+  <div class="form__grid">
+    <div class="field{{if .Errors.seat_reservation_opens_at}} has-error{{end}}">
+      <label for="event-seat-reservation-opens-at">Platzwahl ab <span class="optional">optional</span></label>
+      <input id="event-seat-reservation-opens-at" name="seat_reservation_opens_at" type="datetime-local" value="{{.SeatReservationOpensAtValue}}">
+      {{with .Errors.seat_reservation_opens_at}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.seat_reservation_closes_at}} has-error{{end}}">
+      <label for="event-seat-reservation-closes-at">Platzwahl bis <span class="optional">optional</span></label>
+      <input id="event-seat-reservation-closes-at" name="seat_reservation_closes_at" type="datetime-local" value="{{.SeatReservationClosesAtValue}}">
+      {{with .Errors.seat_reservation_closes_at}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </div>
+  <p class="field__hint">Nur mit Sitzplan. Ab „Platzwahl ab“ wählen bezahlte Teilnehmer ihren Platz selbst, bis „Platzwahl bis“ (leer = bis zum Event-Ende). Ohne „Platzwahl ab“ vergibt nur die Orga die Plätze. Den Sitzplan wechseln geht erst, wenn keine Plätze mehr reserviert oder gesperrt sind.</p>
+
+  <div class="form__actions">
+    {{if not .IsNew}}
+    <a class="btn btn--ghost" href="/management/events/{{.Event.ID}}">Abbrechen</a>
+    {{end}}
+    <button class="btn btn--primary" type="submit">{{if .IsNew}}Anlegen{{else}}Speichern{{end}}</button>
+  </div>
+</form>
+{{end}}
+
+{{/* Options of the seating plan select (events.seatingPlanOptionsData): "– keiner –"
+   and the seating plans of the selected location. Part of the form and fetched via
+   GET /management/events/seating-plan-options when the location changes. */}}
+{{define "admin_event_seating_plan_options"}}
+<option value="">– keiner –</option>
+{{range .Options}}<option value="{{.ID}}"{{if eq .ID $.SelectedID}} selected{{end}}>{{.Name}}</option>{{end}}
+{{end}}
+
+{{/* Participant list of an event (events.attendeesData): summary, filter as in the user
+   list (search + status, HTMX replaces only the result table and writes the filter
+   into the address), below it "Teilnehmer anmelden". After changing the status, withdrawing and
+   registering, the server returns the whole section anew – so the counts stay correct. */}}
+{{define "admin_event_attendees"}}
+<section id="event-attendees" class="card">
+  <h2 class="card__title">Teilnehmer</h2>
+  <p class="attendee-summary">
+    Bezahlt {{.PaidCount}} / {{.Event.MaxParticipants}} · Angemeldet {{.RegisteredCount}} · Orga {{.OrgaCount}}
+    {{- if .IsOverbooked}} <span class="tag">überbucht</span>{{end}}
+  </p>
+
+  <form class="toolbar" action="/management/events/{{.Event.ID}}" method="get" role="search"
+        hx-get="/management/events/{{.Event.ID}}" hx-trigger="input delay:300ms, submit"
+        hx-target="#attendee-results" hx-push-url="true">
+    <input class="toolbar__search" type="search" name="q" value="{{.Query}}"
+           placeholder="Nickname, Name, Clan oder E-Mail …" aria-label="Teilnehmer suchen">
+    <select name="status" aria-label="Nach Status filtern">
+      <option value="">Alle Status</option>
+      {{range .StatusOptions}}<option value="{{.Value}}"{{if eq .Value $.StatusFilter}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+    <noscript><button class="btn" type="submit">Filtern</button></noscript>
+  </form>
+
+  <div id="attendee-results">{{template "admin_event_attendee_results" .}}</div>
+
+    {{/* Registering by the orga: search returns hits (admin_event_candidates) */}}
+  <div class="search-add">
+    <h3 class="search-add__title">Teilnehmer anmelden</h3>
+    <input type="search" name="q" placeholder="Nickname, Name oder E-Mail …" aria-label="Nutzer zum Anmelden suchen"
+           hx-get="/management/events/{{.Event.ID}}/attendees/candidates" hx-trigger="input changed delay:300ms, search"
+           hx-target="#event-candidates">
+    <div id="event-candidates"></div>
+  </div>
+</section>
+{{end}}
+
+{{/* Result table of the participant list (events.attendeesData). The links
+   for changing carry the current filter (FilterQuery) so that the list stays filtered
+   afterwards. The status select submits immediately on change
+   (HTMX takes its value because it has a name). A row with a PayPal payment (.Share) shows
+   a badge; "Erstatten" only with payments.refund (.CanRefund) and a completed payment.
+   Removing or changing the status of such a row asks first, because the money is not
+   refunded on its own. */}}
+{{define "admin_event_attendee_results"}}
+<p class="results-meta">{{.Total}} Anmeldungen</p>
+{{if .Rows}}
+<div class="table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Teilnehmer</th>
+        <th>Alter</th>
+        <th>Status</th>
+        {{if .Event.SeatingPlanID}}<th>Platz</th>{{end}}
+        <th>E-Mail</th>
+        <th>Angemeldet am</th>
+        <th><span class="visually-hidden">Aktionen</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range $index, $row := .Rows}}
+      <tr{{if not .IsActive}} class="is-inactive"{{end}}>
+        <td class="text-muted">{{add $index (add $.Offset 1)}}</td>
+        <td>
+          {{.Nickname}}
+          <span class="table__secondary">{{.FullName}}{{with .Clan}} · {{.}}{{end}}{{if not .IsActive}} · gesperrt{{end}}</span>
+        </td>
+        <td>{{if .HasNoAge}}–{{else}}{{.AgeAtStart}}{{end}}{{if .IsUnderage}} <span class="tag">unter {{$.Event.MinAge}}</span>{{end}}</td>
+        <td>
+          <select class="attendee-status" name="status" aria-label="Status von {{.Nickname}}"
+                  hx-post="/management/events/{{$.Event.ID}}/attendees/{{.UserID}}/status?{{$.FilterQuery}}" hx-trigger="change"
+                  hx-target="#event-attendees" hx-swap="outerHTML"
+                  {{- if .Share}} hx-confirm="Status von {{.Nickname}} ändern? {{.Nickname}} hat per PayPal bezahlt{{template "attendee_paid_by_note" .}}. Die Zahlung wird nicht automatisch erstattet."{{end}}>
+            {{range $.StatusOptions}}<option value="{{.Value}}"{{if eq .Value $row.Status}} selected{{end}}>{{.Label}}</option>{{end}}
+          </select>
+          {{with .Share}}
+          {{if .IsCompleted}}<span class="badge attendee-payment">PayPal {{formatEuro .AmountCents}}{{if $row.IsPaidByOther}} · {{if $row.IsPayerDeleted}}von gelöschtem Konto{{else}}von <span class="attendee-payment__payer">{{.PayerNickname}}</span>{{end}}{{end}}</span>
+          {{else}}<span class="badge badge--muted attendee-payment">PayPal prüft noch</span>{{end}}
+          {{end}}
+        </td>
+        {{if $.Event.SeatingPlanID}}<td>{{with .SeatLabel}}{{.}}{{else}}<span class="text-muted">–</span>{{end}}</td>{{end}}
+        <td>{{email .Email}}</td>
+        <td>{{formatDate .CreatedAt}}</td>
+        <td class="table__actions">
+          {{if and $.CanRefund .Share}}{{if .Share.IsCompleted}}
+          <button class="btn btn--small" type="button"
+                  hx-post="/management/events/{{$.Event.ID}}/attendees/{{.UserID}}/refund?{{$.FilterQuery}}"
+                  hx-target="#event-attendees" hx-swap="outerHTML"
+                  hx-confirm="{{formatEuro .Share.AmountCents}} an {{.Nickname}} per PayPal erstatten?{{if .IsPaidByOther}} Das Geld geht an {{if .IsPayerDeleted}}den Zahler (Konto gelöscht){{else}}{{.Share.PayerNickname}}{{end}} zurück.{{end}} Der Status wird auf angemeldet gesetzt.{{template "refund_amount_warning" .Share.HasUnexpectedAmount}}">Erstatten</button>
+          {{end}}{{end}}
+          <button class="btn btn--small btn--danger" type="button"
+                  hx-delete="/management/events/{{$.Event.ID}}/attendees/{{.UserID}}?{{$.FilterQuery}}"
+                  hx-target="#event-attendees" hx-swap="outerHTML"
+                  hx-confirm="{{.Nickname}} von „{{$.Event.Name}}“ abmelden?{{if .Share}} {{.Nickname}} hat per PayPal bezahlt{{template "attendee_paid_by_note" .}}. Die Zahlung wird nicht automatisch erstattet.{{end}}">Abmelden</button>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{template "pagination" (paginationInto .Pagination "#attendee-results")}}
+{{else if or .Query .StatusFilter}}
+<p class="empty-state">Keine Teilnehmer gefunden.</p>
+{{else}}
+<p class="empty-state">Noch niemand angemeldet.</p>
+{{end}}
+{{end}}
+
+{{/* Hits of the search "Teilnehmer anmelden" (events.candidatesData): active
+   users who are not yet registered. When registering, the orga bypasses
+   the minimum age, participant limit and registration start. */}}
+{{define "admin_event_candidates"}}
+{{if .Candidates}}
+<ul class="search-hits">
+  {{range .Candidates}}
+  <li class="search-hits__item">
+    <span class="search-hits__name">
+      {{.Nickname}}
+      <span class="table__secondary">{{.FullName}} · {{.Email}}</span>
+    </span>
+    <form class="search-hits__form" hx-post="/management/events/{{$.Event.ID}}/attendees"
+          hx-target="#event-attendees" hx-swap="outerHTML">
+      <input type="hidden" name="user_id" value="{{.ID}}">
+      <select name="status" aria-label="Status für {{.Nickname}}">
+        {{range $.StatusOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}
+      </select>
+      <button class="btn btn--small btn--primary" type="submit">Anmelden</button>
+    </form>
+  </li>
+  {{end}}
+</ul>
+{{else if .Query}}
+<p class="empty-state">Niemand gefunden.</p>
+{{end}}
+{{end}}
+
+{{/* Note for the confirmation dialogs of a participant row (events.attendeeRow): who paid the
+   participant's completed PayPal share, when somebody else did and the account still exists. */}}
+{{define "attendee_paid_by_note"}}{{if and .IsPaidByOther .Share.IsCompleted}}{{with .Share.PayerNickname}} (bezahlt von {{.}}){{end}}{{end}}{{end}}

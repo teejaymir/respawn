@@ -1,0 +1,48 @@
+{{/* GET /management/support – support tickets of the orga: tabs with counts, filters and search;
+   the filter form replaces only the results via HTMX. Data: support.ticketListData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <header class="admin__header">
+      <h1 class="page-title">Support-Tickets</h1>
+      <div class="admin__header-actions">
+        <a class="btn" href="/management/support-categories">Kategorien</a>
+      </div>
+    </header>
+
+    {{/* The tab as a hidden field, so that filters and search stay in the selected tab */}}
+    <form class="support-filters" action="/management/support" method="get" role="search"
+          hx-get="/management/support" hx-trigger="input delay:300ms, submit"
+          hx-target="#support-results" hx-push-url="true">
+      <input type="hidden" name="view" value="{{.Filter.View}}">
+      <input class="toolbar__search support-filters__search" type="search" name="q" value="{{.Filter.Query}}"
+             placeholder="Betreff, Nutzer oder #Nummer …" aria-label="Tickets suchen">
+      <select name="category" aria-label="Kategorie">
+        <option value="">Alle Kategorien</option>
+        {{range .Categories}}
+        <option value="{{.ID}}"{{if eq .ID $.Data.Filter.CategoryID}} selected{{end}}>{{.Name}}</option>
+        {{end}}
+      </select>
+      <select name="event" aria-label="Event">
+        <option value="">Alle Events</option>
+        {{range .Events}}
+        <option value="{{.ID}}"{{if eq .ID $.Data.Filter.EventID}} selected{{end}}>{{.Name}}</option>
+        {{end}}
+      </select>
+      <select name="assignee" aria-label="Zuständig">
+        <option value="">Alle Zuständigen</option>
+        <option value="none"{{if eq .Filter.Assignee "none"}} selected{{end}}>Nicht zugewiesen</option>
+        {{range .Assignees}}
+        <option value="{{.ID}}"{{if eq (print .ID) $.Data.Filter.Assignee}} selected{{end}}>{{.Nickname}}</option>
+        {{end}}
+      </select>
+      <noscript><button class="btn" type="submit">Filtern</button></noscript>
+    </form>
+
+    <div id="support-results">{{template "admin_support_results" .}}</div>
+    {{end}}
+  </section>
+</div>
+{{end}}

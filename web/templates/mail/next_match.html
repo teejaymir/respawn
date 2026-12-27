@@ -1,0 +1,11 @@
+{{/* Notification mail: the next match begins (internal/notifications, kind next_match), HTML part.
+   Data: notifications.TournamentEmailData (Match always set). */}}
+{{define "content"}}
+<p style="{{template "mail_style_paragraph_compact"}}">Hallo,</p>
+<p style="{{template "mail_style_paragraph"}}">dein nächstes Spiel im Turnier <strong>{{.Data.Tournament}}</strong>: <strong>{{.Data.Match.Team}}</strong> gegen <strong>{{.Data.Match.Opponent}}</strong> ({{.Data.Match.Label}}), ab {{.Data.Match.StartsAt}}.</p>
+{{- if .Data.Match.Note}}
+<p class="mail-quote" style="{{template "mail_style_quote"}}">Hinweis der Orga: {{.Data.Match.Note}}</p>
+{{- end}}
+<p style="{{template "mail_style_paragraph"}}"><a class="mail-button" href="{{.Data.Link}}" style="{{template "mail_style_button"}}">Zum Turnier</a></p>
+<p class="mail-muted" style="{{template "mail_style_paragraph_last"}}{{template "mail_style_muted"}}">Link: <a class="mail-link" href="{{.Data.Link}}" style="{{template "mail_style_link"}}{{template "mail_style_long_url"}}">{{.Data.Link}}</a></p>
+{{end}}

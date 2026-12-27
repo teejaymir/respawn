@@ -1,0 +1,39 @@
+{{/* Messages of the PayPal connection (package internal/paypal): admin page, field errors,
+   connection test, errors of the client. */}}
+
+{{define "paypal.admin_title"}}PayPal{{end}}
+
+{{/* ---------- Permission (Admin → Rollen & Rechte) ---------- */}}
+
+{{define "paypal.permission_group"}}PayPal{{end}}
+{{define "paypal.permission_manage_label"}}PayPal verwalten{{end}}
+{{define "paypal.permission_manage_description"}}Einstellungen des PayPal-Zugangs ansehen und die Verbindung prüfen. Ändern dürfen sie nur Administratoren.{{end}}
+
+{{/* ---------- Saving ---------- */}}
+
+{{define "paypal.settings_saved"}}PayPal-Einstellungen gespeichert.{{end}}
+{{define "paypal.mode_invalid"}}Bitte Sandbox oder Live auswählen.{{end}}
+{{define "paypal.client_id_required"}}Zum Einschalten wird die Client-ID gebraucht.{{end}}
+{{define "paypal.client_id_invalid"}}Die Client-ID darf keine Leer- oder Steuerzeichen enthalten.{{end}}
+{{define "paypal.client_secret_required"}}Zum Einschalten wird das Secret gebraucht.{{end}}
+{{define "paypal.client_secret_invalid"}}Das Secret darf keine Leer- oder Steuerzeichen enthalten.{{end}}
+{{define "paypal.secret_key_missing"}}APP_SECRET_KEY ist nicht gesetzt – das Secret kann nicht gespeichert werden.{{end}}
+{{define "paypal.too_long"}}Höchstens {{.}} Zeichen erlaubt.{{end}}
+
+{{/* ---------- Connection test ---------- */}}
+
+{{define "paypal.test_succeeded"}}Verbindung zu PayPal funktioniert.{{end}}
+{{define "paypal.test_failed"}}Verbindung zu PayPal fehlgeschlagen: {{.}}{{end}}
+
+{{/* ---------- Errors of the client (DescribeError) ---------- */}}
+
+{{define "paypal.error_not_configured"}}PayPal ist nicht eingerichtet (Client-ID und Secret fehlen).{{end}}
+{{define "paypal.error_secret_unreadable"}}Das gespeicherte Secret lässt sich nicht entschlüsseln (APP_SECRET_KEY geändert). Bitte neu eintragen.{{end}}
+{{define "paypal.error_authentication"}}PayPal lehnt Client-ID oder Secret ab. Stimmt der Modus (Sandbox oder Live)?{{end}}
+{{define "paypal.error_unavailable"}}PayPal ist gerade nicht erreichbar.{{end}}
+{{define "paypal.error_declined"}}PayPal hat die Zahlung abgelehnt.{{end}}
+{{define "paypal.error_order_not_approved"}}Die Zahlung wurde bei PayPal noch nicht bestätigt.{{end}}
+{{define "paypal.error_already_captured"}}Die Zahlung wurde bei PayPal schon abgebucht.{{end}}
+{{define "paypal.error_not_found"}}PayPal kennt diese Zahlung nicht.{{end}}
+{{define "paypal.error_untrusted_link"}}PayPal hat einen unerwarteten Bezahl-Link geliefert.{{end}}
+{{define "paypal.error_rejected"}}PayPal hat die Anfrage abgelehnt.{{end}}

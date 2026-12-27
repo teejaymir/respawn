@@ -1,0 +1,37 @@
+{{/* GET/POST /login – login. Data: account.loginData */}}
+{{define "content"}}
+{{with .Data}}
+<section class="card auth-card">
+  <h1 class="auth-card__title">Anmelden</h1>
+  {{with .Error}}<p class="alert alert--error" role="alert">{{.}}</p>{{end}}
+
+  <form class="form" action="/login" method="post">
+    <input type="hidden" name="return_to" value="{{.ReturnTo}}">
+    <div class="field">
+      <label for="email">E-Mail</label>
+            {{/* autocomplete="username": this is how password managers recognize the field as the login name */}}
+      <input id="email" name="email" type="email" value="{{.Email}}" autocomplete="username" required autofocus>
+    </div>
+    <div class="field">
+      <label for="password">Passwort</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+    </div>
+    <button class="btn btn--primary btn--block" type="submit">Anmelden</button>
+  </form>
+
+  {{if .IsPasswordResetAvailable}}
+  <p class="auth-card__alt"><a href="/account/forgot-password">Passwort vergessen?</a></p>
+  {{end}}
+
+  {{/* Right password, but the address of the registration is not confirmed yet */}}
+  {{if .IsAwaitingConfirmation}}
+  <p class="auth-card__lead">Keine Mail bekommen? Wir schicken dir gern eine neue.</p>
+  {{template "confirm_email_request_form" .Email}}
+  {{end}}
+
+  {{if isRegistrationOpen}}
+  <p class="auth-card__alt">Noch kein Konto? <a href="/register">Jetzt registrieren</a></p>
+  {{end}}
+</section>
+{{end}}
+{{end}}

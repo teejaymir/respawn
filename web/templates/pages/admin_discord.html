@@ -1,0 +1,52 @@
+{{/* GET /admin/settings/discord – Discord connection: checklist on top, then the setup in steps. Data: discord.pageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <header class="admin__header">
+      <h1 class="page-title">Discord</h1>
+    </header>
+
+    {{if not .HasSecretKey}}
+    <p class="alert alert--error" role="alert">
+      Die Umgebungsvariable <code>APP_SECRET_KEY</code> ist nicht gesetzt. Ohne sie lassen sich Bot-Token und
+      Client Secret nicht speichern. Bitte zuerst in der <code>.env</code> eintragen
+      (<code>openssl rand -hex 32</code>) und die App neu starten.
+    </p>
+    {{end}}
+    {{if and .IsSecretUnreadable .IsAdministrator}}{{template "secret_unreadable_alert" "Der gespeicherte Bot-Token oder das Client Secret"}}
+    {{else if .IsSecretUnreadable}}{{template "secret_unreadable_notice" "Der gespeicherte Bot-Token oder das Client Secret"}}{{end}}
+
+    <p>Ein Discord-Bot verknüpft Respawn-Konten mit Discord, vergibt auf dem Discord-Server die passenden Rollen
+      und schreibt Teilnehmern zu ihren Turnieren. Im Developer Portal musst du nur die Anwendung anlegen und
+      zwei Werte kopieren – alles andere holt Respawn selbst.</p>
+
+    {{/* Checklist: loaded separately (Discord may be slow); without HTMX the link renders the
+         whole page with the checklist filled in. */}}
+    <section class="card discord-checklist" aria-labelledby="discord-checklist-title">
+      <h2 class="card__title" id="discord-checklist-title">Prüfliste</h2>
+      {{if .Checks}}
+      {{template "discord_checks" .Checks}}
+      {{else}}
+      <div id="discord-checks" hx-get="/admin/settings/discord/checks" hx-trigger="load" hx-swap="outerHTML">
+        <p class="discord-checks__loading">Discord wird gefragt … <a href="/admin/settings/discord/checks">Prüfliste laden</a></p>
+      </div>
+      {{end}}
+    </section>
+
+    <div class="discord-steps">
+      {{template "discord_step_bot" .}}
+      {{template "discord_step_intent" .}}
+      {{template "discord_step_server" .}}
+      {{template "discord_step_login" .}}
+      {{template "discord_step_options" .}}
+      {{template "discord_step_roles" .}}
+      {{template "discord_step_activation" .}}
+      {{template "discord_step_server_card" .}}
+      {{if .Setup.IsEnabled}}{{template "discord_sync_card" .}}{{template "discord_messages_card" .}}{{end}}
+    </div>
+    {{end}}
+  </section>
+</div>
+{{end}}

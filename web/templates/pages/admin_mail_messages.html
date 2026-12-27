@@ -1,0 +1,29 @@
+{{/* GET /admin/settings/mail/messages – the queue of the notification mails: counters and the newest 50 rows.
+     Data: notifications.messagesPageData; counters and table come from
+     partials/notifications_admin.html, like the words for the kinds and reasons (codes in
+     notification_messages.kind and .dropped_reason). */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/admin/settings/mail">E-Mail</a>
+    <header class="admin__header">
+      <h1 class="page-title">E-Mail-Nachrichten</h1>
+    </header>
+
+    <p>Benachrichtigungen per E-Mail: Turnierstart und nächstes Spiel, Support-Tickets, neue Tickets an das
+      Support-Team, Bestätigungen der Event-Anmeldung und Zahlungen (eingegangen, erstattet). Sie gehen nur an bestätigte Adressen und nur, wenn
+      der Empfänger das Thema unter Mein Konto eingeschaltet hat. Bestätigungsmails für Adressen gehen direkt
+      hinaus und stehen nicht hier.</p>
+    {{if not .IsEnabled}}
+    <p class="alert alert--info" role="status">Der Mailserver ist ausgeschaltet – es werden keine Mails versendet.</p>
+    {{end}}
+
+    {{template "notification_message_counters" .Counters}}
+
+    {{template "notification_messages_table" $}}
+    {{end}}
+  </section>
+</div>
+{{end}}

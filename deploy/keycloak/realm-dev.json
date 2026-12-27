@@ -1,0 +1,205 @@
+{
+  "realm": "respawn",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "passwordPolicy": "",
+  "defaultSignatureAlgorithm": "RS256",
+  "clients": [
+    {
+      "clientId": "respawn",
+      "name": "Respawn",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "respawn-dev-secret",
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "protocol": "openid-connect",
+      "defaultClientScopes": [
+        "profile",
+        "email",
+        "roles",
+        "web-origins"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "6b1e5b3e-0000-4000-8000-000000000006",
+      "username": "orga06@respawn.test",
+      "email": "orga06@respawn.test",
+      "firstName": "Lukas",
+      "lastName": "Klein",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "respawn123",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "6b1e5b3e-0000-4000-8000-000000000007",
+      "username": "orga07@respawn.test",
+      "email": "orga07@respawn.test",
+      "firstName": "Sophie",
+      "lastName": "Wolf",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "respawn123",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "6b1e5b3e-0000-4000-8000-000000000008",
+      "username": "orga08@respawn.test",
+      "email": "orga08@respawn.test",
+      "firstName": "Paul",
+      "lastName": "Neumann",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "respawn123",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "6b1e5b3e-0000-4000-8000-000000000009",
+      "username": "orga09@respawn.test",
+      "email": "orga09@respawn.test",
+      "firstName": "Emma",
+      "lastName": "Schwarz",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "respawn123",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "6b1e5b3e-0000-4000-8000-000000000010",
+      "username": "orga10@respawn.test",
+      "email": "orga10@respawn.test",
+      "firstName": "Tim",
+      "lastName": "Zimmermann",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "respawn123",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "6b1e5b3e-0000-4000-8000-000000000101",
+      "username": "keycloak01@respawn.test",
+      "email": "keycloak01@respawn.test",
+      "firstName": "Jana",
+      "lastName": "Winter",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "respawn123",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "6b1e5b3e-0000-4000-8000-000000000102",
+      "username": "keycloak02@respawn.test",
+      "email": "keycloak02@respawn.test",
+      "firstName": "Tobias",
+      "lastName": "Sommer",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "respawn123",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "6b1e5b3e-0000-4000-8000-000000000103",
+      "username": "keycloak03@respawn.test",
+      "email": "keycloak03@respawn.test",
+      "firstName": "Mara",
+      "lastName": "Herbst",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "respawn123",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "6b1e5b3e-0000-4000-8000-000000000104",
+      "username": "keycloak04@respawn.test",
+      "email": "keycloak04@respawn.test",
+      "firstName": "Kevin",
+      "lastName": "Frühling",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "respawn123",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "6b1e5b3e-0000-4000-8000-000000000105",
+      "username": "keycloak05@respawn.test",
+      "email": "keycloak05@respawn.test",
+      "firstName": "Sina",
+      "lastName": "Nebel",
+      "enabled": true,
+      "emailVerified": false,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "respawn123",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "service-account-respawn",
+      "enabled": true,
+      "serviceAccountClientId": "respawn",
+      "clientRoles": {
+        "realm-management": [
+          "view-users",
+          "query-users",
+          "manage-users"
+        ]
+      }
+    }
+  ]
+}

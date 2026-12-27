@@ -1,0 +1,54 @@
+{{/* GET /management/events/{id}/seats/assign and …/seats/blocks/new – the page on which the orga picks a
+   seat on the seating plan (Verwaltung → Events → Platzvergabe): "Zuweisen"/"Umsetzen" for a person, or
+   "Platz sperren". Nothing but the plan: title, hint, the optional reason, "Abbrechen", the map and its
+   legend. Free seats are submit buttons (name="seat"); a click posts to the existing routes of the seat
+   assignment – plain forms, they work without JavaScript. Data: seats.seatPickData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="{{.BackURL}}">Platzvergabe</a>
+    <header class="admin__header">
+      <h1 class="page-title">{{if .IsAssign}}Platz für {{.Assignee.Nickname}} wählen{{else}}Platz sperren{{end}}</h1>
+      <a class="btn" href="{{.BackURL}}">Abbrechen</a>
+    </header>
+    {{with .ErrorMessage}}<p class="alert alert--error" role="alert">{{.}}</p>{{end}}
+
+    <section class="card seat-pick">
+      <form class="seat-pick__form" action="{{.SubmitURL}}" method="post">
+        {{/* The first submit button of a form is what Enter in a field presses: a disabled dummy keeps
+           Enter in the field of the reason from "clicking" the first free seat on the map */}}
+        <button type="submit" disabled hidden tabindex="-1" aria-hidden="true"></button>
+        {{if .IsAssign}}<input type="hidden" name="user_id" value="{{.Assignee.UserID}}">{{end}}
+        <p class="seat-pick__hint">
+          {{if .IsAssign}}
+            {{if .Assignee.HasSeat}}Jetziger Platz: <strong>{{.Assignee.SeatLabel}}</strong> – ein Klick auf einen freien Platz setzt um.
+            {{else}}Noch kein Platz – ein Klick auf einen freien Platz weist ihn zu.{{end}}
+          {{else}}Ein Klick auf einen freien Platz sperrt ihn für dieses Event. Belegte und schon gesperrte Plätze lassen sich nicht wählen.{{end}}
+        </p>
+        {{if .IsAssign}}
+        <div class="field seat-pick__reason">
+          <label for="seat-pick-reason">Grund <span class="optional">optional</span></label>
+          <input id="seat-pick-reason" name="reason" type="text" maxlength="{{.MaxReasonLength}}" value="{{.ReasonValue}}"
+                 placeholder="z. B. Platz nahe der Tür" aria-describedby="seat-pick-reason-hint">
+          <p class="field__hint" id="seat-pick-reason-hint">{{.Assignee.Nickname}} liest den Grund in der Benachrichtigung zum neuen Platz.</p>
+        </div>
+        {{else}}
+        <div class="field seat-pick__reason">
+          <label for="seat-pick-note">Grund <span class="optional">optional</span></label>
+          <input id="seat-pick-note" name="note" type="text" maxlength="{{.MaxNoteLength}}" value="{{.ReasonValue}}"
+                 placeholder="z. B. Orga-Tisch" aria-describedby="seat-pick-note-hint">
+          <p class="field__hint" id="seat-pick-note-hint">Der Grund steht in der Liste der gesperrten Plätze. Auf der Event-Seite lesen ihn alle, die eingeloggt sind.</p>
+        </div>
+        {{end}}
+        {{if and (not .HasFreeSeat) (not (and .IsAssign .HasBlockedSeat))}}<p class="alert alert--info" role="status">Kein Platz mehr frei.</p>{{end}}
+        {{if and .IsAssign .HasBlockedSeat}}<p class="seat-pick__hint">Auch gesperrte Plätze (schraffiert) lassen sich wählen – die Sperre ist dann für dieses Event aufgehoben.</p>{{end}}
+        {{template "seat_map" .Map}}
+        {{template "seat_map_legend" .Map}}
+      </form>
+    </section>
+    {{end}}
+  </section>
+</div>
+{{end}}

@@ -1,0 +1,182 @@
+{
+  "id": "respawn",
+  "name": "Respawn (LAN party management) behind BunkerWeb",
+  "settings": {
+    "ALLOWED_METHODS": "GET|POST|HEAD|DELETE",
+    "AUTO_LETS_ENCRYPT": "yes",
+    "BAD_BEHAVIOR_BAN_TIME": "600",
+    "BAD_BEHAVIOR_COUNT_TIME": "60",
+    "BAD_BEHAVIOR_STATUS_CODES": "400 401 403 404 405 444",
+    "BAD_BEHAVIOR_THRESHOLD": "300",
+    "CONTENT_SECURITY_POLICY": "",
+    "CUSTOM_SSL_CERT": "",
+    "CUSTOM_SSL_CERT_DATA": "",
+    "CUSTOM_SSL_CERT_PRIORITY": "file",
+    "CUSTOM_SSL_KEY": "",
+    "CUSTOM_SSL_KEY_DATA": "",
+    "EMAIL_LETS_ENCRYPT": "",
+    "KEEP_UPSTREAM_HEADERS": "*",
+    "LETS_ENCRYPT_CHALLENGE": "http",
+    "LETS_ENCRYPT_DNS_CREDENTIAL_ITEM": "",
+    "LETS_ENCRYPT_DNS_PROVIDER": "",
+    "LIMIT_CONN_MAX_HTTP1": "1000",
+    "LIMIT_CONN_MAX_HTTP2": "2000",
+    "LIMIT_CONN_MAX_HTTP3": "2000",
+    "LIMIT_REQ_RATE": "100r/s",
+    "LIMIT_REQ_RATE_1": "20r/s",
+    "LIMIT_REQ_RATE_2": "5r/s",
+    "LIMIT_REQ_RATE_3": "10r/s",
+    "LIMIT_REQ_URL": "/",
+    "LIMIT_REQ_URL_1": "^/(login|register|setup)$",
+    "LIMIT_REQ_URL_2": "^/account/(forgot-password|confirm-email/request)$",
+    "LIMIT_REQ_URL_3": "^/csp-report$",
+    "MAX_CLIENT_SIZE": "512m",
+    "MODSECURITY_CRS_VERSION": "4",
+    "MODSECURITY_REQ_BODY_NO_FILES_LIMIT": "2m",
+    "MODSECURITY_SEC_AUDIT_LOG_PARTS": "H",
+    "MODSECURITY_SEC_REQUEST_BODY_LIMIT": "2m",
+    "MODSECURITY_SEC_REQUEST_BODY_LIMIT_ACTION": "ProcessPartial",
+    "REVERSE_PROXY_CUSTOM_HOST": "$http_host",
+    "REVERSE_PROXY_HOST": "http://respawn-app:8080",
+    "REVERSE_PROXY_INTERCEPT_ERRORS": "no",
+    "REVERSE_PROXY_READ_TIMEOUT": "300s",
+    "REVERSE_PROXY_SEND_TIMEOUT": "300s",
+    "REVERSE_PROXY_URL": "/",
+    "SERVER_NAME": "respawn.example.org",
+    "SERVE_FILES": "no",
+    "STRICT_TRANSPORT_SECURITY": "max-age=31536000",
+    "USE_ANTIBOT": "no",
+    "USE_BAD_BEHAVIOR": "yes",
+    "USE_BLACKLIST": "yes",
+    "USE_BROTLI": "yes",
+    "USE_BUNKERNET": "no",
+    "USE_CLIENT_CACHE": "no",
+    "USE_CUSTOM_SSL": "no",
+    "USE_DNSBL": "no",
+    "USE_GZIP": "yes",
+    "USE_LIMIT_CONN": "yes",
+    "USE_LIMIT_REQ": "yes",
+    "USE_MODSECURITY": "yes",
+    "USE_MODSECURITY_CRS": "yes",
+    "USE_REVERSE_PROXY": "yes",
+    "X_FRAME_OPTIONS": "DENY"
+  },
+  "steps": [
+    {
+      "title": "Domain and Respawn container",
+      "subtitle": "The name guests use and the address of the Respawn app (it must be reachable from BunkerWeb)",
+      "settings": [
+        "SERVER_NAME",
+        "REVERSE_PROXY_HOST"
+      ],
+      "configs": []
+    },
+    {
+      "title": "Certificate",
+      "subtitle": "Let's Encrypt (HTTP challenge, or DNS challenge for a LAN that cannot be reached from the internet) or your own certificate",
+      "settings": [
+        "AUTO_LETS_ENCRYPT",
+        "EMAIL_LETS_ENCRYPT",
+        "LETS_ENCRYPT_CHALLENGE",
+        "LETS_ENCRYPT_DNS_PROVIDER",
+        "LETS_ENCRYPT_DNS_CREDENTIAL_ITEM",
+        "USE_CUSTOM_SSL",
+        "CUSTOM_SSL_CERT_PRIORITY",
+        "CUSTOM_SSL_CERT",
+        "CUSTOM_SSL_KEY",
+        "CUSTOM_SSL_CERT_DATA",
+        "CUSTOM_SSL_KEY_DATA"
+      ],
+      "configs": []
+    },
+    {
+      "title": "HSTS",
+      "subtitle": "Add includeSubDomains (and preload) only if every subdomain of your domain speaks HTTPS",
+      "settings": [
+        "STRICT_TRANSPORT_SECURITY"
+      ],
+      "configs": []
+    },
+    {
+      "title": "Lan party network",
+      "subtitle": "Limits and bans. The defaults allow about 100 guests behind one public IP; rates are requests per second, counted per client IP and path. Lower them if every guest has an own IP, but not below 2r/s: one login takes two requests. Offline LAN: turn the blacklist off",
+      "settings": [
+        "USE_LIMIT_REQ",
+        "LIMIT_REQ_URL",
+        "LIMIT_REQ_RATE",
+        "LIMIT_REQ_URL_1",
+        "LIMIT_REQ_RATE_1",
+        "LIMIT_REQ_URL_2",
+        "LIMIT_REQ_RATE_2",
+        "LIMIT_REQ_URL_3",
+        "LIMIT_REQ_RATE_3",
+        "USE_LIMIT_CONN",
+        "LIMIT_CONN_MAX_HTTP1",
+        "LIMIT_CONN_MAX_HTTP2",
+        "LIMIT_CONN_MAX_HTTP3",
+        "USE_BAD_BEHAVIOR",
+        "BAD_BEHAVIOR_STATUS_CODES",
+        "BAD_BEHAVIOR_THRESHOLD",
+        "BAD_BEHAVIOR_COUNT_TIME",
+        "BAD_BEHAVIOR_BAN_TIME",
+        "USE_BLACKLIST",
+        "USE_DNSBL",
+        "USE_BUNKERNET"
+      ],
+      "configs": []
+    },
+    {
+      "title": "Reverse proxy",
+      "subtitle": "Required by Respawn, keep as it is",
+      "settings": [
+        "USE_REVERSE_PROXY",
+        "REVERSE_PROXY_URL",
+        "REVERSE_PROXY_CUSTOM_HOST",
+        "REVERSE_PROXY_INTERCEPT_ERRORS",
+        "REVERSE_PROXY_READ_TIMEOUT",
+        "REVERSE_PROXY_SEND_TIMEOUT",
+        "SERVE_FILES"
+      ],
+      "configs": []
+    },
+    {
+      "title": "HTTP",
+      "subtitle": "Required by Respawn, keep as it is: methods, upload size, headers of the app, caching",
+      "settings": [
+        "ALLOWED_METHODS",
+        "MAX_CLIENT_SIZE",
+        "CONTENT_SECURITY_POLICY",
+        "KEEP_UPSTREAM_HEADERS",
+        "X_FRAME_OPTIONS",
+        "USE_CLIENT_CACHE",
+        "USE_GZIP",
+        "USE_BROTLI",
+        "USE_ANTIBOT"
+      ],
+      "configs": []
+    },
+    {
+      "title": "ModSecurity",
+      "subtitle": "OWASP Core Rule Set for requests, with narrow exclusions for fields of Respawn that carry code-like text. It reads the first 2 MB of a body (only uploads are larger, the app refuses anything else) and no responses",
+      "settings": [
+        "USE_MODSECURITY",
+        "USE_MODSECURITY_CRS",
+        "MODSECURITY_CRS_VERSION",
+        "MODSECURITY_REQ_BODY_NO_FILES_LIMIT",
+        "MODSECURITY_SEC_REQUEST_BODY_LIMIT",
+        "MODSECURITY_SEC_REQUEST_BODY_LIMIT_ACTION",
+        "MODSECURITY_SEC_AUDIT_LOG_PARTS"
+      ],
+      "configs": [
+        "modsec_crs/respawn-exclusions.conf"
+      ]
+    }
+  ],
+  "configs": [
+    {
+      "type": "modsec_crs",
+      "name": "respawn-exclusions",
+      "data": "# ModSecurity exclusions for Respawn (BunkerWeb template \"respawn\").\n#\n# Some fields of Respawn carry text that looks like an attack to the OWASP Core Rule Set: Markdown with\n# code blocks, JSON of the seating plan, passwords with special characters. Each rule below takes exactly\n# these fields out of the inspection (or out of single kinds of rules) on exactly these paths - everything\n# else stays inspected. Respawn renders Markdown without raw HTML and runs no field as code.\n#\n# This file is a modsec-crs configuration: it is loaded before the rule set, and the rules act in\n# phase 1, before the rule set looks at the body.\n#\n# Some rules do not look at single fields but at the raw body (REQUEST_BODY), e.g. those for Java class\n# names, and would see an excluded field there - a stack trace in a ticket, or a password, which the rule\n# then quotes in the log. So every rule that excludes a field takes the raw body out as well; the other\n# fields of the form stay inspected one by one.\n#\n# The IDs 7700000-7700999 belong to this file. internal/server/bunkerweb_template_test.go checks that\n# every path still exists in the router and that every Markdown editor is listed.\n\n# ---------- Responses ----------\n\n# BunkerWeb lets the rule set read responses too and cuts a page off in the middle when it shows what\n# looks like a leaked error: a Java stack trace in a ticket, an SQL message in a news post. Respawn never\n# shows errors of its own (it answers with a general message) and pages are full of text users wrote,\n# so responses are not inspected. Requests are, as before.\nSecResponseBodyAccess Off\n\n# ---------- Markdown editors (create, save, live preview) ----------\n\n# News, field \"body\"\nSecRule REQUEST_FILENAME \"@rx ^/management/news(?:/preview|/[0-9]+)?$\" \\\n    \"id:7700001,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:body,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\n# Articles (imprint, terms, FAQ ...), field \"body\"\nSecRule REQUEST_FILENAME \"@rx ^/admin/articles(?:/preview|/[0-9]+)?$\" \\\n    \"id:7700002,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:body,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\n# Sponsors: \"info\" is Markdown, \"internal_notes\" free text of the organisers\nSecRule REQUEST_FILENAME \"@rx ^/management/sponsors(?:/preview|/[0-9]+)?$\" \\\n    \"id:7700003,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:info,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:internal_notes,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\n# Tournament templates, field \"rules\"\nSecRule REQUEST_FILENAME \"@rx ^/management/tournament-templates(?:/preview|/[0-9]+)?$\" \\\n    \"id:7700004,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:rules,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\n# Support tickets of participants, field \"body\" (participants paste logs and commands)\nSecRule REQUEST_FILENAME \"@rx ^/support/(?:new|[0-9]+/replies)$\" \\\n    \"id:7700005,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:body,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\n# Replies and internal notes of the organisers, field \"body\"\nSecRule REQUEST_FILENAME \"@rx ^/management/support/[0-9]+/(?:replies|notes)$\" \\\n    \"id:7700006,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:body,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\n# Circular mails, field \"body\"\nSecRule REQUEST_FILENAME \"@rx ^/management/circulars(?:/preview|/[0-9]+)?$\" \\\n    \"id:7700007,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:body,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\n# Internal note of the organisers on an account (Admin -> Nutzer and check-in desk), field\n# \"internal_note\": free text\nSecRule REQUEST_FILENAME \"@rx ^/(?:admin/users/[0-9]+|management/check-in/[0-9]+/attendees/[0-9]+)/internal-note$\" \\\n    \"id:7700008,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:internal_note,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\n# ---------- Seating plan editor ----------\n\n# \"cells\" and \"groups\" are JSON strings in a form body\nSecRule REQUEST_FILENAME \"@rx ^/management/locations/[0-9]+/seating-plans/[0-9]+$\" \\\n    \"id:7700010,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:cells,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:groups,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\n# ---------- Addresses of an own Keycloak ----------\n\n# They may be IP addresses (LAN), which the rules against remote file inclusion and server-side\n# request forgery take for an attack; every other rule still applies\nSecRule REQUEST_FILENAME \"@streq /admin/settings/keycloak\" \\\n    \"id:7700020,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=attack-rfi;ARGS:issuer_url,ctl:ruleRemoveTargetByTag=attack-ssrf;ARGS:issuer_url,ctl:ruleRemoveTargetByTag=attack-rfi;ARGS:internal_url,ctl:ruleRemoveTargetByTag=attack-ssrf;ARGS:internal_url\"\n\n# ---------- CSP reports ----------\n\n# Browsers send them as application/csp-report, which the content type rule 920420 does not know\nSecRule REQUEST_FILENAME \"@streq /csp-report\" \\\n    \"id:7700030,phase:1,pass,nolog,ctl:ruleRemoveById=920420\"\n\n# ---------- Passwords, secrets and tokens ----------\n\n# These fields are not inspected: special characters are normal in them, and what no rule looks at is\n# not quoted in a log either. The audit log stays on for these paths - attacks on the login must leave\n# a trace. The template writes only the rule messages to it, no headers and no bodies.\n\nSecRule REQUEST_FILENAME \"@streq /login\" \\\n    \"id:7700100,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:password,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\nSecRule REQUEST_FILENAME \"@rx ^/(?:setup|register)$\" \\\n    \"id:7700101,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:password,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:password_confirm,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\nSecRule REQUEST_FILENAME \"@rx ^/account/(?:email|password)$\" \\\n    \"id:7700102,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:current_password,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:password,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:password_confirm,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\n# Link from the mail: the token is in the address (GET) and in the form (POST)\nSecRule REQUEST_FILENAME \"@streq /account/reset-password\" \\\n    \"id:7700103,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:token,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:password,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:password_confirm,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\nSecRule REQUEST_FILENAME \"@streq /account/confirm-email\" \\\n    \"id:7700104,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:token,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\nSecRule REQUEST_FILENAME \"@rx ^/admin/users(?:/[0-9]+)?$\" \\\n    \"id:7700105,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:password,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\n# Joining a tournament team with its password\nSecRule REQUEST_FILENAME \"@rx ^/events/[0-9]+/tournaments/[0-9]+/teams/[0-9]+/members$\" \\\n    \"id:7700106,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:team_password,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\n# Secrets entered under Admin\nSecRule REQUEST_FILENAME \"@streq /admin/settings/discord/bot\" \\\n    \"id:7700107,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:bot_token,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\nSecRule REQUEST_FILENAME \"@rx ^/admin/settings/(?:discord/login|keycloak|paypal)$\" \\\n    \"id:7700108,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:client_secret,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\nSecRule REQUEST_FILENAME \"@streq /admin/settings/mail\" \\\n    \"id:7700109,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:password,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\n# Way back from PayPal and from Discord: one-time tokens in the address\nSecRule REQUEST_FILENAME \"@rx ^/events/[0-9]+/payment/(?:return|cancel)$\" \\\n    \"id:7700110,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:token,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n\nSecRule REQUEST_FILENAME \"@streq /account/discord/callback\" \\\n    \"id:7700111,phase:1,pass,nolog,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:code,ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:state,ctl:ruleRemoveTargetByTag=OWASP_CRS;REQUEST_BODY\"\n"
+    }
+  ]
+}

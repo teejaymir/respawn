@@ -1,0 +1,313 @@
+{{/* Base layout of every page, split into blocks so that a theme folder (THEME_DIR, see
+   docs/betrieb/theme.md) can replace the frame piece by piece. Expects web.PageData; .User is nil if
+   nobody is logged in.
+
+   Protected blocks (web/template_sets.go) – a theme may not replace them, and a theme's "base" must
+   call them: html_start (the <html> tag with the colour mode of the account), head_assets (CSS and
+   scripts), impersonation_bar (a running impersonation) and site_main (the content area every page,
+   including the admin pages, is built for). Free to replace: base,
+   site_banner, site_header, nav_toggle, app_reload, main_nav, user_menu, site_footer, source_link (the
+   link to the source code; a theme with its own footer calls it) and site_sidebar (the Discord server
+   card and the sponsor list next to the content; site_main calls it, a theme may restyle, replace or
+   empty it). */}}
+{{define "base"}}<!doctype html>
+{{template "html_start" .}}
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{if .Title}}{{.Title}} · {{end}}{{siteTitle}}</title>
+  {{template "head_assets" .}}
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  {{template "impersonation_bar" .}}
+  {{/* A full screen page (PageData.IsFullScreen, the check-in desk) has no banner, header and
+       footer; it brings its own way out */}}
+  {{if not .IsFullScreen}}
+  {{template "site_banner" .}}
+  {{template "site_header" .}}
+  {{end}}
+  {{template "site_main" .}}
+  {{if not .IsFullScreen}}{{template "site_footer" .}}{{end}}
+</body>
+</html>
+{{end}}
+
+{{/* ---------- Start tag and head ---------- */}}
+
+{{/* The <html> tag. data-color-mode is written when the page has to force a colour mode: the logged-in
+   account chose light or dark (Mein Konto -> Farbschema), or a theme folder's theme.css knows no
+   modes and the page stays dark; without it the page follows the operating system. Protected, so that
+   a theme's "base" cannot lose the choice. It is a
+   whole tag and not just the attribute, because a theme template may not call a block inside a tag
+   (web/template_sets.go). */}}
+{{define "html_start"}}<html lang="de"{{with .Theme.ColorMode}} data-color-mode="{{.}}"{{end}}>{{end}}
+
+{{/* Everything in <head> besides title and meta tags: favicon, the inline bootstrap script, the
+   stylesheets and the scripts. Protected: the inline script is allowed by its hash in the CSP, and
+   without htmx and app.js forms, menus and messages would not work.
+
+   Stylesheets: the site's CSS, then theme.css of the theme folder. theme.css is unlayered, so it
+   wins over the layers of main.css. */}}
+{{define "head_assets"}}
+  {{/* Favicon (Admin → Darstellung). The default favicon exists as SVG and PNG:
+     Browsers with SVG support take the second entry, others the PNG.
+     The home screen icon (Apple) only understands raster graphics, see below. */}}
+  <link rel="icon" href="{{faviconPNGURL}}" sizes="192x192">
+  {{if ne faviconURL faviconPNGURL}}<link rel="icon" href="{{faviconURL}}" type="image/svg+xml">{{end}}
+  {{/* The installable app (internal/webapp): the manifest names title, colours and icons; the
+     theme colour tints the address bar of a phone browser and the title bar of the installed app
+     (two of them, one per colour mode, while the page follows the system);
+     the home screen icon of Apple devices is the favicon scaled to 180 px. */}}
+  <link rel="manifest" href="/manifest.webmanifest">
+  {{range .Theme.BrowserColors}}<meta name="theme-color" content="{{.Color}}"{{with .Media}} media="{{.}}"{{end}}>{{end}}
+  <link rel="apple-touch-icon" href="/app-icon/180">
+  {{/* Marks that JavaScript is running. The CSS only collapses the main menu on
+     smartphones (burger menu) if this is set – without JavaScript it stays open,
+     otherwise the links could no longer be reached. Inline and before the CSS so
+     nothing flashes while loading. */}}
+  <script>document.documentElement.classList.add("js")</script>
+  <link rel="stylesheet" href="{{staticURL "css/main.css"}}">
+  {{with .Theme.FolderStylesheetURL}}<link rel="stylesheet" href="{{.}}">{{end}}
+  {{/* htmx configuration: no eval (the CSP forbids it) and no injected inline <style>
+     (the project does not use .htmx-indicator). historyCacheSize 0: htmx would otherwise keep up to
+     ten pages in the sessionStorage, where the no-store of the server does not reach, and "back"
+     would show them again after logging out. */}}
+  <meta name="htmx-config" content='{"allowEval":false,"includeIndicatorStyles":false,"historyCacheSize":0}'>
+  <script src="{{staticURL "js/htmx.min.js"}}" defer></script>
+  {{/* UI texts for app.js: German texts live only in templates, JavaScript reads
+     this block via clientMessage("key", {placeholder: value}). Must come before app.js. */}}
+  <script type="application/json" id="client-messages">{
+    "server_unreachable": "Server nicht erreichbar.",
+    "file_too_large": "„{name}“ ist zu groß (höchstens {{maxUploadMegabytes}} MB).",
+    "upload_placeholder": "Wird hochgeladen … #{number}",
+    "upload_pending": " – wird hochgeladen …",
+    "http_error": "Fehler {status}",
+    "unexpected_answer": "Unerwartete Antwort des Servers",
+    "upload_failed": "Upload fehlgeschlagen.",
+    "upload_forbidden": "Keine Berechtigung, Bilder hochzuladen.",
+    "upload_too_large": "Die Datei ist zu groß für den Upload.",
+    "session_expired": "Die Sitzung ist abgelaufen – bitte neu anmelden.",
+    "editor_session_expired": "Die Sitzung ist abgelaufen. Melde dich in einem neuen Tab an und speichere dann noch einmal.",
+    "order_save_failed": "Reihenfolge konnte nicht gespeichert werden.",
+    "order_saved": "Reihenfolge gespeichert.",
+    "copied": "Kopiert.",
+    "copy_selected": "Markiert – mit Strg+C kopieren.",
+    "editor_bold_placeholder": "fetter Text",
+    "editor_italic_placeholder": "kursiver Text",
+    "editor_strike_placeholder": "durchgestrichen",
+    "editor_link_placeholder": "Linktext",
+    "push_permission_denied": "Mitteilungen sind für diese Seite blockiert. Erlaube sie in den Einstellungen des Browsers und versuche es noch einmal.",
+    "push_failed": "Push konnte auf diesem Gerät nicht eingerichtet werden."
+  }</script>
+  <script src="{{staticURL "js/app.js"}}" defer></script>
+{{end}}
+
+{{/* ---------- Banner and header ---------- */}}
+
+{{define "site_banner"}}
+  {{/* Banner above the page (Admin → Darstellung); a placeholder without an image. */}}
+  {{$banner := banner}}
+  <div class="site-banner">
+    <a class="container site-banner__link" href="/" aria-label="Zur Startseite">
+      {{if $banner.URL}}
+      <img class="site-banner__image" src="{{$banner.URL}}" alt="{{$banner.AltText}}">
+      {{else}}
+      {{/* Page title (Admin → Darstellung): white before the first hyphen, the rest in the LED green. */}}
+      {{$titleParts := titleParts}}
+      <span class="site-banner__placeholder">
+        <span class="site-banner__logo">{{$titleParts.Main}}</span>
+        {{- with $titleParts.Rest}}<span class="site-banner__rest">{{.}}</span>{{end}}
+      </span>
+      {{end}}
+    </a>
+  </div>
+{{end}}
+
+{{/* Header: burger button, main menu and user menu. */}}
+{{define "site_header"}}
+  <header class="site-header">
+    <div class="container site-header__inner">
+      {{template "nav_toggle" .}}
+      {{template "main_nav" .}}
+      {{template "user_menu" .}}
+    </div>
+  </header>
+{{end}}
+
+{{/* Burger menu: only visible on narrow screens (CSS), opens and closes the main menu (app.js).
+   A theme's own templates may not contain buttons, so a theme layout calls this block. */}}
+{{define "nav_toggle"}}
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav">
+        <span class="nav-toggle__icon" aria-hidden="true"></span>
+        <span class="visually-hidden">Menü</span>
+      </button>
+{{end}}
+
+{{/* Reload button of the installed app: its window has no address bar and no reload button of the
+   browser. Only visible there and with JavaScript (CSS), app.js loads the page again. A block of its
+   own, called by user_menu: a theme's own templates may not contain buttons (forbiddenMarkup in
+   web/template_sets.go), so a theme that builds its own account menu calls this block. */}}
+{{define "app_reload"}}
+        <button class="app-reload" type="button" data-reload-page title="Seite neu laden">
+          <svg class="app-reload__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M19.5 15a8 8 0 1 1-1.84-8.66L20 8.7"/>
+            <path d="M20 4v4.7h-4.7"/>
+          </svg>
+          <span class="visually-hidden">Seite neu laden</span>
+        </button>
+{{end}}
+
+{{define "main_nav"}}
+      {{/* The menus come filtered from the server (web.Menus, internal/server/menus.go):
+           .MainMenu are the public sections, .AreaMenu the areas behind permissions – a link
+           the user may not open is not in the data at all. */}}
+      <nav id="main-nav" class="main-nav" aria-label="Hauptnavigation">
+        {{range .MainMenu}}<a href="{{.URL}}"{{if .IsCurrent}} aria-current="page"{{end}}>{{.Label}}</a>
+        {{end}}
+        {{/* "Infos": leads to the overview of all published articles; articles with the
+             link "Menü Infos" additionally appear in the dropdown. The dropdown opens via CSS
+             on hover and keyboard focus (:focus-within) – without JS.
+             On touch devices, tapping "Infos" leads directly to the overview. */}}
+        {{$articleLinks := articleLinks}}
+        {{if $articleLinks.HasPublishedArticles}}
+        <div class="nav-dropdown{{if $articleLinks.InfoMenu}} nav-dropdown--menu{{end}}">
+          <a href="/info"{{if eq .MenuItem "info"}} aria-current="page"{{end}}>Infos</a>
+          {{with $articleLinks.InfoMenu}}
+          <div class="nav-dropdown__menu">
+            <ul class="nav-dropdown__list">
+              {{range .}}<li><a href="{{.URL}}">{{.Title}}</a></li>{{end}}
+            </ul>
+          </div>
+          {{end}}
+        </div>
+        {{end}}
+        {{range .AreaMenu}}<a href="{{.URL}}"{{if .IsCurrent}} aria-current="page"{{end}}>{{.Label}}</a>
+        {{end}}
+      </nav>
+{{end}}
+
+{{/* User menu: nickname, support and logging out, or logging in and registering. Logging out is a
+   form – a theme layout calls this block for it. The reload button of the installed app comes
+   first, also without a login; inside .user-menu it wraps together with the menu on narrow screens
+   and leaves the three columns of the wide header alone. */}}
+{{define "user_menu"}}
+      <div class="user-menu">
+        {{template "app_reload" .}}
+        {{with .User}}
+          <a class="user-menu__name" href="/account"{{if eq $.MenuItem "account"}} aria-current="page"{{end}}>{{.Nickname}}</a>
+          {{/* The personal page of the logged-in member (/dashboard) */}}
+          <a class="user-menu__link" href="/dashboard"{{if eq $.MenuItem "dashboard"}} aria-current="page"{{end}}>Meine LAN</a>
+          {{/* Support tickets of the logged-in member (/support) */}}
+          <a class="user-menu__link" href="/support"{{if eq $.MenuItem "support"}} aria-current="page"{{end}}>Support</a>
+          {{/* During an impersonation, "Beenden" in the bar ends it – hide logging out */}}
+          {{if not .IsImpersonating}}
+          <form action="/logout" method="post">
+            <button class="btn btn--small btn--ghost" type="submit">Abmelden</button>
+          </form>
+          {{end}}
+        {{else}}
+          <a class="btn btn--small btn--ghost" href="/login">Anmelden</a>
+          {{if isRegistrationOpen}}<a class="btn btn--small btn--primary" href="/register">Registrieren</a>{{end}}
+        {{end}}
+      </div>
+{{end}}
+
+{{/* ---------- Content and footer ---------- */}}
+
+{{/* Content area of every page: the container (class container site-body) around the page content
+   and the sponsor sidebar, the block "content" of the page and the area for messages (toasts,
+   app.js). Protected: the admin and management pages are built for
+   exactly this container, so they fit into any theme layout. The sidebar is a separate block outside
+   <main>; the renderer fills .Sponsors only for public pages, so admin pages never show it. */}}
+{{define "site_main"}}
+  <div class="container site-body">
+  <main id="main" class="site-main">
+    {{template "content" .}}
+  </main>
+  {{template "site_sidebar" .}}
+  </div>
+
+  {{/* Messages: fixed at the bottom right, so the place in the page does not matter */}}
+  <div id="toasts" class="toasts" aria-live="polite">
+    {{with .Flash}}<div class="toast toast--{{.Kind}}" role="status">{{.Message}}</div>{{end}}
+  </div>
+{{end}}
+
+{{/* ---------- Sidebar ---------- */}}
+
+{{/* The sidebar of the public pages: the Discord server card (PageData.DiscordCard, block
+   discord_server_card) and below it the active sponsors (PageData.Sponsors, only name, website and logo).
+   Right of the content from 1100 px, below it on narrower screens (layout.css, pages/sponsors.css).
+   Neither a card nor an active sponsor, or a page without sidebar: both are empty, nothing is
+   rendered and the content uses the full width. Sponsor links open in a new tab; rel="sponsored"
+   marks them as paid. */}}
+{{define "site_sidebar"}}
+  {{if or .DiscordCard .Sponsors}}
+  <div class="site-sidebar">
+    {{with .DiscordCard}}{{template "discord_server_card" .}}{{end}}
+    {{with .Sponsors}}
+    <aside class="sponsor-sidebar" aria-labelledby="sponsor-sidebar-title">
+      <h2 id="sponsor-sidebar-title" class="sponsor-sidebar__title">Unsere Sponsoren</h2>
+      <ul class="sponsor-sidebar__list">
+        {{range .}}
+        <li>
+          {{if .WebsiteURL}}
+          <a class="sponsor-sidebar__tile" href="{{.WebsiteURL}}" target="_blank" rel="sponsored noopener">
+            {{template "sponsor_logo" .}}<span class="visually-hidden"> (öffnet in einem neuen Tab)</span>
+          </a>
+          {{else}}
+          <span class="sponsor-sidebar__tile">{{template "sponsor_logo" .}}</span>
+          {{end}}
+        </li>
+        {{end}}
+      </ul>
+    </aside>
+    {{end}}
+  </div>
+  {{end}}
+{{end}}
+
+{{/* Logo of a sponsor (alt = name); without a logo the name as text. */}}
+{{define "sponsor_logo"}}{{if .LogoURL}}<img class="sponsor-sidebar__logo" src="{{.LogoURL}}" alt="{{.Name}}" loading="lazy" decoding="async">{{else}}{{.Name}}{{end}}{{end}}
+
+{{define "site_footer"}}
+  <footer class="site-footer">
+    <div class="container">
+      © {{year}} Teeja · {{siteTitle}}
+      {{- template "source_link" .}}
+      {{- /* Articles linked as "Fußleiste" (e.g. Impressum, Datenschutz);
+           "{{-" removes the line break, the spacing is set by the CSS */}}
+      {{- with articleLinks.Footer -}}
+      <nav class="footer-nav" aria-label="Rechtliches">
+        {{- range .}}<a href="{{.URL}}">{{.Title}}</a>{{end}}
+      </nav>
+      {{end}}
+    </div>
+  </footer>
+{{end}}
+
+{{/* Link to the source code (Admin → AGPL). Section 13 of the AGPL: whoever runs a changed Respawn has to offer
+   its source to everybody who uses the site, so the link stands on every page with a footer. The "·" in
+   front of it is set by the CSS, like for the articles. */}}
+{{define "source_link"}}
+{{- with sourceLink}}{{if .URL}}<a class="source-link" href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Title}}<span class="visually-hidden"> (öffnet in einem neuen Tab)</span></a>{{end}}{{end -}}
+{{end}}
+
+{{/* Impersonation: bar at the very top and red frame around the whole page so nobody forgets
+   that they are currently acting as another user. "Beenden" is a normal form – works without JS
+   too. Protected: a theme may not replace this block, and a theme's "base" must call it
+   (web/template_sets.go), so no theme can hide a running impersonation. */}}
+{{define "impersonation_bar"}}
+  {{if .User.IsImpersonating}}
+  <div class="impersonation-bar" role="status">
+    <p class="impersonation-bar__text">
+      Übernommen: <strong>{{.User.Nickname}}</strong> · {{.User.Email}} · angemeldet als {{.User.ImpersonatorNickname}}
+    </p>
+    <form action="/impersonation/end" method="post">
+      <button class="btn btn--small" type="submit">Beenden</button>
+    </form>
+  </div>
+  <div class="impersonation-frame" aria-hidden="true"></div>
+  {{end}}
+{{end}}

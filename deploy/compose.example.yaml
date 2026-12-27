@@ -1,0 +1,63 @@
+# Example for operation: pulls the finished image from Docker Hub,
+# nothing is built on the server and no git clone is needed.
+#
+# Usage (details in docs/betrieb/installation.md):
+#   mkdir respawn && cd respawn
+#   save this file as compose.yaml, deploy/.env.example as .env
+#   adjust .env (at least POSTGRES_PASSWORD, RESPAWN_VERSION)
+#   podman compose up -d
+#
+# restart: always instead of unless-stopped: Podman has no constantly running
+# service, and the bundled podman-restart.service only starts containers with
+# "always" after boot (see docs/betrieb/installation.md, section
+# "Automatisch starten nach einem Neustart").
+
+name: respawn
+
+services:
+  app:
+    # The version comes from .env (RESPAWN_VERSION); RESPAWN_IMAGE only for an image built by yourself.
+    image: ${RESPAWN_IMAGE:-docker.io/teejaymir/respawn}:${RESPAWN_VERSION:-latest}
+    restart: always
+    environment:
+      APP_ENV: production
+      APP_ADDR: ":8080"
+      APP_TIMEZONE: ${APP_TIMEZONE:-Europe/Berlin}
+      APP_REGISTRATION: ${APP_REGISTRATION:-true}
+      APP_COOKIE_SECURE: ${APP_COOKIE_SECURE:-false}
+      APP_TRUSTED_PROXIES: ${APP_TRUSTED_PROXIES:-}
+      APP_SECRET_KEY: ${APP_SECRET_KEY:-}
+      MEDIA_DIR: /data/media
+      # Own themes, one subfolder per theme (templates, theme.css, assets), see
+      # docs/betrieb/theme.md; together with the volume line below. The active theme is chosen under
+      # Admin → Darstellung. A finished example with a light and a dark mode:
+      # copy deploy/themes/signal to ./theme/signal
+      # THEME_DIR: /data/theme
+      DATABASE_URL: postgres://${POSTGRES_USER:-respawn}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in .env setzen}@db:5432/${POSTGRES_DB:-respawn}?sslmode=disable
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    volumes:
+      - media-data:/data/media
+      # - ./theme:/data/theme:ro,z
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: docker.io/library/postgres:18-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-respawn}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in .env setzen}
+      POSTGRES_DB: ${POSTGRES_DB:-respawn}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db-data:
+  media-data:

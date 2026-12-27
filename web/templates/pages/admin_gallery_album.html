@@ -1,0 +1,60 @@
+{{/* GET /admin/gallery/{id} – edit album: data, images, add images.
+   Data: gallery.editorPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/admin/gallery">Alle Alben</a>
+    <header class="admin__header">
+      <h1 class="page-title">{{.Album.Title}}</h1>
+      <a class="btn btn--ghost" href="/gallery/{{.Album.ID}}" target="_blank" rel="noopener">
+        {{if .Album.IsPublished}}Öffentlich ansehen{{else}}Vorschau ansehen{{end}}
+      </a>
+    </header>
+
+    {{template "gallery_album_form" .Form}}
+
+    <section class="card album-section">
+      <h2 class="card__title">Bilder im Album</h2>
+      {{template "gallery_album_items" .Items}}
+    </section>
+
+    <section class="card album-section">
+      <h2 class="card__title">Bilder hinzufügen</h2>
+
+      {{if .CanUpload}}
+            {{/* Uploading lands in the media library and directly in the album (same technique as there). */}}
+      <form class="dropzone" hx-post="/admin/gallery/{{.Album.ID}}/upload" hx-encoding="multipart/form-data"
+            hx-trigger="change" hx-target="#album-items" hx-swap="outerHTML">
+        <input type="file" name="file" multiple accept="image/jpeg,image/png,image/gif,image/webp" aria-label="Bilder ins Album hochladen">
+        <span class="dropzone__text"><strong>Neue Bilder hierher ziehen</strong> oder klicken – sie landen in der Mediathek und im Album</span>
+        <span class="dropzone__hint">JPEG, PNG, GIF, WebP · max. {{maxUploadMegabytes}} MB pro Bild · EXIF-Daten werden entfernt</span>
+      </form>
+      {{end}}
+
+      <h3 class="picker-title">Aus der Mediathek auswählen</h3>
+      <form id="image-picker-filter" class="toolbar" role="search"
+            hx-get="/admin/gallery/{{.Album.ID}}/picker" hx-trigger="input delay:300ms, submit"
+            hx-target="#image-picker-results" hx-swap="outerHTML">
+        <input class="toolbar__search" type="search" name="q" placeholder="Dateiname …" aria-label="Mediathek durchsuchen">
+        <select name="tag" aria-label="Nach Tag filtern">
+          <option value="">Alle Tags</option>
+          {{range .ImagePicker.Tags}}<option value="{{.Name}}">{{.Name}} ({{.Count}})</option>{{end}}
+        </select>
+      </form>
+      {{template "gallery_image_picker" .ImagePicker}}
+    </section>
+
+    <section class="card danger-zone">
+      <h2 class="card__title">Album löschen</h2>
+      <div class="danger-zone__row">
+        <p>Löscht das Album. Die Bilder bleiben in der Mediathek erhalten.</p>
+        <button class="btn btn--danger" type="button" hx-delete="/admin/gallery/{{.Album.ID}}"
+                hx-confirm="Album „{{.Album.Title}}“ wirklich löschen?">Album löschen</button>
+      </div>
+    </section>
+    {{end}}
+  </section>
+</div>
+{{end}}

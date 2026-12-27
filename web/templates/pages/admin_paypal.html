@@ -1,0 +1,42 @@
+{{/* GET /admin/settings/paypal – PayPal connection: settings, warnings, last error and connection test.
+   Data: paypal.pageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <header class="admin__header">
+      <h1 class="page-title">PayPal</h1>
+    </header>
+
+    {{if not .HasSecretKey}}
+    <p class="alert alert--info" role="status">
+      Die Umgebungsvariable <code>APP_SECRET_KEY</code> ist nicht gesetzt. Ohne sie lässt sich das Secret nicht
+      speichern. Zuerst in der <code>.env</code> eintragen (<code>openssl rand -hex 32</code>) und die App neu starten.
+    </p>
+    {{end}}
+    {{if and .IsSecretUnreadable .CanChangeSettings}}{{template "secret_unreadable_alert" "Das gespeicherte Secret"}}
+    {{else if .IsSecretUnreadable}}{{template "secret_unreadable_notice" "Das gespeicherte Secret"}}{{end}}
+    {{if not .HasPublicURL}}
+    <p class="alert alert--info" role="status">
+      Die öffentliche Adresse der Seite ist noch nicht gesetzt. Ohne sie weiß PayPal nicht, wohin es nach dem
+      Bezahlen zurückleiten soll – Bezahlen ist dann nicht möglich.
+      {{if .CanChangeSettings}}<a href="/admin/settings/appearance">Unter Darstellung eintragen</a>{{else}}Bitte einen Administrator fragen.{{end}}
+    </p>
+    {{end}}
+    {{if .IsSandbox}}
+    <p class="alert alert--info" role="status">
+      Sandbox-Modus: Zahlungen sind nicht echt, setzen Teilnehmende aber trotzdem auf „bezahlt“.
+    </p>
+    {{end}}
+
+    <p>Über PayPal zahlen Teilnehmende den Eintritt eines Events. Respawn spricht nur von sich aus mit PayPal
+      (keine Webhooks) und muss dafür nicht aus dem Internet erreichbar sein. Client-ID und Secret stammen aus
+      einer REST-App im PayPal-Entwicklerbereich.</p>
+
+    {{template "paypal_settings_form" .}}
+    {{template "paypal_test_card" .}}
+    {{end}}
+  </section>
+</div>
+{{end}}

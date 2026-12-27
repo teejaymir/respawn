@@ -1,0 +1,18 @@
+{{/* GET /articles/{slug} – one article (e.g. Impressum, FAQ). Data: articles.articlePageData */}}
+{{define "content"}}
+{{with .Data}}
+<article class="card article page-narrow">
+  {{if .CanEdit}}
+  <div class="article__bar">
+    <a class="btn btn--small" href="/admin/articles/{{.Article.ID}}">Bearbeiten</a>
+  </div>
+  {{end}}
+  {{if not .Article.IsPublished}}
+  <p class="alert alert--info">Entwurf – nur für die Redaktion sichtbar.</p>
+  {{end}}
+  <h1 class="article__title">{{.Article.Title}}</h1>
+  <div class="prose">{{.Article.HTML}}</div>
+  <p class="article__updated">Zuletzt aktualisiert: <time datetime="{{isoDate .Article.UpdatedAt}}">{{formatDate .Article.UpdatedAt}}</time></p>
+</article>
+{{end}}
+{{end}}

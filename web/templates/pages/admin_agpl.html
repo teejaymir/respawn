@@ -1,0 +1,27 @@
+{{/* GET /admin/settings/agpl – link to the source code in the footer. Data: site.sourceLinkPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <header class="admin__header">
+      <h1 class="page-title">AGPL</h1>
+    </header>
+
+    <p>Respawn ist freie Software unter der <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank"
+      rel="noopener noreferrer">GNU Affero General Public License<span class="visually-hidden"> (öffnet in einem neuen Tab)</span></a>.
+      Wer eine <strong>geänderte</strong> Fassung betreibt, muss allen, die sie benutzen, deren Quellcode anbieten
+      (§ 13). Dafür steht der Link in der Fußzeile jeder Seite.</p>
+    <ul>
+      <li><strong>Respawn unverändert:</strong> Du musst hier nichts tun, der Link zeigt auf den Quellcode von Respawn.</li>
+      <li><strong>Respawn geändert:</strong> Trage die Adresse ein, unter der der Quellcode deiner Fassung steht.</li>
+      <li><strong>Eigenes Theme:</strong> Das Theme musst du nicht veröffentlichen. Bringt es eine eigene Fußzeile oder ein
+        eigenes Grundgerüst mit, fehlt der Link, bis das Theme den Block <code>source_link</code> aufruft. Hast du Respawn
+        geändert, muss er dort stehen.</li>
+    </ul>
+
+    {{template "agpl_source_link_form" .}}
+    {{end}}
+  </section>
+</div>
+{{end}}

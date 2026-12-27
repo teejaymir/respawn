@@ -1,0 +1,56 @@
+{{/* GET /management/tournament-templates – all tournament templates with key data of the
+   latest version. Data: tournaments.templateListData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <header class="admin__header">
+      <h1 class="page-title">Turniervorlagen</h1>
+      <a class="btn btn--primary" href="/management/tournament-templates/new">Vorlage anlegen</a>
+    </header>
+
+    {{if .Templates}}
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Teamgröße</th>
+            <th>Rundenzeit</th>
+            <th>Version</th>
+            <th>Turniere</th>
+            <th><span class="visually-hidden">Aktionen</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Templates}}
+          <tr id="admin-tournament-template-{{.ID}}" class="table__row">
+            <td><a class="table__link" href="/management/tournament-templates/{{.ID}}">{{.Latest.Name}}</a></td>
+            <td>{{.Latest.TeamSizeLabel}}</td>
+            <td>{{.Latest.RoundMinutes}} Min.</td>
+            <td>{{.Latest.Version}}</td>
+            <td>{{.TournamentCount}}</td>
+            <td class="table__actions">
+              <a class="btn btn--small" href="/management/tournament-templates/{{.ID}}">Öffnen</a>
+              <a class="btn btn--small" href="/management/tournament-templates/{{.ID}}/edit">Bearbeiten</a>
+                            {{/* Templates that a tournament refers to cannot be deleted */}}
+              {{if eq .TournamentCount 0}}
+              <button class="btn btn--small btn--danger" type="button"
+                      hx-delete="/management/tournament-templates/{{.ID}}" hx-target="#admin-tournament-template-{{.ID}}"
+                      hx-swap="outerHTML swap:250ms"
+                      hx-confirm="Turniervorlage „{{.Latest.Name}}“ mit allen Versionen wirklich löschen?">Löschen</button>
+              {{end}}
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="empty-state">Noch keine Turniervorlagen angelegt.</p>
+    {{end}}
+    {{end}}
+  </section>
+</div>
+{{end}}

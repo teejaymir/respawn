@@ -1,0 +1,48 @@
+{{/* GET /admin/gallery – all albums including drafts. Data: []gallery.Album */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    <header class="admin__header">
+      <h1 class="page-title">Galerie</h1>
+      <div class="admin__header-actions">
+        <a class="btn btn--ghost" href="/gallery">Öffentliche Ansicht</a>
+        <a class="btn btn--primary" href="/admin/gallery/new">Album anlegen</a>
+      </div>
+    </header>
+
+    {{if .Data}}
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th><span class="visually-hidden">Titelbild</span></th>
+            <th>Album</th>
+            <th>Datum</th>
+            <th>Bilder</th>
+            <th>Status</th>
+            <th>Zuletzt geändert</th>
+            <th><span class="visually-hidden">Aktionen</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Data}}
+          <tr>
+            <td class="table__thumbnail">{{with .CoverThumbnailURL}}<img src="{{.}}" alt="" loading="lazy">{{end}}</td>
+            <td><a class="table__link" href="/admin/gallery/{{.ID}}">{{.Title}}</a></td>
+            <td>{{with .EventDate}}{{formatDay .}}{{else}}<span class="text-muted">–</span>{{end}}</td>
+            <td>{{.ImageCount}}</td>
+            <td>{{if .IsPublished}}<span class="status status--ok">Veröffentlicht</span>{{else}}<span class="status status--draft">Entwurf</span>{{end}}</td>
+            <td>{{formatDate .UpdatedAt}}</td>
+            <td class="table__actions"><a class="btn btn--small" href="/admin/gallery/{{.ID}}">Öffnen</a></td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="empty-state">Noch keine Alben. Lege das erste an und füge Bilder aus der Mediathek hinzu.</p>
+    {{end}}
+  </section>
+</div>
+{{end}}

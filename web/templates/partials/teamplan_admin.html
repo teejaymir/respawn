@@ -1,0 +1,292 @@
+{{/* Fragments of the team planning in the admin (page management_event_team, card on
+   management_event). Handlers in internal/teamplan (admin*.go). Do not confuse with
+   partials/team_admin.html – that is the team page (Admin → Team). */}}
+
+{{/* Card "Teamplanung" on the admin page of the event (teamplan.Summary):
+   short info and link to the team planning. */}}
+{{define "admin_teamplan_summary"}}
+<section class="card teamplan-summary">
+  <h2 class="card__title">Teamplanung</h2>
+  <div class="teamplan-summary__row">
+    {{if .HasPlan}}
+    <p>Anwesenheit {{formatPeriod .Plan.PresenceStartsAt .Plan.PresenceEndsAt}} · {{.ShiftCount}} Schichten · {{.MemberCount}} Teammitglieder</p>
+    <a class="btn btn--primary" href="/management/events/{{.EventID}}/team">Teamplanung öffnen</a>
+    {{else}}
+    <p>Noch keine Teamplanung. Zum Team gehören alle mit dem Status Orga ({{.MemberCount}}).</p>
+    <a class="btn btn--primary" href="/management/events/{{.EventID}}/team">Teamplanung anlegen</a>
+    {{end}}
+  </div>
+</section>
+{{end}}
+
+{{/* Form of the presence window (teamplan.teamPlanFormData). On input errors
+   HTMX replaces only the form; after saving, the page reloads (HX-Redirect),
+   because further sections appear after creating it. */}}
+{{define "admin_teamplan_plan_form"}}
+<form id="teamplan-plan-form" class="form" action="/management/events/{{.EventID}}/team" method="post"
+      hx-post="/management/events/{{.EventID}}/team" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+  <div class="form__grid">
+    <div class="field{{if .Errors.presence_starts_at}} has-error{{end}}">
+      <label for="teamplan-starts-at">Anwesend ab</label>
+      <input id="teamplan-starts-at" name="presence_starts_at" type="datetime-local" required value="{{.StartsAtValue}}">
+      {{with .Errors.presence_starts_at}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.presence_ends_at}} has-error{{end}}">
+      <label for="teamplan-ends-at">Anwesend bis</label>
+      <input id="teamplan-ends-at" name="presence_ends_at" type="datetime-local" required value="{{.EndsAtValue}}">
+      {{with .Errors.presence_ends_at}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.block_hours}} has-error{{end}}">
+      <label for="teamplan-block-hours">Blocklänge</label>
+      <select id="teamplan-block-hours" name="block_hours">
+        {{range .BlockHoursOptions}}<option value="{{.}}"{{if eq . $.BlockHours}} selected{{end}}>{{.}} Std.</option>{{end}}
+      </select>
+      {{with .Errors.block_hours}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </div>
+  <p class="field__hint">Zeitzone: {{.TimeZoneName}}. Das Fenster darf vor dem Event beginnen und danach enden
+    (Aufbau, Abbau), höchstens 14 Tage. Die Blocklänge lässt sich nur ändern, solange niemand Anwesenheit angekreuzt hat.</p>
+  <div class="form__actions">
+    <button class="btn btn--primary" type="submit">{{if .HasPlan}}Speichern{{else}}Teamplanung anlegen{{end}}</button>
+  </div>
+</form>
+{{end}}
+
+{{/* Team presence (teamplan.teamPresenceData): grid with one row per
+   day and one tile per block (time, number present), below it the
+   periods per member. Each tile's column comes as a CSS variable from the
+   handler, so that equal times line up (+1 because of the
+   day column). */}}
+{{define "admin_teamplan_presence"}}
+<section id="teamplan-presence" class="card">
+  <h2 class="card__title">Anwesenheit des Teams</h2>
+  <p class="teamplan-hint">{{.MemberCount}} Teammitglieder · die Zahl in jedem Block sagt, wie viele da sind.</p>
+  <div class="teamplan-grid" style="--teamplan-columns: {{.ColumnsPerDay}}">
+    {{range .Days}}
+    <div class="teamplan-grid__row">
+      <span class="teamplan-grid__day">{{.Label}}</span>
+      {{range .Cells}}
+      <span class="teamplan-grid__cell{{if not .PresentCount}} is-empty{{end}}" style="--teamplan-column: {{add .Column 1}}"
+            title="{{.PeriodLabel}}: {{.PresentCount}} anwesend">
+        <span class="teamplan-grid__time">{{.TimeLabel}}</span>
+        <span class="teamplan-grid__count" aria-label="{{.PresentCount}} anwesend">{{.PresentCount}}</span>
+      </span>
+      {{end}}
+    </div>
+    {{end}}
+  </div>
+
+  {{if .Members}}
+  <dl class="teamplan-presence-list">
+    {{range .Members}}
+    <div class="teamplan-presence-list__item"><dt>{{.Nickname}}</dt><dd>{{.Summary}}</dd></div>
+    {{end}}
+  </dl>
+  {{else}}
+  <p class="empty-state">Noch niemand im Team – Status „Orga“ in der Teilnehmerliste des Events vergeben.</p>
+  {{end}}
+</section>
+{{end}}
+
+{{/* Shifts (teamplan.teamShiftsData): on top the tab bar – one tab per shift type
+   with the number of shifts, last "+ Schichtart". Below only the content of the active
+   tab (.ActiveTab): header of the shift type with delete, form for name and people,
+   table of the shifts and "Schicht hinzufügen" – or for the tab "new" the form "Schichtart anlegen".
+   The tabs are normal links (?tab=…#shifts) and load only this section with HTMX
+   (…/team/shifts?tab=…), hx-push-url keeps the tab in the address. Every change returns
+   this section anew – hx-target and hx-swap are therefore on the section and apply (inherited)
+   to all tabs, forms and buttons in it. The forms lock their button while they are being sent
+   (hx-disabled-elt), otherwise a double click would create the shifts twice. */}}
+{{define "admin_teamplan_shifts"}}
+<section id="teamplan-shifts" class="card teamplan-shifts" hx-target="#teamplan-shifts" hx-swap="outerHTML">
+  <h2 id="shifts" class="card__title">Schichten</h2>
+  {{$base := printf "/management/events/%d/team" .EventID}}
+  {{$activeTab := .ActiveTab}}
+
+  <nav class="teamplan-tabs" role="tablist" aria-label="Schichtarten">
+    {{range .ShiftTypes}}
+    <a class="teamplan-tabs__tab" role="tab" aria-selected="{{if eq .TabValue $activeTab}}true{{else}}false{{end}}"
+       href="{{$base}}?tab={{.TabValue}}#shifts"
+       hx-get="{{$base}}/shifts?tab={{.TabValue}}" hx-push-url="{{$base}}?tab={{.TabValue}}">{{.Name}} <span class="teamplan-tabs__count">{{len .Shifts}}</span></a>
+    {{end}}
+    <a class="teamplan-tabs__tab" role="tab" aria-selected="{{if eq $activeTab "new"}}true{{else}}false{{end}}"
+       href="{{$base}}?tab=new#shifts"
+       hx-get="{{$base}}/shifts?tab=new" hx-push-url="{{$base}}?tab=new">+ Schichtart</a>
+  </nav>
+
+    {{/* Only output the shift type of the active tab */}}
+  {{range .ShiftTypes}}{{if eq .TabValue $activeTab}}
+  <article id="shift-type-{{.ID}}" class="teamplan-type" role="tabpanel">
+    <header class="teamplan-type__header">
+      <h3 class="teamplan-type__title">{{.Name}}</h3>
+      <span class="teamplan-type__meta">{{.DurationLabel}} · {{.CapacityLabel}} · {{len .Rows}} Schichten</span>
+      <button class="btn btn--small btn--danger" type="button" hx-delete="{{$base}}/shift-types/{{.ID}}"
+              hx-confirm="Schichtart „{{.Name}}“ mit allen Schichten und Eintragungen löschen?">Schichtart löschen</button>
+    </header>
+
+        {{/* Change name and suggested number of people; the length stays (otherwise the shifts
+         would no longer fit). The number of people per shift only changes with the checkbox. */}}
+    {{with .EditForm}}
+    <form class="teamplan-inline-form" action="{{$base}}/shift-types/{{.TypeID}}" method="post"
+          hx-post="{{$base}}/shift-types/{{.TypeID}}" hx-disabled-elt="find button[type=submit]">
+      <div class="field{{if .Errors.name}} has-error{{end}}">
+        <label for="shift-type-{{.TypeID}}-name">Name</label>
+        <input id="shift-type-{{.TypeID}}-name" name="name" type="text" maxlength="60" required value="{{.Name}}">
+        {{with .Errors.name}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+      <div class="field teamplan-inline-form__number{{if .Errors.capacity}} has-error{{end}}">
+        <label for="shift-type-{{.TypeID}}-capacity">Personen (Vorschlag)</label>
+        <input id="shift-type-{{.TypeID}}-capacity" name="capacity" type="number" min="1" max="50" required value="{{.CapacityValue}}">
+        {{with .Errors.capacity}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+      <label class="checkbox teamplan-inline-form__checkbox">
+        <input name="apply_to_shifts" type="checkbox"{{if .ApplyToShifts}} checked{{end}}>
+        auch für alle bestehenden Schichten übernehmen
+      </label>
+      <button class="btn" type="submit">Ändern</button>
+    </form>
+    {{end}}
+
+    {{if .Rows}}
+    <div class="table-wrap">
+      <table class="table teamplan-table">
+        <thead>
+          <tr>
+            <th>Zeit</th>
+            <th>Belegung</th>
+            <th>Eingetragen</th>
+            <th><span class="visually-hidden">Aktionen</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Rows}}
+          {{$shift := .}}
+          <tr id="shift-{{.ID}}">
+            <td class="teamplan-table__time">
+              {{formatPeriod .StartsAt .EndsAt}}
+                            {{/* Change start and people in a collapsible section so the table stays narrow */}}
+              <details class="teamplan-shift-edit">
+                <summary>Ändern</summary>
+                <form class="teamplan-shift-edit__form" action="{{$base}}/shifts/{{.ID}}" method="post"
+                      hx-post="{{$base}}/shifts/{{.ID}}" hx-disabled-elt="find button[type=submit]">
+                  <input name="starts_at" type="datetime-local" required value="{{.StartsAtValue}}" aria-label="Beginn">
+                  <label class="teamplan-shift-edit__capacity">Personen
+                    <input name="capacity" type="number" min="1" max="50" required value="{{.Capacity}}">
+                  </label>
+                  <button class="btn btn--small" type="submit">Speichern</button>
+                </form>
+              </details>
+            </td>
+            <td><span class="teamplan-occupancy{{if .IsFull}} is-full{{end}}">{{len .Members}} / {{.Capacity}}</span></td>
+            <td>
+              {{if .Members}}
+              <ul class="teamplan-members">
+                {{range .Members}}
+                <li class="teamplan-member">{{.Nickname}}
+                  <button class="teamplan-member__remove" type="button" title="{{.Nickname}} austragen" aria-label="{{.Nickname}} austragen"
+                          hx-delete="{{$base}}/shifts/{{$shift.ID}}/assignments/{{.UserID}}">×</button>
+                </li>
+                {{end}}
+              </ul>
+              {{end}}
+              {{if and (not .IsFull) .AssignableMembers}}
+              <form class="teamplan-assign" action="{{$base}}/shifts/{{.ID}}/assignments" method="post"
+                    hx-post="{{$base}}/shifts/{{.ID}}/assignments" hx-disabled-elt="find button[type=submit]">
+                <select name="user_id" aria-label="Mitglied eintragen">
+                  {{range .AssignableMembers}}<option value="{{.UserID}}">{{.Nickname}}</option>{{end}}
+                </select>
+                <button class="btn btn--small" type="submit">Eintragen</button>
+              </form>
+              {{end}}
+            </td>
+            <td class="table__actions">
+              <button class="btn btn--small btn--danger" type="button" hx-delete="{{$base}}/shifts/{{.ID}}"
+                      hx-confirm="Schicht {{formatPeriod .StartsAt .EndsAt}} löschen?">Löschen</button>
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="empty-state">Keine Schichten.</p>
+    {{end}}
+
+        {{/* Add shifts: from the start, "Anzahl" shifts of the duration directly one after another;
+         pre-filled with the end of the last shift and the suggestions of the shift type (length, people) */}}
+    {{with .BatchForm}}
+    <form class="teamplan-inline-form" action="{{$base}}/shift-types/{{.TypeID}}/shifts" method="post"
+          hx-post="{{$base}}/shift-types/{{.TypeID}}/shifts" hx-disabled-elt="find button[type=submit]">
+      <div class="field{{if .Errors.starts_at}} has-error{{end}}">
+        <label for="shift-type-{{.TypeID}}-starts-at">Beginn</label>
+        <input id="shift-type-{{.TypeID}}-starts-at" name="starts_at" type="datetime-local" required value="{{.StartsAtValue}}">
+        {{with .Errors.starts_at}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+      <div class="field teamplan-inline-form__number{{if .Errors.duration_hours}} has-error{{end}}">
+        <label for="shift-type-{{.TypeID}}-duration">Dauer (Std.)</label>
+        <input id="shift-type-{{.TypeID}}-duration" name="duration_hours" type="number" min="0.25" max="24" step="0.25" required value="{{.DurationHoursValue}}">
+        {{with .Errors.duration_hours}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+      <div class="field teamplan-inline-form__number{{if .Errors.capacity}} has-error{{end}}">
+        <label for="shift-type-{{.TypeID}}-batch-capacity">Personen</label>
+        <input id="shift-type-{{.TypeID}}-batch-capacity" name="capacity" type="number" min="1" max="50" required value="{{.CapacityValue}}">
+        {{with .Errors.capacity}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+      <div class="field teamplan-inline-form__number{{if .Errors.count}} has-error{{end}}">
+        <label for="shift-type-{{.TypeID}}-count">Anzahl Schichten</label>
+        <input id="shift-type-{{.TypeID}}-count" name="count" type="number" min="1" max="100" required value="{{.CountValue}}">
+        {{with .Errors.count}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+      <button class="btn" type="submit">Schichten hinzufügen</button>
+    </form>
+    {{end}}
+  </article>
+  {{end}}{{end}}
+
+    {{/* Tab "+ Schichtart": from the start, "Anzahl" shifts of the duration are created one after another */}}
+  {{if eq $activeTab "new"}}
+  {{if not .ShiftTypes}}<p class="empty-state">Noch keine Schichtart.</p>{{end}}
+  {{with .CreateForm}}
+  <form class="form teamplan-create" role="tabpanel" action="{{$base}}/shift-types" method="post"
+        hx-post="{{$base}}/shift-types" hx-disabled-elt="find button[type=submit]">
+    <h3 class="form__title">Schichtart anlegen</h3>
+    <div class="form__grid">
+      <div class="field{{if .Errors.name}} has-error{{end}}">
+        <label for="shift-type-name">Name</label>
+        <input id="shift-type-name" name="name" type="text" maxlength="60" required value="{{.Name}}" placeholder="z. B. Theke">
+        {{with .Errors.name}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+      <div class="field{{if .Errors.capacity}} has-error{{end}}">
+        <label for="shift-type-capacity">Personen je Schicht</label>
+        <input id="shift-type-capacity" name="capacity" type="number" min="1" max="50" required value="{{.CapacityValue}}">
+        {{with .Errors.capacity}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+    </div>
+    <div class="form__grid">
+      <div class="field{{if .Errors.starts_at}} has-error{{end}}">
+        <label for="shift-type-starts-at">Beginn</label>
+        <input id="shift-type-starts-at" name="starts_at" type="datetime-local" required value="{{.StartsAtValue}}">
+        {{with .Errors.starts_at}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+      <div class="field{{if .Errors.duration_hours}} has-error{{end}}">
+        <label for="shift-type-duration">Dauer (Std.)</label>
+        <input id="shift-type-duration" name="duration_hours" type="number" min="0.25" max="24" step="0.25" required value="{{.DurationHoursValue}}">
+        {{with .Errors.duration_hours}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+      <div class="field{{if .Errors.count}} has-error{{end}}">
+        <label for="shift-type-count">Anzahl Schichten</label>
+        <input id="shift-type-count" name="count" type="number" min="1" max="100" required value="{{.CountValue}}">
+        {{with .Errors.count}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+    </div>
+    <p class="field__hint">Zeitzone: {{$.TimeZoneName}}. Ab dem Beginn entstehen so viele Schichten der Dauer
+      wie angegeben, lückenlos nacheinander; die Personenzahl gilt für diese Schichten und
+      wird als Vorschlag für weitere gespeichert. Alle Schichten müssen im Anwesenheitsfenster liegen.</p>
+    <div class="form__actions">
+      <button class="btn btn--primary" type="submit">Anlegen</button>
+    </div>
+  </form>
+  {{end}}
+  {{end}}
+</section>
+{{end}}

@@ -1,0 +1,590 @@
+/*
+ * Locations (Verwaltung → Locations): page of a location and form. List,
+ * tables and cards use the shared admin building blocks (admin.css).
+ * Plus the seating plan editor: bar, tools, group area, grid, cells.
+ */
+
+/* ---------- Formular ---------- */
+
+/* Postal code (PLZ) narrow, city (Ort) wide – like .profile-address in the profile */
+.location-form__address {
+  display: grid;
+  grid-template-columns: minmax(0, 8rem) minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* ---------- Page of a location ---------- */
+
+/* Key facts as a card; .facts brings spacing upwards that the card does not need */
+.location-facts {
+  margin: 0;
+}
+
+/* Events at this location: name on the left, start time to the right of it (wrapping) */
+.location-events {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.location-events__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.location-events__date {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Seating plans on the page of a location ---------- */
+
+/* Form "Sitzplan anlegen" below the list, set off by a line */
+.seating-plan-form {
+  margin-block-start: var(--space-5);
+  padding-block-start: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.seating-plan-form__title {
+  font-size: var(--text-base);
+}
+
+/* Name wide, width and height narrow next to it; on the smartphone the name
+   takes the first line alone, width and height share the second */
+.seating-plan-form__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 8rem) minmax(0, 8rem);
+  gap: var(--space-4);
+}
+
+@media (max-width: 48rem) {
+  .seating-plan-form__fields {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .seating-plan-form__name {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- Sitzplan-Editor: Aufbau ---------- */
+
+/* --seating-cell-size is the edge length of a cell; the zoom buttons change it
+   (seating-editor.js), text and symbols grow with it. */
+.seating-editor {
+  --seating-cell-size: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* Bar at the top: everything side by side, wraps if needed; save stays on the right */
+.seating-editor__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-4);
+}
+
+.seating-editor__name {
+  flex: 1 1 14rem;
+  max-width: 22rem;
+}
+
+/* May wrap: on the smartphone "Größe ändern" moves to the next row */
+.seating-editor__size {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.seating-editor__size input {
+  width: 4.5rem;
+}
+
+/* "×" at the height of the input fields, not of the labels */
+.seating-editor__times {
+  padding-block-end: var(--control-padding-block);
+  color: var(--color-text-muted);
+}
+
+/* Related buttons (zoom, directions) closely side by side */
+.seating-editor__group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* Locked: "Rückgängig" without steps, zoom at the smallest/largest level */
+.seating-editor .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  border-color: var(--color-border);
+}
+
+.seating-editor__seat-count {
+  padding-block-end: var(--control-padding-block);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.seating-editor__seat-count strong {
+  color: var(--color-heading);
+  font-size: var(--text-base);
+}
+
+.seating-editor__save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-3);
+  margin-inline-start: auto;
+}
+
+/* Notice only while there are unsaved changes (.is-dirty is set by the JS) */
+.seating-editor__dirty-hint {
+  display: none;
+  color: var(--color-warning);
+  font-size: var(--text-sm);
+}
+
+.seating-editor.is-dirty .seating-editor__dirty-hint {
+  display: block;
+}
+
+/* Tools on the left (fixed width), grid on the right; stacked below each other when narrow */
+.seating-editor__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (min-width: 48rem) {
+  .seating-editor__body {
+    grid-template-columns: 14rem minmax(0, 1fr);
+  }
+}
+
+.seating-editor__tools {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+
+/* ---------- Sitzplan-Editor: Werkzeuge ---------- */
+
+/* Cell types one below the other (in two columns, "Notausgang" & co. would break
+   in the middle of a word); on the smartphone as many columns as fit */
+.seating-editor__tile-types {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+}
+
+@media (max-width: 48rem) {
+  .seating-editor__tile-types {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+  }
+}
+
+.seating-tool {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.seating-tool:hover {
+  border-color: var(--color-accent-line);
+}
+
+.seating-tool[aria-pressed="true"] {
+  border-color: var(--color-accent-line);
+  background: color-mix(in srgb, var(--color-accent) 22%, var(--color-surface-raised));
+  color: var(--color-heading);
+}
+
+.seating-tool__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Mini preview: a cell in fixed size, with a border in grid color. Wall and window
+   may not protrude over the edge here (they do in the grid, see "Wände, Fenster,
+   Türen") – hence the higher specificity. */
+.seating-tool .seating-tool__preview {
+  overflow: hidden;
+}
+
+.seating-tool__preview {
+  --seating-cell-size: 1.375rem;
+  flex: none;
+  width: var(--seating-cell-size);
+  height: var(--seating-cell-size);
+  outline: 1px solid var(--color-seating-grid-line);
+}
+
+/* Direction buttons: highlight the chosen direction */
+.seating-editor__group .btn[aria-pressed="true"] {
+  border-color: var(--color-accent-line);
+  background: color-mix(in srgb, var(--color-accent) 22%, var(--color-surface-raised));
+  color: var(--color-heading);
+}
+
+/* Show direction and text only when the matching cell type is chosen */
+.seating-editor__option {
+  display: none;
+  gap: var(--space-2);
+}
+
+.seating-editor__tools:has([data-direction-kind="arrow"][aria-pressed="true"]) .seating-editor__arrow-directions,
+.seating-editor__tools:has([data-has-text="true"][aria-pressed="true"]) .seating-editor__text-options,
+.seating-editor__tools:has([data-tool="block-seat"][aria-pressed="true"]) .seating-editor__block-options {
+  display: grid;
+}
+
+/* ---------- Sitzplan-Editor: Gruppen ---------- */
+
+/* The rows are built by seating-editor.js (renderGroupList): "ohne Gruppe" first, then per
+   group two rows – selection, colour, name, count, delete; below them the order and
+   "Nummerieren". The selected group is outlined in the light violet. */
+.seating-groups {
+  display: grid;
+  gap: var(--space-2);
+  padding-block-start: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.seating-groups__title {
+  font-size: var(--text-base);
+}
+
+.seating-groups__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.seating-group {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  font-size: var(--text-sm);
+}
+
+.seating-group:has(.seating-group__radio:checked) {
+  border-color: var(--color-accent-line);
+}
+
+.seating-group--none {
+  cursor: pointer;
+}
+
+.seating-group__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.seating-group__radio {
+  flex: none;
+  margin: 0;
+  accent-color: var(--color-accent-line);
+}
+
+/* Color box in the color of the border in the grid; "ohne Gruppe" only outlined */
+.seating-group__swatch {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: var(--radius-sm);
+  background: var(--seating-group-color);
+}
+
+.seating-group__swatch--none {
+  border: 1px dashed var(--color-text-muted);
+  background: transparent;
+}
+
+/* Name and order shrink along, instead of breaking the side bar */
+.seating-group__name,
+.seating-group__numbering {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0.15rem var(--space-2);
+  font-size: var(--text-sm);
+}
+
+/* Order and "Nummerieren": in the narrow side bar both do not fit side by side –
+   then the button slides into its own line and fills it; on the smartphone (wide
+   bar) they stand side by side. */
+.seating-group__line--numbering {
+  flex-wrap: wrap;
+}
+
+.seating-group__line--numbering .seating-group__numbering {
+  flex: 1 1 7.5rem;
+}
+
+.seating-group__line--numbering .btn {
+  flex: 1 1 auto;
+}
+
+.seating-group__label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.seating-group__count {
+  flex: none;
+  min-width: 1.5em;
+  color: var(--color-text-muted);
+  text-align: end;
+}
+
+.seating-group__delete {
+  flex: none;
+}
+
+/* ---------- Sitzplan-Editor: Raster ---------- */
+
+/* The grid scrolls in its frame (like a wide table), the page itself never gets
+   wider than the window. Height limited so that the bar and the grid fit on the
+   screen together. */
+.seating-editor__canvas {
+  overflow: auto;
+  max-height: 80vh;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-seating-floor);
+  scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
+}
+
+/* The lines between the cells are the background, which shows through the 1 px gap.
+   touch-action: none – otherwise the finger scrolls the page while painting;
+   user-select: none – otherwise dragging selects text. */
+.seating-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--seating-width), var(--seating-cell-size));
+  grid-auto-rows: var(--seating-cell-size);
+  gap: 1px;
+  width: max-content;
+  border: 1px solid var(--color-seating-grid-line);
+  background: var(--color-seating-grid-line);
+  touch-action: none;
+  user-select: none;
+}
+
+/* ---------- Cells (grid and preview in the tools) ---------- */
+
+/* Empty cell = floor. position: relative for seat (::before) and
+   Auswahl/Hover (::after). */
+.seating-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--color-seating-floor);
+  color: var(--color-seating-label);
+  font-size: calc(var(--seating-cell-size) * 0.7);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.seating-grid .seating-cell {
+  cursor: crosshair;
+}
+
+.seating-cell__icon {
+  width: 80%;
+  height: 80%;
+}
+
+/* ---------- Walls, windows, doors: lines that connect ---------- */
+
+/* Only "Wand" is stored – seating-editor.js draws a line from it through the cell
+   centre, with a segment to each neighbour that is a wall, window or door, and
+   diagonally to the corner if a wall lies there (and no orthogonal neighbour next
+   to it). This creates straight lines, diagonals, corners, T-pieces and crosses by
+   itself, also in old plans. The colour comes via color (currentColor in the SVG).
+   overflow: visible, so that the square line end (stroke-linecap: square) reaches
+   over the 1 px grid gap to the neighbour – otherwise a gap would remain between
+   two wall cells. */
+.seating-cell--wall {
+  overflow: visible;
+  color: var(--color-seating-wall);
+}
+
+.seating-cell__wall,
+.seating-cell__window,
+.seating-cell__door {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Window and door lie in the wall and align with it (horizontal or vertical,
+   decided by the JS): window solid, door dashed. Like the wall, the window reaches
+   over the grid gap (square line end), so that several window cells form one
+   continuous pane. */
+.seating-cell--window {
+  overflow: visible;
+  color: var(--color-seating-window);
+}
+
+.seating-cell--door {
+  color: var(--color-seating-door);
+}
+
+.seating-cell--table {
+  background: var(--color-seating-table);
+}
+
+/* Seat: rounded cell with some spacing – neighboring seats stay distinguishable */
+.seating-cell--seat::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 25%;
+  background: var(--color-seating-seat);
+}
+
+/* Seat with group: border in the group color, fill stays green. The
+   color number is set by the JS as a class (seating-cell--group-<n>); the same
+   colors are carried by the color boxes in the group area. */
+.seating-cell--group-1,
+.seating-group__swatch--1 {
+  --seating-group-color: var(--color-seating-group-1);
+}
+
+.seating-cell--group-2,
+.seating-group__swatch--2 {
+  --seating-group-color: var(--color-seating-group-2);
+}
+
+.seating-cell--group-3,
+.seating-group__swatch--3 {
+  --seating-group-color: var(--color-seating-group-3);
+}
+
+.seating-cell--group-4,
+.seating-group__swatch--4 {
+  --seating-group-color: var(--color-seating-group-4);
+}
+
+.seating-cell--group-5,
+.seating-group__swatch--5 {
+  --seating-group-color: var(--color-seating-group-5);
+}
+
+.seating-cell--group-6,
+.seating-group__swatch--6 {
+  --seating-group-color: var(--color-seating-group-6);
+}
+
+.seating-cell--group-7,
+.seating-group__swatch--7 {
+  --seating-group-color: var(--color-seating-group-7);
+}
+
+.seating-cell--group-8,
+.seating-group__swatch--8 {
+  --seating-group-color: var(--color-seating-group-8);
+}
+
+.seating-cell--seat[class*="seating-cell--group-"]::before {
+  box-shadow: inset 0 0 0 2px var(--seating-group-color);
+}
+
+/* Blocked seat (cell.blocked): hatched like a blocked seat on the seat map (seats.css); the group
+   colour stays as the border, the number turns light to stay legible on the dark stripes. */
+.seating-cell--seat.seating-cell--blocked::before {
+  background: repeating-linear-gradient(135deg, var(--color-seat-blocked) 0 3px, var(--color-seat-blocked-stripe) 3px 4px);
+}
+
+.seating-cell--blocked .seating-cell__number {
+  color: var(--color-seat-number-light);
+}
+
+/* Seat number: only for large cells (data-shows-numbers is set by the JS per zoom
+   level) – below that it would be illegible. position: relative lifts it above the
+   green area (::before). Always visible in the tool preview. */
+.seating-cell__number {
+  display: none;
+  position: relative;
+  color: var(--color-seating-number);
+  font-size: calc(var(--seating-cell-size) * 0.42);
+  pointer-events: none;
+}
+
+.seating-editor[data-shows-numbers="true"] .seating-grid .seating-cell__number,
+.seating-tool__preview .seating-cell__number {
+  display: block;
+}
+
+.seating-cell--emergency_exit {
+  background: var(--color-seating-exit);
+  color: var(--color-seating-label);
+}
+
+.seating-cell--info,
+.seating-cell--toilet {
+  color: var(--color-seating-symbol);
+}
+
+.seating-cell--catering {
+  color: var(--color-seating-catering);
+}
+
+.seating-cell--device {
+  color: var(--color-seating-device);
+}
+
+/* Arrow: the symbol points up, the direction rotates it */
+.seating-cell--right .seating-cell__icon {
+  rotate: 90deg;
+}
+
+.seating-cell--down .seating-cell__icon {
+  rotate: 180deg;
+}
+
+.seating-cell--left .seating-cell__icon {
+  rotate: 270deg;
+}
+
+/* Rectangle selection and cell under the mouse: light layer above the cell */
+.seating-cell.is-selected::after,
+.seating-grid .seating-cell:hover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--color-seating-selection);
+}

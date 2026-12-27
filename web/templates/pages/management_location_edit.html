@@ -1,0 +1,22 @@
+{{/* GET /management/locations/new and /management/locations/{id}/edit – form for name,
+   address and website. After saving, it goes to the location's page.
+   Data: locations.locationEditPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    {{if .Form.IsNew}}
+    <a class="back-link" href="/management/locations">Alle Locations</a>
+    {{else}}
+    <a class="back-link" href="/management/locations/{{.Form.Location.ID}}">Zurück zur Location</a>
+    {{end}}
+    <header class="admin__header">
+      <h1 class="page-title">{{if .Form.IsNew}}Location anlegen{{else}}Location bearbeiten{{end}}</h1>
+    </header>
+
+    {{template "admin_location_form" .Form}}
+    {{end}}
+  </section>
+</div>
+{{end}}

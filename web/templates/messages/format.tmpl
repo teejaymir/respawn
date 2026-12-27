@@ -1,0 +1,31 @@
+{{/* Formats for dates and times (package web: formats.go). Go formats the numbers
+   according to Admin → Darstellung (date "13.11.2026", time "18:00"); these
+   messages add the words. */}}
+
+{{/* Date and time, e.g. "13.11.2026, 18:00 Uhr" ("6:00 PM" without "Uhr").
+   Data: .Date, .Time, .IsTwelveHour */}}
+{{define "format.date_time"}}{{.Date}}, {{.Time}}{{if not .IsTwelveHour}} Uhr{{end}}{{end}}
+
+{{/* Time with unit inside periods ("18:00 Uhr"); non-breaking space, so the unit
+   never ends up alone on the next line. A 12-hour time ("6:00 PM") gets no unit.
+   Data: .Time, .IsTwelveHour */}}
+{{define "format.clock_time"}}{{.Time}}{{if not .IsTwelveHour}}{{nbsp}}Uhr{{end}}{{end}}
+
+{{/* Weekday with period inside periods ("Fr., 13.11.2026"). Data: 0 = Sunday … 6 = Saturday */}}
+{{define "format.weekday_abbreviation"}}
+  {{- if eq . 0}}So.{{else if eq . 1}}Mo.{{else if eq . 2}}Di.{{else if eq . 3}}Mi.
+  {{- else if eq . 4}}Do.{{else if eq . 5}}Fr.{{else}}Sa.{{end -}}
+{{end}}
+
+{{/* Weekday without period for short specifications ("Fr 13.11., 18:00"). Data: 0 = Sunday … 6 = Saturday */}}
+{{define "format.weekday_short"}}
+  {{- if eq . 0}}So{{else if eq . 1}}Mo{{else if eq . 2}}Di{{else if eq . 3}}Mi
+  {{- else if eq . 4}}Do{{else if eq . 5}}Fr{{else}}Sa{{end -}}
+{{end}}
+
+{{/* Duration in hours ("1,5 Std."). Data: the number, already formatted */}}
+{{define "format.duration_hours"}}{{.}} Std.{{end}}
+
+{{/* Amount of money ("25,00 €"); non-breaking space, so the sign never ends up alone on the
+   next line. Data: the number, already formatted */}}
+{{define "format.euro"}}{{.}}{{nbsp}}€{{end}}

@@ -1,0 +1,61 @@
+{{/* GET /management/events – all events, latest start first. Data: events.adminListData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <header class="admin__header">
+      <h1 class="page-title">Events</h1>
+      <a class="btn btn--primary" href="/management/events/new">Event anlegen</a>
+    </header>
+
+    <p class="results-meta">{{.Total}} Events</p>
+    {{if .Events}}
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Zeitraum</th>
+            <th>Status</th>
+            <th>Plätze</th>
+            <th><span class="visually-hidden">Aktionen</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Events}}
+          <tr id="admin-event-{{.ID}}" class="table__row">
+            <td><a class="table__link" href="/management/events/{{.ID}}">{{.Name}}</a>{{if .IsRestricted}} <span class="tag">eingeschränkt</span>{{end}}</td>
+            <td>{{formatPeriod .StartsAt .EndsAt}}</td>
+            <td>
+              {{template "event_status" .}}
+              {{if .IsRegistrationPending}}<span class="table__secondary">Anmeldung ab {{formatDate .RegistrationOpensAt}}</span>{{end}}
+            </td>
+            <td>
+              {{.PaidCount}} / {{.MaxParticipants}}{{if .IsFull}} <span class="tag">ausgebucht</span>{{end}}
+              <span class="table__secondary">{{.ParticipantCount}} angemeldet</span>
+            </td>
+            <td class="table__actions table__actions--wrap">
+              <a class="btn btn--small" href="/management/events/{{.ID}}">Öffnen</a>
+              <a class="btn btn--small btn--ghost" href="/events/{{.ID}}">Ansehen</a>
+              <a class="btn btn--small" href="/management/events/{{.ID}}/edit">Bearbeiten</a>
+                            {{/* Events with paid participants or money at PayPal cannot be deleted (Event.CanDelete) */}}
+              {{if .CanDelete}}
+              <button class="btn btn--small btn--danger" type="button"
+                      hx-delete="/management/events/{{.ID}}" hx-target="#admin-event-{{.ID}}" hx-swap="outerHTML swap:250ms"
+                      hx-confirm="Event „{{.Name}}“ mit allen Anmeldungen wirklich löschen?">Löschen</button>
+              {{end}}
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{template "pagination" .Pagination}}
+    {{else}}
+    <p class="empty-state">Noch keine Events angelegt.</p>
+    {{end}}
+    {{end}}
+  </section>
+</div>
+{{end}}

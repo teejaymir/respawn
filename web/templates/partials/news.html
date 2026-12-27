@@ -1,0 +1,43 @@
+{{/* Fragments of the public news page: card, meta line, page with "Mehr laden". */}}
+
+{{/* Card of a news post in the overview (news.Post). */}}
+{{define "news_card"}}
+<article class="card news-card{{if .IsPinned}} is-pinned{{end}}{{if .CoverURL}} has-cover{{end}}" id="news-{{.ID}}">
+  {{with .CoverURL}}
+  <a class="news-card__cover" href="/news/{{$.ID}}" tabindex="-1" aria-hidden="true">
+    <img src="{{.}}" alt="" loading="lazy">
+  </a>
+  {{end}}
+  <header class="news-card__header">
+    {{if .IsPinned}}<span class="badge">Angepinnt</span>{{end}}
+    <h2 class="news-card__title"><a href="/news/{{.ID}}">{{.Title}}</a></h2>
+    {{template "news_byline" .}}
+  </header>
+  <p class="news-card__excerpt">{{.Excerpt}}</p>
+  <footer class="news-card__actions">
+    <a class="btn btn--small" href="/news/{{.ID}}">Weiterlesen</a>
+  </footer>
+</article>
+{{end}}
+
+{{/* Author and publication time (news.Post). */}}
+{{define "news_byline"}}
+<p class="meta">
+  von <span class="meta__author">{{.AuthorName}}</span>
+  {{with .PublishedAt}}· <time datetime="{{isoDate .}}">{{formatDate .}}</time>{{end}}
+</p>
+{{end}}
+
+{{/* One page of news plus "Ältere News laden", which replaces itself with the next
+   page (news.FeedPage). */}}
+{{define "news_feed_page"}}
+{{range .Posts}}{{template "news_card" .}}{{end}}
+{{if .NextPage}}
+<div class="load-more">
+  <button class="btn btn--ghost" type="button"
+          hx-get="/news?page={{.NextPage}}"
+          hx-target="closest .load-more"
+          hx-swap="outerHTML">Ältere News laden</button>
+</div>
+{{end}}
+{{end}}

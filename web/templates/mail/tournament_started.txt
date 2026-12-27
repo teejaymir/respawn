@@ -1,0 +1,17 @@
+{{/* Notification mail: a tournament has begun (internal/notifications, kind tournament_started),
+   subject and plain text. Data: notifications.TournamentEmailData. */}}
+{{define "subject"}}{{if .Data.IsHighscore}}{{.Data.Tournament}} läuft{{else}}{{.Data.Tournament}} hat begonnen{{end}}{{end}}
+{{define "content"}}Hallo,
+
+{{if .Data.IsHighscore -}}
+das Turnier „{{.Data.Tournament}}“{{if .Data.Event}} ({{.Data.Event}}){{end}} läuft!{{if .Data.SubmissionsEndAt}} Werte einreichen kannst du bis {{.Data.SubmissionsEndAt}}.{{end}}
+{{- else if .Data.Match -}}
+das Turnier „{{.Data.Tournament}}“{{if .Data.Event}} ({{.Data.Event}}){{end}} hat begonnen. Dein erstes Spiel: {{.Data.Match.Team}} gegen {{.Data.Match.Opponent}} ({{.Data.Match.Label}}), ab {{.Data.Match.StartsAt}}.
+{{- if .Data.Match.Note}}
+
+Hinweis der Orga: {{.Data.Match.Note}}{{end}}
+{{- else -}}
+das Turnier „{{.Data.Tournament}}“{{if .Data.Event}} ({{.Data.Event}}){{end}} hat begonnen. Dein erstes Spiel steht noch nicht fest.
+{{- end}}
+
+Zum Turnier: {{.Data.Link}}{{end}}

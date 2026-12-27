@@ -1,0 +1,14 @@
+/* Beispiel-Theme der Integrationstests */
+@font-face {
+  font-family: "Titel";
+  src: url("assets/fonts/titel.woff2") format("woff2");
+}
+
+:root {
+  --brand-primary: #010203;
+  --font-heading: "Titel", system-ui, sans-serif;
+}
+
+/* Farbschema: Selektoren für beide Werte, damit „Mein Konto“ die Wahl anbietet */
+:root[data-color-mode="light"] { color-scheme: light; }
+:root[data-color-mode="dark"] { color-scheme: dark; }

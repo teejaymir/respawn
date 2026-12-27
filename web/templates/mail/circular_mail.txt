@@ -1,0 +1,24 @@
+{{/* Circular mail (package internal/circulars), subject and plain text. The text is the Markdown
+   of the mail as readable plain text. Data: circulars.MailData. */}}
+{{define "subject"}}{{if .Data.IsTest}}[Test] {{end}}{{.Data.Subject}}{{end}}
+
+{{/* Why the recipient gets the mail (circulars.RecipientReason). */}}
+{{define "circular_reason" -}}
+{{- if eq .Kind "event"}}Du bekommst diese Mail, weil du beim Event „{{.Name}}“ angemeldet bist.
+{{- else if eq .Kind "group"}}Du bekommst diese Mail, weil du in der Gruppe „{{.Name}}“ bist.
+{{- else if eq .Kind "team"}}Du bekommst diese Mail, weil du zum Team gehörst.
+{{- else if eq .Kind "role"}}Du bekommst diese Mail, weil du die Rolle „{{.Name}}“ hast.
+{{- end}}
+{{- end}}
+
+{{define "content"}}
+{{- if .Data.IsTest}}Das ist eine Testmail an dich – sie ging an sonst niemanden.
+
+{{end -}}
+{{- if .Data.NewsURL}}Im Browser lesen: {{.Data.NewsURL}}
+
+{{end -}}
+{{.Data.BodyText}}
+{{- if .Data.Reason.Kind}}
+
+{{template "circular_reason" .Data.Reason}}{{end}}{{end}}

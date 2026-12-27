@@ -1,0 +1,47 @@
+# On every push to develop and on version tags (vX.Y.Z), builds the production
+# image and stores it in this Gitea's container registry
+# (develop → :develop, v0.7.0 → :0.7.0 and :latest). A version tag also goes to
+# Docker Hub, with the same tags. A push to main builds
+# nothing – :latest comes from the version tag so that it carries that version
+# (reasoning in scripts/container-image.sh). The logic lives in the script,
+# here only the values from Gitea.
+#
+# Requirements: a runner with the label ubuntu-latest and a Docker socket
+# (or Podman socket) in the job, and in the repo settings under Actions
+#   variable HOMELAB_REPOSITORY   host of the registry, without scheme and path
+#   secret   REGISTRY_TOKEN       access token with write:package; depending on the Gitea
+#                                 version, the built-in Actions token may not write packages
+#   secrets  DOCKERHUB_USERNAME, DOCKERHUB_TOKEN   login for Docker Hub (read and write)
+name: container-image
+
+on:
+  push:
+    branches: [develop]
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  image:
+    # A fork has neither the variable nor the secrets
+    if: gitea.repository == 'teeja/Respawn'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the checks before a push compare the tag with main and read all mail addresses
+
+      - name: Build and push the image
+        env:
+          GIT_REF: ${{ gitea.ref }}
+          GIT_SHA: ${{ gitea.sha }}
+          # Not gitea.server_url: in the runner that is the internal address (e.g.
+          # http://gitea:3000), under which the Docker daemon finds nothing.
+          REGISTRY: ${{ vars.HOMELAB_REPOSITORY }}
+          IMAGE_OWNER: ${{ gitea.repository_owner }}
+          SOURCE_URL: https://github.com/teejaymir/respawn
+          PUSH: "true"
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          DOCKERHUB_IMAGE: docker.io/teejaymir/respawn
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: bash scripts/container-image.sh

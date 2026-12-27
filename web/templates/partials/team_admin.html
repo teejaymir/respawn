@@ -1,0 +1,69 @@
+{{/* Fragments of the team management (internal/team). */}}
+
+{{/* List of team members ([]team.Member). Replaced after ↑/↓ via HTMX
+   (hx-target on the list itself) so that the page does not jump. The order can be
+   set by drag & drop on the handle (app.js, data-sortable, vertical; saved via
+   POST /admin/team/order) or with the arrow buttons, which also work without JavaScript. */}}
+{{define "team_admin_list"}}
+<div id="team-list">
+  <p class="results-meta">{{len .}} {{if eq (len .) 1}}Mitglied{{else}}Mitglieder{{end}}</p>
+  {{if .}}
+  <div class="table-wrap">
+    <table class="table team-table">
+      <thead>
+        <tr>
+          <th><span class="visually-hidden">Reihenfolge</span></th>
+          <th><span class="visually-hidden">Foto</span></th>
+          <th>Name</th>
+          <th>Motto</th>
+          <th>Rollen</th>
+          <th>E-Mail</th>
+          <th>Letzter Login</th>
+          <th><span class="visually-hidden">Aktionen</span></th>
+        </tr>
+      </thead>
+      <tbody data-sortable data-sort-axis="vertical" data-sort-url="/admin/team/order" data-sort-target="#team-list">
+        {{$last := add (len .) -1}}
+        {{range $i, $member := .}}
+        <tr class="team-row" data-sort-id="{{.UserID}}">
+          <td>
+                        {{/* Forms instead of links: they also work without JavaScript (POST + redirect) */}}
+            <div class="team-table__order">
+            <span class="sort-handle" draggable="true" title="Ziehen zum Sortieren" aria-hidden="true">⠿</span>
+            <form method="post" action="/admin/team/{{.UserID}}/move?direction=up"
+                  hx-post="/admin/team/{{.UserID}}/move?direction=up" hx-target="#team-list" hx-swap="outerHTML">
+              <button class="btn btn--small btn--ghost" type="submit" aria-label="{{.Nickname}} nach oben"{{if eq $i 0}} disabled{{end}}>↑</button>
+            </form>
+            <form method="post" action="/admin/team/{{.UserID}}/move?direction=down"
+                  hx-post="/admin/team/{{.UserID}}/move?direction=down" hx-target="#team-list" hx-swap="outerHTML">
+              <button class="btn btn--small btn--ghost" type="submit" aria-label="{{.Nickname}} nach unten"{{if eq $i $last}} disabled{{end}}>↓</button>
+            </form>
+            </div>
+          </td>
+          <td>{{template "team_avatar" .}}</td>
+          <td>
+            <a class="table__link" href="/admin/team/{{.UserID}}">{{.Nickname}}</a>
+            <span class="table__secondary">{{.FullName}}</span>
+          </td>
+          <td class="team-table__motto">{{with .Motto}}{{.}}{{else}}<span class="text-muted">–</span>{{end}}</td>
+          <td><span class="role-list">{{range .Roles}}{{template "role_badge" .}}{{end}}</span></td>
+          <td><a href="mailto:{{.Email}}">{{email .Email}}</a></td>
+          <td>{{with .LastLoginAt}}{{formatDate .}}{{else}}<span class="text-muted">nie</span>{{end}}</td>
+          <td class="table__actions"><a class="btn btn--small" href="/admin/team/{{.UserID}}">Öffnen</a></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="empty-state">Noch niemand im Team. Gib einer Rolle die Eigenschaft „Team“ und weise sie Nutzern zu.</p>
+  {{end}}
+</div>
+{{end}}
+
+{{/* Photo or initials (team.Member) – small for tables. */}}
+{{define "team_avatar"}}
+{{with .PhotoURL}}<img class="team-avatar" src="{{.}}" alt="" loading="lazy">
+{{- else}}<span class="team-avatar team-avatar--initials" aria-hidden="true">{{.Initials}}</span>{{end}}
+{{end}}
+

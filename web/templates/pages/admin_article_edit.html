@@ -1,0 +1,30 @@
+{{/* GET /admin/articles/new and /admin/articles/{id} – article editor. Data: articles.formData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/admin/articles">Alle Artikel</a>
+    <header class="admin__header">
+      <h1 class="page-title">{{if .IsNew}}Artikel anlegen{{else}}Artikel bearbeiten{{end}}</h1>
+    </header>
+
+    {{template "admin_article_form" .}}
+
+        {{/* Version list loads afterwards; after saving it reloads via HTMX (revisions-changed) */}}
+    {{if not .IsNew}}{{template "revisions_section" (printf "/admin/articles/%d/versions" .Article.ID)}}{{end}}
+
+    {{if .CanDelete}}
+    <section class="card danger-zone">
+      <h2 class="card__title">Artikel löschen</h2>
+      <div class="danger-zone__row">
+        <p>Entfernt den Artikel endgültig; Links auf seine Adresse führen danach ins Leere. Zum vorübergehenden Ausblenden den Status auf <em>Entwurf</em> setzen.</p>
+        <button class="btn btn--danger" type="button" hx-delete="/admin/articles/{{.Article.ID}}"
+                hx-confirm="Artikel „{{.Article.Title}}“ wirklich löschen?">Löschen</button>
+      </div>
+    </section>
+    {{end}}
+    {{end}}
+  </section>
+</div>
+{{end}}

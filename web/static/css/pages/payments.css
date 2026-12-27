@@ -1,0 +1,83 @@
+/*
+ * PayPal payments in the admin (package internal/payments): the card on the admin page of an
+ * event, the badge in the participant list and the list of all payments of an event.
+ */
+
+/* ---------- Card on the admin page of the event ---------- */
+
+/* Text on the left, button on the right; one below the other on narrow screens */
+.payments-summary__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.payments-summary__row p {
+  flex: 1 1 18rem;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Participant list ---------- */
+
+/* The badge "PayPal 25,00 €" below the status select */
+.attendee-payment {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-block-start: var(--space-1);
+  /* the payer's nickname can be long and has no spaces */
+  overflow-wrap: anywhere;
+  white-space: normal;
+  /* a pill turns into an ellipse when the text wraps */
+  border-radius: var(--radius-lg);
+}
+
+/* ---------- List of all payments ---------- */
+
+/* The marks "bitte in PayPal prüfen" in the status column: sentences, so they wrap instead of making
+   the table wider than the page (a pill turns into an ellipse when the text wraps) */
+.payments-table__mark {
+  display: block;
+  width: fit-content;
+  max-width: 16rem;
+  margin-block-start: var(--space-1);
+  white-space: normal;
+  border-radius: var(--radius-lg);
+}
+
+/* Order, capture and refund ID one below the other; the IDs are long and break anywhere,
+   so the table stays within the screen on phones */
+.payments-table__ids {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+/* The people of a payment one below the other; name and amount, then refund note or button. A
+   person's line wraps on narrow cells, so the table needs no scrolling */
+.payments-table__people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.payments-table__person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.payments-table__person-name {
+  overflow-wrap: anywhere;
+}

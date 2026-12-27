@@ -1,0 +1,25 @@
+{{/* GET /events/{id} – a single event with register/withdraw, followed by the seat map
+   (event_seats in partials/seats.html, when the event has a seating plan and seat selection) and the
+   card "Turniere" (event_tournaments in partials/tournaments.html) if there are
+   any. Last, only for team members (status Orga) when a team planning exists,
+   the fragment event_team (partials/teamplan.html); all
+   others see nothing of it.
+   Data: events.eventShowData */}}
+{{define "content"}}
+<div class="page-narrow event-detail">
+  <div class="event-detail__bar">
+    <a class="back-link" href="/events">Alle Events</a>
+    {{if and ($.User.Can "management.access") ($.User.Can "events.manage")}}<a class="btn btn--small" href="/management/events/{{.Data.Card.Event.ID}}">Bearbeiten</a>{{end}}
+  </div>
+  {{/* Only people who may see the event get this far, so the note tells them who else does */}}
+  {{if .Data.Card.Event.IsRestricted}}
+  <p class="event-detail__audience">
+    {{- if .Data.VisibleRoles}}Nur für: <span class="role-list">{{range .Data.VisibleRoles}}{{template "role_badge" .}}{{end}}</span>
+    {{- else}}Nur für die Orga und Angemeldete{{end}}</p>
+  {{end}}
+  {{template "event_card" .Data.Card}}
+  {{with .Data.Seats}}{{template "event_seats" .}}{{end}}
+  {{with .Data.Tournaments}}{{template "event_tournaments" .}}{{end}}
+  {{with .Data.Team}}{{template "event_team" .}}{{end}}
+</div>
+{{end}}

@@ -1,0 +1,70 @@
+{{/* Fragments of the versioning (internal/revisions). */}}
+
+{{/* One page of the version list in the editor (revisions.listData, newest first). Loaded via
+   hx-get – when opening the editor and after every save (event revisions-changed), which leads
+   back to the first page. Paging replaces only this element inside that container. */}}
+{{define "revisions_list"}}
+<div id="{{.ResultsID}}">
+{{if .Items}}
+<div class="table-wrap">
+  <table class="table revisions-table">
+    <thead>
+      <tr>
+        <th>Version</th>
+        <th>Gespeichert</th>
+        <th>Von</th>
+        <th>Änderungen</th>
+        <th><span class="visually-hidden">Aktionen</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Items}}
+      <tr class="table__row">
+        <td>
+          <a class="table__link" href="{{.URL}}">Version {{.Version}}</a>
+          {{if .IsLatest}}<span class="badge">aktuell</span>{{end}}
+        </td>
+        <td>{{formatDate .CreatedAt}}</td>
+        <td>{{with .CreatedByName}}{{.}}{{else}}<span class="revisions-table__unknown">unbekannt</span>{{end}}</td>
+        <td>{{template "revision_summary" .Changes}}</td>
+        <td class="table__actions">
+          <a class="btn btn--small btn--ghost" href="{{.URL}}">Ansehen</a>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{template "pagination_in_place" .}}
+{{else}}
+<p class="field__hint">Noch keine Versionen gespeichert.</p>
+{{end}}
+</div>
+{{end}}
+
+{{/* Short summary of the changes compared to the previous version (revisions.Changes):
+   "+12 −3 Zeilen", "Titel", "Status: Entwurf → Veröffentlicht" … */}}
+{{define "revision_summary"}}
+<span class="change-summary">
+  {{- if .IsFirstVersion}}<span class="change-summary__item">erste Version</span>
+  {{- else}}
+    {{- if .TitleChanged}}<span class="change-summary__item">Titel</span>{{end}}
+    {{- if or .AddedLines .RemovedLines}}<span class="change-summary__item">
+      {{- if .AddedLines}}<span class="change-summary__added">+{{.AddedLines}}</span>{{end}}
+      {{- if .RemovedLines}} <span class="change-summary__removed">−{{.RemovedLines}}</span>{{end}} Zeilen</span>{{end}}
+    {{- range .Settings}}<span class="change-summary__item">{{.Name}}: {{or .OldValue "–"}} → {{or .NewValue "–"}}</span>{{end}}
+    {{- if not .HasChanges}}<span class="change-summary__item">keine Änderungen</span>{{end}}
+  {{- end -}}
+</span>
+{{end}}
+
+{{/* Section "Versionen" below the editor; url = address of the version list. */}}
+{{define "revisions_section"}}
+<section class="card revisions">
+  <h2 class="card__title">Versionen</h2>
+  <p class="field__hint">Jedes Speichern mit Änderungen legt eine Version an. Über „Ansehen“ siehst du, was sich gegenüber der vorherigen Version geändert hat, und kannst Titel und Text wiederherstellen.</p>
+  <div hx-get="{{.}}" hx-trigger="load, revisions-changed from:body" hx-swap="innerHTML">
+    <p class="field__hint">Versionen werden geladen …</p>
+  </div>
+</section>
+{{end}}

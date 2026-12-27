@@ -1,0 +1,140 @@
+/*
+ * Versioning of news and articles: version list in the editor and
+ * comparison view (like "diff": green = added, red = removed).
+ */
+
+/* ---------- Versionsliste ---------- */
+
+/* minmax(0, 1fr): otherwise the version table makes the card as wide as its content
+   and pushes it over the edge on the smartphone */
+.revisions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.revisions-table__unknown {
+  color: var(--color-text-muted);
+}
+
+/* Summary "Titel · +3 −1 Zeilen · Status: …" – entries with a separator dot */
+.change-summary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.change-summary__item + .change-summary__item::before {
+  content: "·";
+  margin-inline-end: var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.change-summary__added {
+  color: var(--color-success);
+  font-weight: 700;
+}
+
+.change-summary__removed {
+  color: var(--color-danger);
+  font-weight: 700;
+}
+
+/* ---------- Vergleichsansicht ---------- */
+
+/* Header: title on the left, paging on the right (base layout of .admin__header) */
+.revision-header {
+  align-items: flex-end;
+}
+
+.revision-header__details {
+  margin-block-start: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.revision-header__navigation {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* Line comparison in monospace. pre-wrap keeps indentation and
+   spaces in Markdown, but still wraps long paragraphs – otherwise
+   one would have to scroll sideways for body text. */
+.diff {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.diff__line {
+  position: relative;
+  padding: 0 var(--space-3) 0 calc(var(--space-3) + 1.5ch);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* signs via CSS instead of in the text, so that they are not copied along */
+.diff__line::before {
+  position: absolute;
+  inset-inline-start: var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.diff__line--added {
+  background: var(--color-diff-added);
+}
+
+.diff__line--added::before {
+  content: "+";
+  color: var(--color-success);
+}
+
+.diff__line--removed {
+  background: var(--color-diff-removed);
+}
+
+.diff__line--removed::before {
+  content: "−";
+  color: var(--color-danger);
+}
+
+/* Collapsed unchanged lines */
+.diff__gap {
+  padding: var(--space-1) var(--space-3);
+  border-block: 1px dashed var(--color-border);
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.diff__gap:first-child {
+  border-block-start: 0;
+}
+
+.diff__gap:last-child {
+  border-block-end: 0;
+}
+
+/* ---------- Wiederherstellen ---------- */
+
+/* Explanation on the left, button on the right; one below the other on narrow screens */
+.revision-restore {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.revision-restore p {
+  flex: 1 1 18rem;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}

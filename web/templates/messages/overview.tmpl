@@ -1,0 +1,105 @@
+{{/* Messages of internal/overview: the cards on Admin → Übersicht. Titles, row labels, values and the short
+   state next to the title. The numbers are put in by the Go code. */}}
+
+{{/* ---------- Titles of the cards ---------- */}}
+
+{{define "overview.title_security"}}Sicherheit{{end}}
+{{define "overview.title_activity"}}Gerade aktiv{{end}}
+{{define "overview.title_discord"}}Discord{{end}}
+{{define "overview.title_push"}}Web-Push{{end}}
+{{define "overview.title_mail"}}E-Mail{{end}}
+{{define "overview.title_paypal"}}PayPal{{end}}
+{{define "overview.title_keycloak"}}Keycloak{{end}}
+{{define "overview.title_users"}}Nutzer{{end}}
+{{define "overview.title_system"}}System{{end}}
+
+{{/* ---------- Words that several cards use ---------- */}}
+
+{{define "overview.state_off"}}aus{{end}}
+{{define "overview.state_unavailable"}}nicht ladbar{{end}}
+{{define "overview.state_secret_unreadable"}}Zugangsdaten nicht lesbar{{end}}
+{{define "overview.value_on"}}an{{end}}
+{{define "overview.value_off"}}aus{{end}}
+{{define "overview.value_none"}}keiner{{end}}
+{{define "overview.row_last_error"}}Letzter Fehler{{end}}
+{{define "overview.state_sending_failed"}}Fehler beim Senden{{end}}
+{{/* Data: the moment, formatted */}}
+{{define "overview.value_since"}}seit {{.}}{{end}}
+{{define "overview.row_queue_waiting"}}Nachrichten wartend{{end}}
+{{define "overview.row_queue_dropped"}}Verworfen (24 Std.){{end}}
+{{define "overview.hint_off"}}Nicht eingerichtet oder ausgeschaltet.{{end}}
+
+{{/* ---------- Sicherheit ---------- */}}
+
+{{define "overview.row_active_blocks"}}Aktive Sperren{{end}}
+{{define "overview.row_blocks"}}Sperren (24 Std.){{end}}
+{{define "overview.row_bot_rejections"}}Abgewiesene Bots (24 Std.){{end}}
+{{define "overview.row_csp_violations"}}CSP-Verstöße (24 Std.){{end}}
+{{define "overview.state_security_quiet"}}keine Sperre{{end}}
+{{define "overview.state_security_blocks"}}Sperren aktiv{{end}}
+
+{{/* ---------- Gerade aktiv ---------- */}}
+
+{{define "overview.row_members"}}Angemeldete Konten{{end}}
+{{define "overview.row_guests"}}Gäste (ungefähr){{end}}
+{{/* Data: the window in minutes */}}
+{{define "overview.hint_activity"}}Aufrufe der letzten {{.}} Minuten, nur dieser Server. Gäste werden an Adresse und Browser erkannt, die Zahl ist eine Näherung.{{end}}
+
+{{/* ---------- Discord ---------- */}}
+
+{{define "overview.row_discord_bot"}}Bot{{end}}
+{{define "overview.state_discord_connected"}}verbunden{{end}}
+{{define "overview.state_discord_connecting"}}verbindet sich{{end}}
+{{define "overview.state_discord_stopped"}}getrennt{{end}}
+{{define "overview.value_discord_connecting"}}Verbindung wird aufgebaut …{{end}}
+{{define "overview.value_discord_stopped"}}Getrennt – Genaueres unter Discord{{end}}
+{{define "overview.row_last_sync"}}Letzter Abgleich{{end}}
+{{define "overview.value_no_sync_yet"}}noch keiner{{end}}
+{{/* Data: the moment, formatted */}}
+{{define "overview.value_sync_ok"}}{{.}}{{end}}
+{{/* Data: Moment (formatted), ProblemCount */}}
+{{define "overview.value_sync_problems"}}{{.Moment}} · {{.ProblemCount}} Probleme{{end}}
+{{define "overview.state_sync_failed"}}Abgleich fehlgeschlagen{{end}}
+{{define "overview.state_sync_problems"}}Abgleich mit Problemen{{end}}
+
+{{/* ---------- Web-Push ---------- */}}
+
+{{define "overview.row_devices"}}Geräte{{end}}
+{{define "overview.state_ready"}}bereit{{end}}
+
+{{/* ---------- E-Mail ---------- */}}
+
+{{define "overview.state_mail_on"}}an{{end}}
+
+{{/* ---------- PayPal ---------- */}}
+
+{{define "overview.row_mode"}}Modus{{end}}
+{{define "overview.value_mode_live"}}Live{{end}}
+{{define "overview.value_mode_sandbox"}}Sandbox (Testgeld){{end}}
+{{define "overview.state_paypal_live"}}Live{{end}}
+{{define "overview.state_paypal_sandbox"}}Sandbox{{end}}
+
+{{/* ---------- Keycloak ---------- */}}
+
+{{define "overview.row_account_control"}}Konten-Steuerung{{end}}
+{{define "overview.state_keycloak_on"}}an{{end}}
+
+{{/* ---------- Nutzer ---------- */}}
+
+{{define "overview.row_created_recently"}}Neu (7 Tage){{end}}
+{{define "overview.row_unconfirmed_email"}}Adresse unbestätigt{{end}}
+{{define "overview.row_deactivated"}}Gesperrt{{end}}
+
+{{/* ---------- System ---------- */}}
+
+{{define "overview.row_version"}}Version{{end}}
+{{define "overview.row_started"}}Läuft seit{{end}}
+{{define "overview.row_theme"}}Aussehen{{end}}
+{{define "overview.value_theme_builtin"}}eingebaut{{end}}
+{{/* Data: the name of the theme */}}
+{{define "overview.value_theme_active"}}Theme „{{.}}“{{end}}
+{{define "overview.value_theme_missing"}}Theme „{{.}}“ fehlt, das eingebaute Aussehen ist aktiv{{end}}
+{{define "overview.row_secrets"}}Zugangsdaten{{end}}
+{{/* Data: the titles of the connections, joined with commas */}}
+{{define "overview.value_secrets_unreadable"}}nicht lesbar: {{.}} (APP_SECRET_KEY geändert?){{end}}
+{{define "overview.state_attention"}}Achtung{{end}}

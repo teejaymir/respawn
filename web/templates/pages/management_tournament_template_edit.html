@@ -1,0 +1,21 @@
+{{/* GET /management/tournament-templates/new and …/{id}/edit – form of a
+   template. Saving creates a new version. Data: tournaments.templateEditPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    {{if .Form.IsNew}}
+    <a class="back-link" href="/management/tournament-templates">Alle Turniervorlagen</a>
+    {{else}}
+    <a class="back-link" href="/management/tournament-templates/{{.Form.Template.ID}}">Zurück zur Vorlage</a>
+    {{end}}
+    <header class="admin__header">
+      <h1 class="page-title">{{if .Form.IsNew}}Turniervorlage anlegen{{else}}Turniervorlage bearbeiten{{end}}</h1>
+    </header>
+
+    {{template "admin_tournament_template_form" .Form}}
+    {{end}}
+  </section>
+</div>
+{{end}}

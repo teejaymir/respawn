@@ -1,0 +1,23 @@
+/*
+ * Home page: sections "Events" and "News" one below the other, each with
+ * a heading and an optional link to the right of it. Cards: events.css, news.css.
+ */
+
+.home__section + .home__section {
+  margin-block-start: var(--space-7);
+}
+
+.home__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+}
+
+/* News start with their own line: the list below has no box that could carry the heading, so the
+   heading sits closer to that line than the heading of a card list does */
+.home__section:has(.news-list) > .home__header {
+  margin-block-end: var(--space-2);
+}

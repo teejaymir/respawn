@@ -1,0 +1,10 @@
+{{/* Notification mail: a ticket was assigned to the recipient (internal/notifications, kind ticket_assigned), subject and plain text.
+   Data: notifications.TicketEmailData; the excerpt is at most 300 characters, never an internal note. */}}
+{{define "subject"}}Support-Ticket #{{.Data.Number}} wurde dir zugewiesen: {{.Data.Subject}}{{end}}
+{{define "content"}}Hallo,
+
+dir wurde das Support-Ticket #{{.Data.Number}} „{{.Data.Subject}}“ zugewiesen{{if .Data.Author}} (von {{.Data.Author}}){{end}}.
+
+„{{.Data.Excerpt}}“
+
+Zum Ticket: {{.Data.Link}}{{end}}

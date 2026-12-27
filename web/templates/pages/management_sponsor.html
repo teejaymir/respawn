@@ -1,0 +1,96 @@
+{{/* GET /management/sponsors/{id} – page of a sponsor in the management area: logo (selection
+   and upload), level, status, website, info text, contact, internal notes
+   and delete. Data: sponsors.sponsorPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/management/sponsors">Alle Sponsoren</a>
+    <header class="admin__header">
+      <h1 class="page-title">{{.Sponsor.Name}}</h1>
+      <div class="admin__header-actions">
+        <a class="btn btn--primary" href="/management/sponsors/{{.Sponsor.ID}}/edit">Bearbeiten</a>
+      </div>
+    </header>
+
+    {{with .Sponsor}}
+    <div class="sponsor-overview">
+      {{with .LogoURL}}<img class="sponsor-overview__logo" src="{{.}}" alt="Logo">
+      {{- else}}<div class="sponsor-overview__logo sponsor-overview__logo--empty" aria-hidden="true">kein Logo</div>{{end}}
+      <dl class="card facts sponsor-facts">
+        <div><dt>Stufe</dt><dd>{{with .LevelName}}{{.}}{{else}}–{{end}}</dd></div>
+        <div><dt>Status</dt><dd>{{if .IsActive}}aktiv{{else}}<span class="tag">inaktiv</span>{{end}}</dd></div>
+        <div><dt>Website</dt><dd>{{with .WebsiteURL}}<a class="sponsor-link" href="{{.}}" target="_blank" rel="noopener noreferrer">{{.}}</a>{{else}}–{{end}}</dd></div>
+      </dl>
+    </div>
+
+    <section class="card">
+      <h2 class="card__title">Info-Text</h2>
+      {{if .Info}}<div class="prose">{{$.Data.InfoHTML}}</div>{{else}}<p class="empty-state">Noch kein Info-Text.</p>{{end}}
+    </section>
+
+    <div class="sponsor-details">
+      <section class="card">
+        <h2 class="card__title">Kontakt</h2>
+        {{if .HasContact}}
+        <dl class="sponsor-contact">
+          {{with .ContactPerson}}<div><dt>Kontaktperson</dt><dd>{{.}}</dd></div>{{end}}
+          {{if .HasAddress}}<div><dt>Adresse</dt><dd>{{with .Street}}{{.}}<br>{{end}}{{.PostalCode}} {{.City}}</dd></div>{{end}}
+          {{with .Email}}<div><dt>E-Mail</dt><dd><a class="sponsor-link" href="mailto:{{.}}">{{.}}</a></dd></div>{{end}}
+          {{if .Phone}}<div><dt>Telefon</dt><dd><a href="{{.PhoneLink}}">{{.Phone}}</a></dd></div>{{end}}
+        </dl>
+        {{else}}
+        <p class="empty-state">Keine Kontaktdaten.</p>
+        {{end}}
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Interne Notizen</h2>
+        {{with .InternalNotes}}<p class="sponsor-notes">{{.}}</p>{{else}}<p class="empty-state">Keine Notizen.</p>{{end}}
+      </section>
+    </div>
+    {{end}}
+
+    <section class="card sponsor-logo">
+      <h2 class="card__title">Logo</h2>
+      <p class="field__hint">Logos stehen in der Mediathek und bekommen dort den Tag „sponsors“.</p>
+
+      {{if .Sponsor.LogoMediaID}}
+      <div class="sponsor-logo__current">
+        <img class="sponsor-logo__preview" src="{{.Sponsor.LogoThumbnailURL}}" alt="">
+        <a href="/admin/media/{{.Sponsor.LogoMediaID}}">in der Mediathek</a>
+        <button class="btn btn--danger" type="button" hx-delete="/management/sponsors/{{.Sponsor.ID}}/logo"
+                hx-confirm="Logo entfernen? Das Bild bleibt in der Mediathek.">Logo entfernen</button>
+      </div>
+      {{end}}
+
+      {{if .CanUpload}}
+      <form class="dropzone dropzone--compact" hx-post="/management/sponsors/{{.Sponsor.ID}}/logo/upload"
+            hx-encoding="multipart/form-data" hx-trigger="change">
+        <input type="file" name="file" accept="image/jpeg,image/png,image/gif,image/webp" aria-label="Logo hochladen">
+        <span class="dropzone__text"><strong>Logo hierher ziehen</strong> oder klicken</span>
+        <span class="dropzone__hint">JPEG, PNG, GIF oder WebP</span>
+      </form>
+      {{end}}
+
+      <h3 class="picker-title">Aus der Mediathek wählen</h3>
+      <form class="toolbar" role="search" hx-get="/management/sponsors/{{.Sponsor.ID}}/picker"
+            hx-trigger="input delay:300ms, submit" hx-target="#logo-picker-results" hx-swap="outerHTML">
+        <input class="toolbar__search" type="search" name="q" placeholder="Dateiname …" aria-label="Mediathek durchsuchen">
+      </form>
+      {{template "media_single_picker" .LogoPicker}}
+    </section>
+
+    <section class="card danger-zone">
+      <h2 class="card__title">Sponsor löschen</h2>
+      <div class="danger-zone__row">
+        <p>Entfernt den Sponsor endgültig. Ehemalige Sponsoren besser auf „inaktiv“ setzen.</p>
+        <button class="btn btn--danger" type="button" hx-delete="/management/sponsors/{{.Sponsor.ID}}?from=page"
+                hx-confirm="Sponsor „{{.Sponsor.Name}}“ wirklich löschen?">Löschen</button>
+      </div>
+    </section>
+    {{end}}
+  </section>
+</div>
+{{end}}

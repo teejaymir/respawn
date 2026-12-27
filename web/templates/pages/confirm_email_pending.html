@@ -1,0 +1,18 @@
+{{/* After a registration that needs a confirmation (POST /register) and after the form on the
+     refused login (POST /account/confirm-email/request): asks to click the link in the mail
+     and offers to send it again. Data: emailconfirm.PendingPageData */}}
+{{define "content"}}
+{{with .Data}}
+<section class="card auth-card">
+  <h1 class="auth-card__title">Bitte bestätige deine E-Mail-Adresse</h1>
+  {{with .Error}}<p class="alert alert--error" role="alert">{{.}}</p>{{end}}
+  {{if .Notice}}
+  <p class="alert alert--info" role="status">{{.Notice}}</p>
+  {{else if not .Error}}
+  <p class="auth-card__lead">Wir haben dir eine Mail an <strong>{{.Email}}</strong> geschickt. Klicke auf den Link darin – danach kannst du dich anmelden. Der Link ist 48 Stunden gültig.</p>
+  {{end}}
+  {{template "confirm_email_request_form" .Email}}
+  <p class="auth-card__alt">Schon bestätigt? <a href="/login">Anmelden</a></p>
+</section>
+{{end}}
+{{end}}

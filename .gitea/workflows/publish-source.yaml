@@ -1,0 +1,36 @@
+# On a version tag (vX.Y.Z), publishes the files of the release on GitHub as one
+# commit, without the history of this repository. The logic and the checks live
+# in scripts/publish-source.sh, here only the values from Gitea.
+#
+# What is public stays public: a pushed version tag cannot be taken back.
+#
+# Requirements: a runner with the label ubuntu-latest, and in the repo settings under Actions
+#   variable HOMELAB_REPOSITORY     host of this Gitea; the script refuses to publish files naming it
+#   secret   PUBLISH_GITHUB_TOKEN   GitHub token for this one repository, "Contents: Read and write"
+#                                   (Gitea refuses names beginning with GITHUB_)
+name: publish-source
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  source:
+    # A fork has neither the variable nor the secret
+    if: gitea.repository == 'teeja/Respawn'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the script compares the tag with main
+          persist-credentials: false
+
+      - name: Publish the release on GitHub
+        env:
+          GIT_REF: ${{ gitea.ref }}
+          HOMELAB_REPOSITORY: ${{ vars.HOMELAB_REPOSITORY }}
+          PUBLISH_URL: https://github.com/teejaymir/respawn.git
+          PUBLISH_AUTHOR_NAME: Teeja
+          PUBLISH_AUTHOR_EMAIL: 81660377+teejaymir@users.noreply.github.com
+          PUBLISH_TOKEN: ${{ secrets.PUBLISH_GITHUB_TOKEN }}
+        run: bash scripts/publish-source.sh

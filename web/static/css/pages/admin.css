@@ -1,0 +1,764 @@
+/* Back-office areas: navigation on the left, content on the right; on narrow screens at the top.
+   The layout classes .admin, .admin__main, .admin__header … are shared by both back-office
+   areas (admin and management); the side menu itself is the component .area-nav. */
+/* minmax(0, 1fr) instead of the grid default: the content may become narrower than
+   its widest table – the table then scrolls within its frame (.table-wrap), instead
+   of widening the page. Likewise for .admin__main. */
+.admin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+@media (min-width: 56rem) {
+  .admin {
+    grid-template-columns: 11.5rem minmax(0, 1fr);
+  }
+}
+
+.admin__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  min-width: 0; /* allows wide tables to scroll horizontally */
+}
+
+.admin__main > .back-link {
+  margin-block-end: calc(-1 * var(--space-4));
+}
+
+.admin__header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.admin__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* Cards at the top of the overview (fragment admin_overview_cards). The grid fills the width with
+   cards of at least 16rem; minmax(min(100%, 16rem), 1fr) lets a card shrink below that on a narrow
+   phone instead of widening the page. */
+.overview {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-end: var(--space-5);
+}
+
+.overview__grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+}
+
+.overview__updated {
+  text-align: center;
+  margin: 0;
+}
+
+.overview-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+/* Title left, state right; the state wraps below the title when the card is narrow */
+.overview-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+
+.overview-card__title {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.overview-card__title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.overview-card__title a:hover {
+  text-decoration: underline;
+}
+
+.overview-card__rows {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+/* Label left, value right; a long value (a date, "3 wartend · 1 verworfen") wraps below the label */
+.overview-card__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+}
+
+.overview-card__row dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.overview-card__row dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.overview-card__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Key figures above the user list: the number of accounts and of roles side by side, and the card
+   "Rollen im Überblick" next to them. On narrow screens the two tiles stay in one row and the role
+   card takes the full width below them. */
+.user-statistics {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.user-statistics__roles {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 48rem) {
+  .user-statistics {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  .user-statistics__roles {
+    grid-column: auto;
+  }
+}
+
+.statistic {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color var(--duration-fast) var(--ease);
+}
+
+/* Only a tile that is a link reacts to the pointer */
+.statistic[href]:hover {
+  border-color: var(--color-accent-line);
+}
+
+.statistic__value {
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  color: var(--color-heading);
+}
+
+.statistic__label {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.role-summary {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.role-summary li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+/* Permission matrix */
+.permission-groups {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.permission-group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.permission-group__title {
+  font-size: var(--text-sm);
+  color: var(--color-accent-2);
+  font-weight: var(--control-weight);
+  font-stretch: var(--control-stretch);
+}
+
+/* Editor layout (news, articles): writing area at full width, below it one
+   bar with the publishing settings (status, options, save). */
+.content-editor {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* Below the text: title, bar with settings and buttons, below it the key facts */
+.content-editor__side {
+  gap: var(--space-4);
+}
+
+/* Key facts (author, date …) as one row instead of a list */
+.content-editor__side > .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  padding-block-start: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+/* Bar: settings on the left, buttons far right; everything aligned at the top.
+   Flex instead of a grid with auto-fit, so that nothing shifts when fields
+   change their height. When it gets tight, only the settings on the left wrap –
+   the buttons stay at the top right. Only on narrow screens (see the media query
+   below) do they slide below the settings. */
+.publish-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+}
+
+.publish-bar__options {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+/* Status selection and "Oben anpinnen" at the same height */
+.publish-bar__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+/* Keep the three statuses side by side – wrapping would make the bar jump */
+.publish-bar .segmented {
+  flex-wrap: nowrap;
+}
+
+/* Fixed width instead of min(100%, …): percentage values do not count during the
+   width calculation of flex; otherwise the field was calculated as wide as its
+   hint text in one line – and pushed the buttons into a new line. */
+.publish-bar .field {
+  width: 20rem;
+  max-width: 100%;
+}
+
+.publish-bar__actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-inline-start: auto; /* stays on the right, even when the bar wraps */
+}
+
+@media (max-width: 48rem) {
+  .publish-bar {
+    flex-wrap: wrap;
+  }
+
+  /* Smartphone: selection buttons may wrap (three linking options do not fit
+     side by side), buttons share the full width. */
+  .publish-bar .segmented {
+    flex-wrap: wrap;
+  }
+
+  .publish-bar__actions {
+    flex-basis: 100%;
+  }
+
+  .publish-bar__actions > * {
+    flex: 1;
+  }
+}
+
+.content-editor__main {
+  min-width: 0;
+}
+
+.content-editor__title {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.content-editor__side .card__title {
+  margin: 0;
+}
+
+/* Spinner on the save button also during an HTMX request of the form */
+.content-editor.htmx-request .btn[type="submit"] {
+  pointer-events: none;
+  opacity: 0.6;
+}
+
+/* Show the date field only for status "Geplant" – pure CSS via :has().
+   visibility instead of display: the space stays reserved, so the bar keeps its
+   size when switching. Invisible fields are also not focusable. */
+.schedule-field {
+  visibility: hidden;
+}
+
+.content-editor__side:has(input[name="status"][value="scheduled"]:checked) .schedule-field {
+  visibility: visible;
+}
+
+/* ---------- Mediathek ---------- */
+.media-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  padding: 0;
+  list-style: none;
+}
+
+.media-card {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  transition: border-color var(--duration-fast) var(--ease);
+}
+
+.media-card:hover {
+  border-color: var(--color-accent-line);
+}
+
+.media-card__link {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--color-heading);
+  text-decoration: none;
+}
+
+/* checkerboard background makes transparent images visible */
+.media-card__thumbnail,
+.media-detail__preview {
+  background-color: var(--color-background);
+  background-image:
+    linear-gradient(45deg, var(--color-surface-raised) 25%, transparent 25%, transparent 75%, var(--color-surface-raised) 75%),
+    linear-gradient(45deg, var(--color-surface-raised) 25%, transparent 25%, transparent 75%, var(--color-surface-raised) 75%);
+  background-position: 0 0, 8px 8px;
+  background-size: 16px 16px;
+}
+
+.media-card__thumbnail {
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+
+.media-card__thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.media-card__name {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-card__meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.media-card__unused {
+  color: var(--color-warning);
+}
+
+/* Detailansicht */
+.media-title {
+  overflow-wrap: anywhere;
+}
+
+.media-detail {
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+@media (min-width: 72rem) {
+  .media-detail {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+  }
+}
+
+.media-detail__preview {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: var(--space-3);
+}
+
+.media-detail__preview img {
+  max-height: 75vh;
+  border-radius: var(--radius-sm);
+}
+
+.media-detail__side {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.media-detail__side .card__title {
+  margin-block-end: var(--space-3);
+}
+
+.media-snippet {
+  margin-block-start: var(--space-4);
+}
+
+.media-snippet input {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.media-tags {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.usage-list {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.media-detail__caption {
+  margin-block-start: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+/* Variants of an image */
+.versions {
+  width: 100%;
+  margin-block: var(--space-4) var(--space-2);
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.versions :is(th, td) {
+  padding: var(--space-1) 0;
+  border-top: 1px solid var(--color-border);
+  text-align: start;
+  font-weight: 400;
+}
+
+.versions td {
+  color: var(--color-text-muted);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Darstellung: Banner ---------- */
+.appearance-section {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.appearance-section .card__title {
+  margin: 0;
+}
+
+/* Theme folder: the choice of the theme with its button; "Neu laden" stands on its own below */
+.theme-folder__choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.theme-folder__choice .field {
+  flex: 1 1 16rem;
+  max-width: 24rem;
+}
+
+/* Folder names come from the operator: a long one without spaces must wrap on a phone */
+.theme-folder code {
+  overflow-wrap: anywhere;
+}
+
+.banner-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.banner-current img {
+  width: 16rem;
+  max-height: 6rem;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: var(--color-image-backdrop);
+}
+
+.banner-current > div {
+  flex: 1 1 14rem;
+}
+
+.banner-alt-text {
+  max-width: 36rem;
+}
+
+/* Image selection: wide tiles, since banners are mostly landscape */
+.banner-picker {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  padding: 0;
+  list-style: none;
+}
+
+.banner-picker__item {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  justify-items: start;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+}
+
+.banner-picker__item.is-current {
+  border-color: var(--color-accent-line);
+}
+
+.banner-picker__item img {
+  width: 100%;
+  aspect-ratio: 16 / 5;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: var(--color-image-backdrop);
+}
+
+.banner-picker__meta {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Page title: field and save button in one row */
+.appearance-title {
+  max-width: 36rem;
+}
+
+.appearance-title__row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* Date and number formats: fields stacked on narrow screens, in a row from 48rem */
+.appearance-formats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: end;
+}
+
+.appearance-formats__hint {
+  margin: 0;
+}
+
+@media (min-width: 48rem) {
+  .appearance-formats {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  }
+
+  .appearance-formats__hint {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- Darstellung: Favicon ---------- */
+.favicon-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.favicon-current > div {
+  flex: 1 1 14rem;
+}
+
+/* Preview on a checkerboard so that transparency is visible */
+.favicon-preview {
+  width: 4rem;
+  height: 4rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background:
+    conic-gradient(var(--color-surface-raised) 25%, var(--color-background) 0 50%, var(--color-surface-raised) 0 75%, var(--color-background) 0)
+    0 0 / 12px 12px;
+}
+
+.favicon-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.favicon-picker__item {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  width: 7.5rem;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+}
+
+.favicon-picker__item.is-current {
+  border-color: var(--color-accent-line);
+}
+
+.favicon-picker__item img {
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius-sm);
+}
+
+/* Address field with a fixed prefix, e.g. "/articles/" + slug */
+.slug-field {
+  display: flex;
+  align-items: stretch;
+}
+
+.slug-field__prefix {
+  display: flex;
+  white-space: nowrap; /* never wrap "/articles/", even in the narrow field */
+  align-items: center;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-right: 0;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.slug-field input {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Keycloak ---------- */
+.keycloak-test {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.keycloak-test .card__title {
+  margin: 0;
+}
+
+.keycloak-report {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.keycloak-report__step {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.keycloak-report__detail {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.keycloak-transfer {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.keycloak-transfer .card__title {
+  margin: 0;
+}
+
+.keycloak-transfer__list-title {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--text-base);
+}
+
+.keycloak-transfer__list {
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Connections (Admin → E-Mail, Admin → PayPal) ---------- */
+/* Card with the test button and the status with the last error (fragment connection_last_error). */
+.connection-test {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.connection-test .card__title {
+  margin: 0;
+}
+
+.connection-status {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.connection-status__error-message {
+  overflow-wrap: anywhere; /* long server answers must not widen the page on phones */
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+}
+
+.connection-status__ok {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}

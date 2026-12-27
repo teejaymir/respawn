@@ -1,0 +1,76 @@
+{{/* The list of "Clan-Anmeldung" (internal/payments), swapped as a whole by HTMX
+   (id payment-people). Two separate forms, on purpose:
+   1. the edit form (hx-post) changes the list – Enter in the nickname field adds the person;
+   2. the pay form is a plain form without hx-post (the server answers with a redirect to PayPal,
+      which the browser must follow itself). Enter in the nickname field never submits it.
+   Both carry the list as hidden "nickname" fields. The payer's own entry fee is sent in the edit
+   form as a hidden "false" followed by the checkbox's "true" (the last value counts) and in the
+   pay form always as an explicit "true" or "false" – the server only leaves the payer out for
+   "false". The nicknames are text from the database or from the payer: html/template escapes them.
+   Data: payments.othersPageData */}}
+{{define "payment_others"}}
+<div id="payment-people" class="payment-others__people">
+  {{if .Notice}}<p class="alert alert--error" role="alert">{{.Notice}}</p>{{end}}
+
+  <form class="payment-others__form" action="/events/{{.EventID}}/payment/others" method="post"
+        hx-post="/events/{{.EventID}}/payment/others" hx-target="#payment-people" hx-swap="outerHTML">
+    {{/* Enter in the nickname field presses the first submit button: this one, not a "Entfernen" */}}
+    <button class="visually-hidden" type="submit" tabindex="-1" aria-hidden="true">Hinzufügen</button>
+    {{range .Nicknames}}<input type="hidden" name="nickname" value="{{.}}">{{end}}
+
+    {{if .IsOwnEntryPayable}}
+    <input type="hidden" name="is_self_included" value="false">
+    <label class="checkbox payment-others__self">
+      <input type="checkbox" name="is_self_included" value="true"{{if .IsSelfIncluded}} checked{{end}}
+             hx-post="/events/{{.EventID}}/payment/others" hx-trigger="change" hx-target="#payment-people" hx-swap="outerHTML">
+      <span>Meinen eigenen Eintritt mitbezahlen</span>
+    </label>
+    {{end}}
+
+    {{if .PeopleCount}}
+    <ul class="payment-others__list" aria-label="Personen, für die du bezahlst">
+      {{if .IsSelfIncluded}}
+      <li class="payment-others__person">
+        <span class="payment-others__nickname">Du selbst</span>
+        <span class="payment-others__amount">{{formatEuro .EntryFeeCents}}</span>
+      </li>
+      {{end}}
+      {{range .Nicknames}}
+      <li class="payment-others__person">
+        <span class="payment-others__nickname">{{.}}</span>
+        <span class="payment-others__amount">{{formatEuro $.EntryFeeCents}}</span>
+        <button class="btn btn--small btn--ghost" type="submit" name="remove_nickname" value="{{.}}" aria-label="{{.}} entfernen">Entfernen</button>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="payment-others__empty">Noch niemand ausgewählt.</p>
+    {{end}}
+
+    <div class="field payment-others__add">
+      <label for="new-nickname">Nickname</label>
+      <div class="payment-others__add-row">
+        <input id="new-nickname" name="new_nickname" type="text" maxlength="64"
+               autocomplete="off" autocapitalize="none" spellcheck="false">
+        <button class="btn" type="submit">Hinzufügen</button>
+      </div>
+      <p class="field__hint">Die Person muss sich selbst für das Event angemeldet haben und noch nicht bezahlt haben.</p>
+    </div>
+  </form>
+
+  <div class="payment-others__summary">
+    <strong>{{.PeopleCount}} {{if eq .PeopleCount 1}}Person{{else}}Personen{{end}} · {{formatEuro .TotalCents}}</strong>
+  </div>
+  {{if .IsOverFreeSeats}}
+  <p class="alert alert--info" role="status">Es {{if eq .FreeSeats 1}}ist nur noch 1 Platz{{else}}sind nur noch {{.FreeSeats}} Plätze{{end}} frei – für alle Personen reicht das nicht. Beim Bezahlen wird nichts abgebucht, wenn die Plätze fehlen.</p>
+  {{end}}
+
+  {{if .PeopleCount}}
+  <form class="payment-others__pay" action="/events/{{.EventID}}/payment" method="post">
+    {{range .Nicknames}}<input type="hidden" name="nickname" value="{{.}}">{{end}}
+    <input type="hidden" name="is_self_included" value="{{if .IsSelfIncluded}}true{{else}}false{{end}}">
+    <button class="btn btn--primary" type="submit">Mit PayPal bezahlen ({{formatEuro .TotalCents}})</button>
+  </form>
+  {{end}}
+</div>
+{{end}}

@@ -1,0 +1,31 @@
+{{/* Messages of the account synchronisation Respawn → Keycloak (package internal/keycloaksync). */}}
+
+{{define "keycloaksync.delete_unavailable"}}Keycloak ist nicht erreichbar, nicht vollständig eingerichtet oder lehnt das Sperren ab (Details im Log) – das Konto kann gerade nicht gelöscht werden, sonst bliebe der Zugang zu anderen Apps bestehen.{{end}}
+
+{{/* ---------- Problems of a full run ---------- */}}
+
+{{define "keycloaksync.problem_group_name_taken"}}Die Gruppe der Rolle „{{.}}“ konnte nicht angelegt oder umbenannt werden: Der Name ist in Keycloak bereits vergeben.{{end}}
+{{define "keycloaksync.problem_role_group_failed"}}Die Gruppe der Rolle „{{.}}“ konnte nicht angelegt oder umbenannt werden (Details im Log).{{end}}
+{{define "keycloaksync.problem_stray_group"}}Die überzählige Gruppe „{{.}}“ konnte nicht gelöscht werden (Details im Log).{{end}}
+{{define "keycloaksync.problem_groups_failed"}}Die Gruppen in Keycloak konnten nicht abgeglichen werden (Details im Log).{{end}}
+{{define "keycloaksync.problem_members_unreadable"}}Die Mitglieder der Gruppe zur Rolle „{{.}}“ konnten nicht gelesen werden (Details im Log).{{end}}
+{{define "keycloaksync.problem_member_not_added"}}Das Konto {{.Account}} konnte nicht in die Gruppe der Rolle „{{.RoleName}}“ aufgenommen werden (Details im Log).{{end}}
+{{define "keycloaksync.problem_member_not_removed"}}Das Konto {{.Account}} konnte nicht aus der Gruppe der Rolle „{{.RoleName}}“ entfernt werden (Details im Log).{{end}}
+{{define "keycloaksync.problem_subject_unknown"}}Das Konto {{.}} ist mit einem Keycloak-Nutzer verknüpft, den Keycloak nicht kennt.{{end}}
+{{define "keycloaksync.problem_account_update"}}Das Konto {{.}} konnte in Keycloak nicht aktualisiert werden (E-Mail-Adresse vergeben oder Nutzer nicht gefunden).{{end}}
+{{define "keycloaksync.problem_name_refused"}}Keycloak nimmt den Namen des Kontos {{.}} nicht an, zum Beispiel wegen einer Klammer. Adresse und Status sind abgeglichen.{{end}}
+{{define "keycloaksync.problem_accounts_unreadable"}}Die Konten in Keycloak konnten nicht gelesen werden (Details im Log). Namen, Adressen und Status sind nicht abgeglichen.{{end}}
+{{define "keycloaksync.problem_account_failed"}}Das Konto {{.}} konnte in Keycloak nicht aktualisiert werden (Details im Log).{{end}}
+
+{{define "keycloaksync.problem_join_unverified"}}Das Team-Mitglied {{.}} wurde nicht verknüpft: Die E-Mail-Adresse ist in Keycloak nicht bestätigt.{{end}}
+{{define "keycloaksync.problem_join_unconfirmed"}}Das Team-Mitglied {{.}} wurde nicht verknüpft: Die E-Mail-Adresse ist in Respawn nicht bestätigt.{{end}}
+{{define "keycloaksync.problem_join_subject_taken"}}Das Team-Mitglied {{.}} wurde nicht verknüpft: Der Keycloak-Nutzer gehört zu einem anderen Konto.{{end}}
+{{define "keycloaksync.problem_join_name_refused"}}Das Team-Mitglied {{.}} wurde nicht verknüpft: Keycloak nimmt den Namen nicht an, zum Beispiel wegen einer Klammer.{{end}}
+{{define "keycloaksync.problem_membership_failed"}}Das Konto {{.}} konnte in Keycloak nicht verknüpft oder gelöst werden (Details im Log).{{end}}
+
+{{/* ---------- Manual run (Admin → Keycloak) ---------- */}}
+
+{{define "keycloaksync.run_failed"}}Der Lauf wurde abgebrochen, weil Keycloak nicht erreichbar war oder einen Fehler meldete. Der nächste Lauf macht dort weiter.{{end}}
+{{define "keycloaksync.sync_unavailable"}}Keycloak ist gerade nicht erreichbar oder nicht vollständig eingerichtet. Der Abgleich ist nicht gelaufen.{{end}}
+{{define "keycloaksync.sync_disabled"}}Der Abgleich ist ausgeschaltet. Bitte zuerst „Respawn steuert Gruppen und Konten in Keycloak“ einschalten und speichern.{{end}}
+{{define "keycloaksync.sync_done"}}Abgleich beendet: {{.GroupsCreated}} Gruppen angelegt, {{.GroupsRenamed}} umbenannt, {{.GroupsDeleted}} gelöscht, {{.MembersAdded}} Mitglieder hinzugefügt, {{.MembersRemoved}} entfernt, {{.AccountsUpdated}} Konten aktualisiert, {{.AccountsLinked}} Team-Mitglieder verknüpft, {{.AccountsReleased}} ehemalige gesperrt und gelöst, {{.ProblemCount}} Probleme.{{end}}

@@ -1,0 +1,64 @@
+{{/* Fragments of the media library: tag link, grid, tag form. */}}
+
+{{/* Tag as a link to the filter; automatic tags are styled differently. */}}
+{{define "media_tag"}}<a class="media-tag{{if .IsAuto}} media-tag--auto{{end}}" href="/admin/media?tag={{.Name}}"{{if .IsAuto}} title="Automatisch vergeben"{{end}}>{{.Name}}</a>{{end}}
+
+{{/* Grid of the media library (media.libraryData). */}}
+{{define "admin_media_results"}}
+<p class="results-meta">{{.ImageCountText}}{{with .Tag}} mit Tag „{{.}}“{{end}}</p>
+{{if .Items}}
+<ul class="media-grid">
+  {{range .Items}}
+  <li class="media-card">
+    <a class="media-card__link" href="/admin/media/{{.ID}}">
+      <span class="media-card__thumbnail"><img src="{{.ThumbnailURL}}" alt="{{.Filename}}" loading="lazy"></span>
+      <span class="media-card__name">{{.Filename}}</span>
+    </a>
+    <span class="media-card__meta">
+      {{.Width}}×{{.Height}} · {{.FileSize}} ·
+      {{if .Usages}}{{len .Usages}}× verwendet{{else}}<span class="media-card__unused">ungenutzt</span>{{end}}
+    </span>
+    {{if .Tags}}<span class="tag-list">{{range .Tags}}{{template "media_tag" .}}{{end}}</span>{{end}}
+  </li>
+  {{end}}
+</ul>
+{{template "pagination" (paginationInto .Pagination "#media-results")}}
+{{else}}
+<p class="empty-state">Keine Bilder gefunden.</p>
+{{end}}
+{{end}}
+
+{{/* Tags of an image (media.tagFormData); replaced via HTMX after saving. */}}
+{{define "admin_media_tags"}}
+<section class="card media-tags" id="media-tags">
+  <h2 class="card__title">Tags</h2>
+
+  {{with .Item.AutoTags}}
+  <div class="field">
+    <span class="field__label">Automatisch</span>
+    <span class="tag-list">{{range .}}{{template "media_tag" .}}{{end}}</span>
+    <p class="field__hint">Aus der Verwendung abgeleitet – verschwinden, sobald das Bild dort nicht mehr vorkommt.</p>
+  </div>
+  {{end}}
+
+  {{if .CanManage}}
+  <form class="form" action="/admin/media/{{.Item.ID}}/tags" method="post"
+        hx-post="/admin/media/{{.Item.ID}}/tags" hx-target="#media-tags" hx-swap="outerHTML">
+    <div class="field{{if .Error}} has-error{{end}}">
+      <label for="media-tags-input">Eigene Tags</label>
+      <input id="media-tags-input" name="tags" type="text" value="{{.Value}}" list="media-tag-suggestions"
+             placeholder="z. B. turnier, siegerehrung" autocomplete="off">
+      <datalist id="media-tag-suggestions">{{range .AllTags}}<option value="{{.Name}}">{{end}}</datalist>
+      <p class="field__hint">Mehrere Tags mit Komma trennen.</p>
+      {{with .Error}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="form__actions"><button class="btn btn--primary" type="submit">Tags speichern</button></div>
+  </form>
+  {{else}}
+  <div class="field">
+    <span class="field__label">Eigene Tags</span>
+    {{with .Item.ManualTagsText}}<span>{{.}}</span>{{else}}<span class="text-muted">keine</span>{{end}}
+  </div>
+  {{end}}
+</section>
+{{end}}

@@ -1,0 +1,66 @@
+{{/* Sentences of the tournament log. The database stores the action and its details
+   (LogDetails, JSON); tournaments.log_entry builds the text when the log is shown.
+   Data: the log entry (.Action, .Details with the fields of LogDetails). Names of teams and
+   matches in the details are those of the time of the action. */}}
+
+{{define "tournaments.log_entry"}}
+  {{- if eq .Action "started"}}Turnier gestartet ({{.Details.TeamCount}} {{if .Details.IsSinglePlayer}}Teilnehmer{{else}}Teams{{end}}{{if .Details.RemovedCount}}, {{.Details.RemovedCount}} unvollständige entfernt{{end}}).
+    {{- with .Details.SeededTeams}} Setzliste: {{range $index, $label := .}}{{if $index}}, {{end}}„{{$label}}“{{end}}.{{end}}
+  {{- else if eq .Action "drawn"}}Turnier ausgelost ({{.Details.TeamCount}} {{if .Details.IsSinglePlayer}}Teilnehmer{{else}}Teams{{end}}{{if .Details.RemovedCount}}, {{.Details.RemovedCount}} unvollständige entfernt{{end}}).
+    {{- with .Details.SeededTeams}} Setzliste: {{range $index, $label := .}}{{if $index}}, {{end}}„{{$label}}“{{end}}.{{end}}
+  {{- else if eq .Action "draw_withdrawn"}}Auslosung zurückgenommen – zurück in der Anmeldephase.
+  {{- else if eq .Action "edited"}}Turnier bearbeitet.
+  {{- else if eq .Action "version_upgraded"}}Auf Version {{.Details.Version}} der Vorlage umgestellt.
+  {{- else if eq .Action "team_removed"}}{{if .Details.IsSinglePlayer}}Teilnehmer {{.Details.Team}}{{else}}Team „{{.Details.Team}}“{{end}} entfernt (Tokens erstattet).
+  {{- else if eq .Action "team_created"}}
+    {{- if .Details.IsSinglePlayer}}Teilnehmer {{.Details.Nickname}} eingetragen.
+    {{- else}}Team „{{.Details.Team}}“ mit Kapitän {{.Details.Nickname}} angelegt.{{end}}
+  {{- else if eq .Action "member_added"}}{{.Details.Nickname}} zu Team „{{.Details.Team}}“ hinzugefügt.
+  {{- else if eq .Action "entry_removed"}}
+    {{- if .Details.IsSinglePlayer}}Teilnehmer {{.Details.Nickname}} entfernt
+    {{- else if .Details.IsCaptain}}Kapitän {{.Details.Nickname}} entfernt – Team „{{.Details.Team}}“ aufgelöst
+    {{- else}}{{.Details.Nickname}} aus Team „{{.Details.Team}}“ entfernt{{end}} ({{if .Details.IsNotEligible}}nicht mehr teilnahmeberechtigt, {{end}}Tokens erstattet).
+  {{- else if or (eq .Action "score_entered") (eq .Action "score_corrected") (eq .Action "score_confirmed")}}
+    {{- template "tournaments.match_label" .Details.Match}}: Ergebnis
+    {{if eq .Action "score_entered"}}eingetragen{{else if eq .Action "score_corrected"}}korrigiert{{else}}bestätigt{{end}} –
+    {{if .Details.Team1}}{{.Details.Team1}}{{else}}offen{{end}} {{.Details.Score1}}:{{.Details.Score2}} {{if .Details.Team2}}{{.Details.Team2}}{{else}}offen{{end}}
+    {{- if .Details.ResetMatches}} – zurückgesetzt: {{range $index, $match := .Details.ResetMatches}}{{if $index}}, {{end}}{{template "tournaments.match_label" $match}}{{end}}{{end}}.
+  {{- else if eq .Action "report_changed"}}
+    {{- template "tournaments.match_label" .Details.Match}}: Meldung geändert – {{.Details.Team1}} {{.Details.Score1}}:{{.Details.Score2}} {{.Details.Team2}} (vorher {{.Details.PreviousScore1}}:{{.Details.PreviousScore2}}).
+  {{- else if eq .Action "walkover"}}
+    {{- template "tournaments.match_label" .Details.Match}}: kampflos für {{.Details.Winner}} gewertet (gegen {{if .Details.Opponent}}{{.Details.Opponent}}{{else}}offen{{end}})
+    {{- if .Details.ResetMatches}} – zurückgesetzt: {{range $index, $match := .Details.ResetMatches}}{{if $index}}, {{end}}{{template "tournaments.match_label" $match}}{{end}}{{end}}.
+  {{- else if eq .Action "match_reset"}}
+    {{- template "tournaments.match_label" .Details.Match}}: Ergebnis zurückgesetzt ({{if .Details.Team1}}{{.Details.Team1}}{{else}}offen{{end}} gegen {{if .Details.Team2}}{{.Details.Team2}}{{else}}offen{{end}})
+    {{- if .Details.ResetMatches}} – zurückgesetzt: {{range $index, $match := .Details.ResetMatches}}{{if $index}}, {{end}}{{template "tournaments.match_label" $match}}{{end}}{{end}}.
+  {{- else if eq .Action "note_saved"}}
+    {{- template "tournaments.match_label" .Details.Match}}: {{if .Details.Note}}Hinweis „{{.Details.Note}}“ gespeichert.{{else}}Hinweis gelöscht.{{end}}
+  {{- else if eq .Action "team_renamed"}}Team „{{.Details.Team}}“ umbenannt in „{{.Details.OtherTeam}}“.
+  {{- else if eq .Action "captain_changed"}}{{.Details.Nickname}} ist jetzt Kapitän von Team „{{.Details.Team}}“.
+  {{- else if eq .Action "member_replaced"}}{{.Details.Nickname}} durch {{.Details.Replacement}} ersetzt
+    {{- if not .Details.IsSinglePlayer}} (Team „{{.Details.Team}}“){{end}}
+    {{- if .Details.IsCaptain}} – {{.Details.Replacement}} ist jetzt Kapitän{{end}}.
+  {{- else if eq .Action "team_disqualified"}}{{if .Details.IsSinglePlayer}}Teilnehmer {{.Details.Team}}{{else}}Team „{{.Details.Team}}“{{end}} disqualifiziert
+    {{- if .Details.IsTokensRefunded}} (Tokens erstattet){{end}}
+    {{- if .Details.Walkovers}} – {{range $index, $walkover := .Details.Walkovers}}{{if $index}}, {{end}}{{template "tournaments.match_label" $walkover.Match}} kampflos für „{{$walkover.Winner}}“{{end}}{{end}}.
+  {{- else if eq .Action "disqualification_lifted"}}Disqualifikation von „{{.Details.Team}}“ aufgehoben.
+  {{- else if eq .Action "schedule_shifted"}}
+    {{- if .Details.IsSubmissionsEnd}}Ende des Einreichens um {{.Details.Minutes}} Minuten {{if .Details.IsLater}}nach hinten{{else}}nach vorn{{end}} verschoben
+      {{- if .Details.IsRestarted}} – das Turnier läuft wieder{{end}}.
+    {{- else}}Zeitplan ab {{template "tournaments.time_slot_label" .Details.TimeSlot}} um {{.Details.Minutes}} Minuten {{if .Details.IsLater}}nach hinten{{else}}nach vorn{{end}} verschoben.{{end}}
+  {{- else if eq .Action "schedule_settings_changed"}}Zeitplan geändert: Rundenzeit {{.Details.RoundMinutes}} Minuten, Umbauzeit {{.Details.ChangeoverMinutes}} Minuten.
+  {{- else if eq .Action "break_added"}}Pause{{with .Details.BreakName}} „{{.}}“{{end}} hinzugefügt ({{.Details.BreakMinutes}} Minuten).
+  {{- else if eq .Action "break_removed"}}Pause{{with .Details.BreakName}} „{{.}}“{{end}} entfernt ({{.Details.BreakMinutes}} Minuten).
+  {{- else if eq .Action "time_slots_set"}}Rundenzeiten einzeln gesetzt.
+  {{- else if eq .Action "pairings_swapped"}}Paarungen getauscht: „{{.Details.Team}}“ ↔ „{{.Details.OtherTeam}}“
+    {{- if .Details.ResetMatches}} – zurückgesetzt: {{range $index, $match := .Details.ResetMatches}}{{if $index}}, {{end}}{{template "tournaments.match_label" $match}}{{end}}{{end}}.
+  {{- else if eq .Action "tournament_reset"}}Turnier zurückgesetzt – zurück in der Anmeldephase.
+  {{- else if eq .Action "tournament_cancelled"}}Turnier abgebrochen{{if .Details.IsTokensRefunded}} (Tokens erstattet){{end}}.
+  {{- else if eq .Action "swiss_round_drawn"}}{{template "tournaments.match_label" .Details.Round}} ausgelost: {{range $index, $pairing := .Details.Pairings}}{{if $index}}, {{end}}{{if $pairing.Opponent}}„{{$pairing.Team}}“ gegen „{{$pairing.Opponent}}“{{else}}„{{$pairing.Team}}“ (Freilos){{end}}{{end}}.
+  {{- else if eq .Action "playoff_started"}}K.-o.-Runde gestartet ({{.Details.TeamCount}} Teams): {{range $index, $pairing := .Details.Pairings}}{{if $index}}, {{end}}{{if $pairing.Opponent}}„{{$pairing.Team}}“ gegen „{{$pairing.Opponent}}“{{else}}„{{$pairing.Team}}“ (Freilos){{end}}{{end}}.
+  {{- else if eq .Action "highscore_confirmed"}}Wert {{.Details.ValueLabel}} von „{{.Details.Team}}“ bestätigt.
+  {{- else if eq .Action "highscore_rejected"}}{{if .Details.IsWithdrawal}}Bestätigten Wert {{.Details.ValueLabel}} von „{{.Details.Team}}“ zurückgenommen.{{else}}Wert {{.Details.ValueLabel}} von „{{.Details.Team}}“ abgelehnt.{{end}}
+  {{- else if eq .Action "highscore_entered"}}Wert {{.Details.ValueLabel}} für „{{.Details.Team}}“ eingetragen.
+  {{- else if eq .Action "highscore_finished"}}Einreichen beendet – {{if .Details.Winner}}Sieger: {{.Details.Winner}} ({{.Details.ValueLabel}}).{{else}}ohne bestätigten Wert.{{end}}
+  {{- end}}
+{{end}}

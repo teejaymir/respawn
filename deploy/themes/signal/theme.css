@@ -1,0 +1,1109 @@
+/*
+ * Theme "Signal": a sterile, industrial look with a light and a dark mode.
+ *
+ * Example theme folder for THEME_DIR (see docs/betrieb/theme.md). Copy the whole folder, or start
+ * from it. The pages need no template overrides, only this file and the fonts in assets/fonts/, so
+ * they keep their structure and nothing has to be compared after an update. Mails do not read CSS
+ * files: templates/mail/layout.html repeats the colours below for them – change both together.
+ *
+ * Idea: a white room (or, at night, a matt carbon one) with hairlines, hard corners and exactly one
+ * signal colour. Orange marks what you can act on – the primary button, the focus ring, the page
+ * you are on – and nothing else. The share of each colour is fixed on purpose:
+ *   85 %  surfaces      white and cool light grey  |  carbon, gunmetal and a raised steel
+ *   10 %  text, lines   anthracite, steel grey, 1 px hairlines
+ *    5 %  signal        orange; glass blue only for secondary information
+ * Both modes follow the same rules, only the lightness is inverted. Dark mode is no neon: no glow,
+ * no luminous shadow, no gradient – flat fills and hard edges.
+ *
+ * The mode follows the operating system (prefers-color-scheme); light is the default. Logged-in users
+ * can choose light or dark under "Mein Konto" instead; Respawn then writes data-color-mode="light" or
+ * "dark" on <html>. A theme folder may not contain buttons or scripts, so the switch lives in Respawn
+ * and this file only follows it: it needs selectors for both values (section 2).
+ *
+ * How this file is built:
+ *   1. Fonts.
+ *   2. Tokens (semantic custom properties) for both modes. Components below use only these
+ *      variables – no colour literal outside this section.
+ *   3. Rules for base elements, layout, components and the areas of the site.
+ *
+ * Why every rule sits in a layer of Respawn (@layer base, layout, …): theme.css is loaded without a
+ * layer, and an unlayered rule beats every layered one whatever its specificity. A plain ".btn { … }"
+ * here would then also beat ".btn--primary" of the built-in CSS. Putting the rule into the same layer
+ * as the rule it replaces keeps the usual order (later wins at equal specificity) and leaves the
+ * variants and the "utilities" layer working as before. The layer order itself is fixed by main.css.
+ *
+ * License: part of Respawn (AGPL-3.0-or-later). A theme of your own that starts from this folder may
+ * have a license of your choice, see LICENSE-THEME-EXCEPTION.txt; the fonts stay under their own.
+ */
+
+/* ---------- 1. Fonts ---------- */
+
+/* Space Grotesk (headings, text and controls) and JetBrains Mono (metadata, indexes, status tags).
+   Both are variable fonts in two files each, split by character range like the built-in Archivo
+   (css/fonts.css): "latin" covers German text, "latin-ext" the rest of the Latin letters. The
+   addresses are relative to /theme/theme.css. SIL Open Font License 1.1, texts next to the files. */
+
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url("assets/fonts/space-grotesk-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url("assets/fonts/space-grotesk-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url("assets/fonts/jetbrains-mono-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url("assets/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ---------- 2. Tokens ---------- */
+
+@layer tokens {
+  /* Everything that is the same in both modes: geometry, type, motion. */
+  :root {
+    /* Typography: one geometric sans for everything, mono for the machine-like parts. Space
+       Grotesk has no width axis, so the width tokens of Respawn are reset to normal. */
+    --font-body: "Space Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --font-heading: var(--font-body);
+    --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", "Fira Code", monospace;
+    --heading-weight: 700;
+    --heading-stretch: 100%;
+    --control-weight: 600;
+    --control-stretch: 100%;
+    --letter-spacing-caps: 0.06em; /* tracking of upper-case text (headlines, buttons, menu) */
+    --letter-spacing-mono: 0.04em; /* tracking of the small upper-case mono labels */
+
+    /* Geometry: sharp edges. 0 for controls, at most 2 px for larger areas; no pills. */
+    --radius-sm: 0;
+    --radius-md: 2px;
+    --radius-lg: 2px;
+    --radius-pill: 0;
+    --ticket-notch-radius: 0px;
+    /* The 45° cut of primary buttons and badges (clip-path, see "Components") */
+    --chamfer-size: 0.5rem;
+    --chamfer-size-small: 0.35rem;
+
+    /* Only hairlines: nothing casts a shadow, focus is a hard ring without blur. */
+    --shadow-card: none;
+    --glow-accent: 0 0 0 2px var(--color-focus);
+
+    /* Highlighted row of a list (hover or keyboard focus): the raised surface of the mode and a bar
+       at the left edge in the signal colour, as thin as the edge of the notices. */
+    --color-row-highlight: var(--color-surface-raised);
+    --row-highlight-line-width: 2px;
+    /* Every second row of a table: a good half of the way from the surface to the raised surface – a full
+       step would be the colour of the highlight, and the hovered row would then only show its bar. */
+    --color-row-stripe: color-mix(in srgb, var(--color-surface-raised) 60%, var(--color-surface));
+
+    /* Spacing and layout: a strict grid with room to breathe */
+    --header-height: 3.5rem;
+    --header-line: 1px;
+    --banner-placeholder-height: 6.5rem;
+
+    /* Motion: direct and mechanical. A colour flips, it does not fade. */
+    --duration-fast: 150ms;
+    --duration-base: 150ms;
+    --ease: cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  /* ----- Daylight (default): clinical white, cool light grey, anthracite, signal orange ----- */
+  :root {
+    color-scheme: light;
+
+    /* Brand: the one signal colour as a fill. Text on it is anthracite – white on this orange would
+       only reach 3.3:1, anthracite 5.5:1. */
+    --brand-primary: #ff4d00;
+    --brand-secondary: var(--color-success);
+
+    /* Surfaces (85 %). Cards are white on white and are separated by their hairline only. */
+    --color-background: #ffffff;
+    --color-background-glow: var(--color-background);
+    --color-surface: #ffffff;
+    --color-surface-raised: #f2f4f7;
+    --color-border: #d5dbe1;
+    --color-border-strong: #7b8696; /* edge of form fields (3.4:1 against the field) */
+    --color-scrollbar-thumb: var(--color-border-strong); /* thumb of scroll frames, 3:1 against the groove */
+
+    /* Text and structure (10 %) */
+    --color-text: #121417;
+    --color-text-muted: #5a6577;
+    --color-heading: #121417;
+    --color-inverse-surface: #121417; /* hard colour inversion on hover and for the active tab */
+    --color-inverse-text: #ffffff;
+
+    /* Signal (5 %) */
+    --color-accent: var(--brand-primary);
+    --color-accent-hover: #c23a00; /* orange as text on hover (5.4:1 on white) */
+    --color-accent-contrast: #121417;
+    --color-link: #c23a00;
+    --color-accent-line: var(--brand-primary);
+    --color-focus: var(--brand-primary);
+    --color-accent-2: #006a96; /* glass blue, for secondary information only (6.0:1 on white) */
+    --color-brand-text: var(--color-heading);
+
+    /* States */
+    --color-danger: #c8102e;
+    --color-success: #0f7040;
+    --color-warning: #8f4e00;
+    --color-rank-1: #8a6700;
+    --color-rank-2: #5a6577;
+    --color-rank-3: #a0521d;
+    --color-impersonation: #c8102e;
+    --color-on-impersonation: #ffffff;
+
+    /* Images and overlays */
+    --color-image-backdrop: #f2f4f7;
+    --color-logo-backdrop: #ffffff;
+    --color-overlay: rgb(255 255 255 / 0.86);
+    --color-overlay-soft: rgb(255 255 255 / 0.6);
+
+    /* Frosted glass of the sticky header: the page shows through a little, blurred */
+    --color-header-background: rgb(255 255 255 / 0.82);
+    --color-banner-background: #f2f4f7; /* the band with the wordmark above the header */
+    --color-banner-glow: transparent;
+
+    /* Seating plan on a light floor: dark walls, mid-grey tables, dark numbers on green seats */
+    --color-seating-floor: #f2f4f7;
+    --color-seating-grid-line: #e1e6eb;
+    --color-seating-wall: #121417;
+    --color-seating-window: #006a96;
+    --color-seating-door: #9a5400;
+    --color-seating-table: #c3cad4;
+    --color-seating-seat: #2fbf75;
+    --color-seating-label: #121417;
+    --color-seating-exit: #0f7040;
+    --color-seating-symbol: #006a96;
+    --color-seating-catering: #b45309;
+    --color-seating-device: #5a6577;
+    --color-seating-selection: rgb(18 20 23 / 0.18);
+    --color-seating-number: #121417;
+    --color-seat-taken: #5a6577;
+    --color-seat-own: var(--brand-primary);
+    --color-seat-blocked: #2b323d;
+    --color-seat-blocked-stripe: #8b95a5;
+    --color-seat-number-light: #ffffff;
+    --color-seating-group-1: #d32f2f;
+    --color-seating-group-2: #a67c00;
+    --color-seating-group-3: #0277bd;
+    --color-seating-group-4: #6a1b9a;
+    --color-seating-group-5: #e65100;
+    --color-seating-group-6: #00796b;
+    --color-seating-group-7: #c2185b;
+    --color-seating-group-8: #3949ab;
+  }
+
+  /* ----- Night-Ops: matt carbon, gunmetal, cold off-white, the same orange a little brighter -----
+     The dark tokens stand twice, so that both ways into the dark mode work without a script: the
+     choice of the account (data-color-mode="dark") and, without a choice, the system
+     (prefers-color-scheme) unless the account chose light. Both selectors are more specific than the
+     light ":root" above. Keep the two blocks equal (internal/theme/example_test.go checks it). */
+  :root[data-color-mode="dark"] {
+    color-scheme: dark;
+
+    --brand-primary: #ff5c1a;
+
+    /* Surfaces: no pure black, no blue-tinted SaaS navy */
+    --color-background: #0d0f12;
+    --color-surface: #161a20;
+    --color-surface-raised: #1f242d;
+    --color-border: #2a313c;
+    --color-border-strong: #6b778a;
+    --color-scrollbar-thumb: var(--color-border-strong); /* thumb of scroll frames, 3:1 against the groove */
+
+    --color-text: #f2f4f7;
+    --color-text-muted: #8b95a5;
+    --color-heading: #f2f4f7;
+    --color-inverse-surface: #f2f4f7;
+    --color-inverse-text: #0d0f12;
+
+    --color-accent-hover: #ff8a55;
+    --color-accent-contrast: #0d0f12;
+    --color-link: #ff5c1a;
+    --color-accent-2: #00a3e0;
+
+    --color-danger: #ff4d5e;
+    --color-success: #3ccb7f;
+    --color-warning: #f5a524;
+    --color-rank-1: #e6c25a;
+    --color-rank-2: #b8c0cc;
+    --color-rank-3: #c98a5a;
+
+    --color-image-backdrop: #000000;
+    --color-overlay: rgb(13 15 18 / 0.78);
+    --color-overlay-soft: rgb(13 15 18 / 0.55);
+
+    --color-header-background: rgb(13 15 18 / 0.82);
+    --color-banner-background: #161a20;
+
+    --color-seating-floor: #121316;
+    --color-seating-grid-line: #1f2024;
+    --color-seating-wall: #e6e6e6;
+    --color-seating-window: #6fb6ff;
+    --color-seating-door: #d9a441;
+    --color-seating-table: #3a4150;
+    --color-seating-seat: #3fbf5f;
+    --color-seating-label: #ffffff;
+    --color-seating-exit: #1fa64a;
+    --color-seating-symbol: #4a90d9;
+    --color-seating-catering: #f2994a;
+    --color-seating-device: #8b949e;
+    --color-seating-selection: rgb(255 255 255 / 0.25);
+    --color-seating-number: #0b0b0c;
+    --color-seat-taken: #5d636d;
+    --color-seat-blocked: #2b2e34;
+    --color-seat-blocked-stripe: #8b949e;
+    --color-seat-number-light: #e6e6e6;
+    --color-seating-group-1: #ff6b6b;
+    --color-seating-group-2: #ffd93d;
+    --color-seating-group-3: #6bcbff;
+    --color-seating-group-4: #c77dff;
+    --color-seating-group-5: #ff9f43;
+    --color-seating-group-6: #4dd4ac;
+    --color-seating-group-7: #f78fb3;
+    --color-seating-group-8: #a0a0ff;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-color-mode="light"]) {
+      color-scheme: dark;
+
+      --brand-primary: #ff5c1a;
+
+      /* Surfaces: no pure black, no blue-tinted SaaS navy */
+      --color-background: #0d0f12;
+      --color-surface: #161a20;
+      --color-surface-raised: #1f242d;
+      --color-border: #2a313c;
+      --color-border-strong: #6b778a;
+      --color-scrollbar-thumb: var(--color-border-strong); /* thumb of scroll frames, 3:1 against the groove */
+
+      --color-text: #f2f4f7;
+      --color-text-muted: #8b95a5;
+      --color-heading: #f2f4f7;
+      --color-inverse-surface: #f2f4f7;
+      --color-inverse-text: #0d0f12;
+
+      --color-accent-hover: #ff8a55;
+      --color-accent-contrast: #0d0f12;
+      --color-link: #ff5c1a;
+      --color-accent-2: #00a3e0;
+
+      --color-danger: #ff4d5e;
+      --color-success: #3ccb7f;
+      --color-warning: #f5a524;
+      --color-rank-1: #e6c25a;
+      --color-rank-2: #b8c0cc;
+      --color-rank-3: #c98a5a;
+
+      --color-image-backdrop: #000000;
+      --color-overlay: rgb(13 15 18 / 0.78);
+      --color-overlay-soft: rgb(13 15 18 / 0.55);
+
+      --color-header-background: rgb(13 15 18 / 0.82);
+      --color-banner-background: #161a20;
+
+      --color-seating-floor: #121316;
+      --color-seating-grid-line: #1f2024;
+      --color-seating-wall: #e6e6e6;
+      --color-seating-window: #6fb6ff;
+      --color-seating-door: #d9a441;
+      --color-seating-table: #3a4150;
+      --color-seating-seat: #3fbf5f;
+      --color-seating-label: #ffffff;
+      --color-seating-exit: #1fa64a;
+      --color-seating-symbol: #4a90d9;
+      --color-seating-catering: #f2994a;
+      --color-seating-device: #8b949e;
+      --color-seating-selection: rgb(255 255 255 / 0.25);
+      --color-seating-number: #0b0b0c;
+      --color-seat-taken: #5d636d;
+      --color-seat-blocked: #2b2e34;
+      --color-seat-blocked-stripe: #8b949e;
+      --color-seat-number-light: #e6e6e6;
+      --color-seating-group-1: #ff6b6b;
+      --color-seating-group-2: #ffd93d;
+      --color-seating-group-3: #6bcbff;
+      --color-seating-group-4: #c77dff;
+      --color-seating-group-5: #ff9f43;
+      --color-seating-group-6: #4dd4ac;
+      --color-seating-group-7: #f78fb3;
+      --color-seating-group-8: #a0a0ff;
+    }
+  }
+}
+
+/* ---------- 3. Base elements ---------- */
+
+@layer base {
+  /* A flat page: no light at the top, the surface is one colour */
+  body {
+    background: var(--color-background);
+  }
+
+  /* Upper-case headlines with a little tracking. Long German words break with a hyphen
+     (lang="de" is set on <html>) instead of running out of their box. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    line-height: 1.15;
+    letter-spacing: var(--letter-spacing-caps);
+    text-transform: uppercase;
+    hyphens: auto;
+  }
+
+  /* Plain links in running text flip their colours on hover: an orange block with dark text.
+     Only links without a class – components style their own links. */
+  a:where(:not([class])):hover {
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+  }
+
+  /* Form fields: a pale panel with a hairline and a stronger bottom edge, so that a field is
+     recognisable without a shadow. The :where() keeps the specificity at 0 like the built-in rule. */
+  :where(input:not([type="checkbox"], [type="radio"], [type="color"], [type="hidden"]), select, textarea) {
+    background: var(--color-surface-raised);
+    border-bottom: 2px solid var(--color-border-strong);
+  }
+
+  :where(input[type="color"]) {
+    background: var(--color-surface-raised);
+  }
+
+  :where(code, .mono) {
+    letter-spacing: 0;
+  }
+}
+
+/* ---------- 4. Layout: banner, header, content, footer ---------- */
+
+@layer layout {
+  /* Banner: a quiet band with the wordmark at the left edge of the grid. Without a picture, the page
+     title is set in upper case, flat – no shadow, no glow, no colour play. */
+  .site-banner {
+    background: var(--color-banner-background);
+    border-bottom: var(--header-line) solid var(--color-border);
+  }
+
+  .site-banner__link {
+    justify-content: flex-start;
+  }
+
+  /* A long title wraps (the built-in banner keeps it on one line and shrinks the type): in upper
+     case with tracking it would otherwise be wider than a phone for anything longer than a name. */
+  .site-banner__placeholder {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    column-gap: 0.4em;
+    padding-block: var(--space-3);
+    padding-inline: 0;
+    white-space: normal;
+    line-height: 1.05;
+    font-size: clamp(1.25rem, 0.5rem + 3.4vw, 2.75rem);
+    font-weight: 700;
+    font-stretch: 100%;
+    letter-spacing: var(--letter-spacing-caps);
+    text-transform: uppercase;
+    text-shadow: none;
+    background: none;
+  }
+
+  .site-banner__rest {
+    color: var(--color-text-muted);
+  }
+
+  /* The bar: frosted glass over the page, a hairline below */
+  .site-header {
+    backdrop-filter: blur(12px);
+    border-bottom: var(--header-line) solid var(--color-border);
+  }
+
+  /* Menu: upper-case labels, each with a small mono index in front (01, 02 …). The index is a
+     CSS counter, so it follows whatever the menu holds; the second declaration marks it as
+     decoration for screen readers (browsers that do not know the syntax keep the first). */
+  .main-nav {
+    counter-reset: menu-item;
+  }
+
+  .main-nav > a,
+  .main-nav > .nav-dropdown > a {
+    counter-increment: menu-item;
+  }
+
+  .main-nav > a::before,
+  .main-nav > .nav-dropdown > a::before {
+    content: counter(menu-item, decimal-leading-zero);
+    content: counter(menu-item, decimal-leading-zero) / "";
+    margin-inline-end: var(--space-2);
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  .main-nav a {
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    letter-spacing: var(--letter-spacing-caps);
+    text-transform: uppercase;
+  }
+
+  /* The page you are on: heading colour and the signal edge (set per width below) */
+  .main-nav a[aria-current="page"] {
+    background: none;
+    color: var(--color-heading);
+  }
+
+  /* Hover: hard inversion, the index follows the text colour */
+  .main-nav a:hover {
+    background: var(--color-inverse-surface);
+    color: var(--color-inverse-text);
+  }
+
+  .main-nav a:hover::before {
+    color: inherit;
+  }
+
+  /* The list of "Infos": a frosted panel with a hairline, entries without an index */
+  .nav-dropdown__list {
+    background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--color-border);
+  }
+
+  .nav-dropdown__list a {
+    border: 0;
+    border-inline-start: 2px solid transparent;
+  }
+
+  .nav-dropdown__list a:hover {
+    border-inline-start-color: var(--color-accent);
+  }
+
+  /* Account menu */
+  .user-menu__name {
+    color: var(--color-heading);
+    font-size: var(--text-sm);
+  }
+
+  .user-menu__name[aria-current="page"] {
+    color: var(--color-link);
+  }
+
+  .user-menu__link {
+    font-size: var(--text-xs);
+    font-weight: var(--control-weight);
+    letter-spacing: var(--letter-spacing-caps);
+    text-transform: uppercase;
+  }
+
+  .user-menu__link:hover,
+  .user-menu__link[aria-current="page"] {
+    color: var(--color-heading);
+    text-decoration: underline;
+    text-decoration-color: var(--color-accent);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.35em;
+  }
+
+  /* Burger button: square with a hairline, inverts when pressed */
+  .nav-toggle[aria-expanded="true"] {
+    background: var(--color-inverse-surface);
+    color: var(--color-inverse-text);
+  }
+
+  /* ----- Narrow screens: the menu is a list below the bar ----- */
+  @media (width < 60rem) {
+    .site-header__inner {
+      padding-block: var(--space-2);
+    }
+
+    .main-nav a {
+      padding: var(--space-3) var(--space-3);
+      border-inline-start: 2px solid transparent;
+    }
+
+    .main-nav a[aria-current="page"] {
+      border-inline-start-color: var(--color-accent);
+      box-shadow: none;
+    }
+
+    .nav-dropdown__list {
+      background: none;
+      backdrop-filter: none;
+      border: 0;
+    }
+  }
+
+  /* ----- From 60rem: a flat bar across the page instead of two floating capsules -----
+     The built-in layout lifts the menus into capsules and makes the header transparent. Here the
+     header is one frosted bar again: the menu on the left, the account menu on the right. */
+  @media (width >= 60rem) {
+    .site-banner {
+      border-bottom-color: var(--color-border);
+    }
+
+    .site-header {
+      top: 0;
+      margin-block-start: 0;
+      padding-block-end: 0;
+      background: var(--color-header-background);
+      backdrop-filter: blur(12px);
+      border-bottom: var(--header-line) solid var(--color-border);
+      pointer-events: auto;
+    }
+
+    /* Also from 80rem, where the built-in layout centres the menu in a grid */
+    .site-header__inner {
+      display: flex;
+      align-items: stretch;
+      min-height: var(--header-height);
+    }
+
+    .main-nav,
+    .user-menu {
+      padding: 0;
+      background: none;
+      backdrop-filter: none;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    /* The first label lines up with the wordmark above; the hover block of the first entry reaches
+       out by its own padding */
+    .main-nav {
+      align-items: stretch;
+      gap: 0;
+      margin-inline: calc(-1 * var(--space-4)) auto;
+    }
+
+    .nav-dropdown {
+      align-items: stretch;
+    }
+
+    .main-nav a {
+      display: flex;
+      align-items: center;
+      padding: 0 var(--space-4);
+      border-bottom: 2px solid transparent;
+    }
+
+    .main-nav a[aria-current="page"] {
+      border-bottom-color: var(--color-accent);
+    }
+
+    /* The panel of "Infos" hangs directly under the bar; no gap that has to be bridged */
+    .nav-dropdown__menu {
+      padding-block-start: 0;
+    }
+
+    .nav-dropdown__list {
+      border-radius: 0;
+    }
+
+    .nav-dropdown__list a {
+      padding: var(--space-2) var(--space-3);
+    }
+
+    .user-menu {
+      align-items: center;
+      gap: var(--space-4);
+      padding-inline-start: 0;
+    }
+  }
+
+  /* Narrow desktops: the bar with seven entries and the account menu do not fit side by side with
+     the numbers (the page scrolled sideways and the nickname vanished). The numbers are decoration,
+     so they are what goes; from 75rem both fit in full, with the reload button of the app, too. */
+  @media (60rem <= width < 75rem) {
+    .main-nav > a::before,
+    .main-nav > .nav-dropdown > a::before {
+      display: none;
+    }
+  }
+
+  /* Installed app on the narrowest phones: the links of the account menu never break, so their
+     capitals stand without extra tracking and leave the room to the nickname */
+  @media (display-mode: standalone) and (width < 23rem) {
+    .user-menu__link {
+      letter-spacing: 0;
+    }
+  }
+
+  /* Installed app on smaller desktops: the account menu also holds the reload button (block
+     app_reload), so the labels of the bar move closer together */
+  @media (display-mode: standalone) and (60rem <= width < 75rem) {
+    .main-nav {
+      margin-inline-start: calc(-1 * var(--space-3));
+    }
+
+    .main-nav a {
+      padding-inline: var(--space-3);
+    }
+
+    .user-menu {
+      gap: var(--space-3);
+    }
+  }
+
+  /* Footer: a hairline and a centred line of small mono text */
+  .site-footer {
+    padding-block: var(--space-4);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    letter-spacing: var(--letter-spacing-mono);
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  /* Source code link and linked articles flip like the plain links in a text (section "base"). Both
+     colours belong together: with the heading colour of the built-in CSS the text would be too pale on
+     the orange block in dark mode. */
+  .site-footer a:hover {
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+  }
+
+  /* The "·" in front belongs to the link, but not to the orange block */
+  .site-footer a:hover::before {
+    background: var(--color-background);
+    color: var(--color-text-muted);
+  }
+
+  /* Page title: a mono marker in the signal colour in front of it (decoration, silent) */
+  .page-title::before {
+    content: "//";
+    content: "//" / "";
+    margin-inline-end: 0.4em;
+    color: var(--color-accent-line);
+    font-family: var(--font-mono);
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  .impersonation-bar {
+    color: var(--color-on-impersonation);
+  }
+}
+
+/* ---------- 5. Components ---------- */
+
+@layer components {
+  /* Small upper-case labels in mono: badges, tags, status, key labels, table heads. */
+  .badge,
+  .role-badge,
+  .tag,
+  .status,
+  .facts dt,
+  .table th,
+  .area-nav__heading,
+  .pagination__info {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    letter-spacing: var(--letter-spacing-mono);
+    text-transform: uppercase;
+  }
+
+  /* Metadata in mono, in normal case (names and dates stay as they are written) */
+  .meta,
+  .results-meta,
+  .media-tag {
+    font-family: var(--font-mono);
+    letter-spacing: 0;
+  }
+
+  /* ----- Card ----- */
+  .card__title {
+    font-size: var(--text-base);
+  }
+
+  /* ----- Buttons -----
+     Upper case, a hairline, hard inversion on hover. The primary button is the one orange
+     surface of a page and gets the 45° cut at two corners. */
+  .btn {
+    font-size: var(--text-sm);
+    letter-spacing: var(--letter-spacing-caps);
+    text-transform: uppercase;
+  }
+
+  .btn:hover {
+    background: var(--color-inverse-surface);
+    border-color: var(--color-inverse-surface);
+    color: var(--color-inverse-text);
+  }
+
+  .btn--small {
+    font-size: 0.75rem;
+  }
+
+  .btn--primary {
+    --chamfer: var(--chamfer-size);
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-accent-contrast);
+    clip-path: polygon(0 0, calc(100% - var(--chamfer)) 0, 100% var(--chamfer), 100% 100%, var(--chamfer) 100%, 0 calc(100% - var(--chamfer)));
+  }
+
+  .btn--small.btn--primary {
+    --chamfer: var(--chamfer-size-small);
+  }
+
+  .btn--primary:hover {
+    background: var(--color-inverse-surface);
+    border-color: var(--color-inverse-surface);
+    color: var(--color-inverse-text);
+    box-shadow: none;
+  }
+
+  /* The cut would clip the focus ring, so a focused button is a plain rectangle */
+  .btn--primary:focus-visible {
+    clip-path: none;
+  }
+
+  .btn--danger:hover {
+    background: var(--color-danger);
+    border-color: var(--color-danger);
+    color: var(--color-background);
+  }
+
+  /* ----- Badges, tags, status ----- */
+  .badge {
+    padding: 0.15em 0.6em;
+    background: color-mix(in srgb, var(--color-accent-2) 14%, transparent);
+    font-size: 0.6875rem;
+    clip-path: polygon(0 0, calc(100% - var(--chamfer-size-small)) 0, 100% var(--chamfer-size-small), 100% 100%, 0 100%);
+  }
+
+  .badge--muted {
+    background: var(--color-surface-raised);
+  }
+
+  .badge--warning {
+    background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  }
+
+  /* The role colour comes from the database; mixing it with the heading colour (instead of white)
+     keeps the text readable in the light mode, too */
+  .role-badge {
+    color: color-mix(in srgb, var(--role-color) 70%, var(--color-heading));
+    font-size: 0.6875rem;
+  }
+
+  .role-dot {
+    border-radius: 0;
+  }
+
+  .tag {
+    padding: 0.1em 0.5em;
+    border: 1px solid var(--color-border);
+    font-size: 0.6875rem;
+  }
+
+  .media-tag {
+    font-size: 0.75rem;
+  }
+
+  /* Status: a square LED in front of a small mono label */
+  .status {
+    font-size: 0.75rem;
+  }
+
+  .status::before {
+    border-radius: 0;
+  }
+
+  .status__time {
+    font-weight: 500;
+    text-transform: none;
+  }
+
+  /* ----- Meta line and key facts ----- */
+  .meta {
+    font-size: 0.8125rem;
+  }
+
+  .meta__author {
+    font-weight: 600;
+  }
+
+  .facts dt {
+    font-size: 0.6875rem;
+  }
+
+  /* ----- Body text ----- */
+  .prose blockquote {
+    border-left-width: 2px;
+    background: var(--color-surface-raised);
+  }
+
+  .prose th {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: var(--letter-spacing-mono);
+    text-transform: uppercase;
+  }
+
+  /* ----- Forms ----- */
+  .field label,
+  .field__label {
+    font-size: 0.75rem;
+    letter-spacing: var(--letter-spacing-caps);
+    text-transform: uppercase;
+  }
+
+  .form__section legend {
+    font-size: var(--text-sm);
+    letter-spacing: var(--letter-spacing-caps);
+    text-transform: uppercase;
+  }
+
+  /* Segmented switch: the chosen entry is inverted (the published and scheduled variants of the
+     built-in CSS keep their state colours) */
+  .segmented span {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: var(--letter-spacing-mono);
+    text-transform: uppercase;
+  }
+
+  .segmented input:checked + span {
+    background: var(--color-inverse-surface);
+    color: var(--color-inverse-text);
+    box-shadow: none;
+  }
+
+  .option__key {
+    font-family: var(--font-mono);
+  }
+
+  /* ----- Notices and toasts: a hairline frame with a 2 px signal edge on the left ----- */
+  .alert {
+    border: 1px solid color-mix(in srgb, currentColor 35%, var(--color-border));
+    border-left: 2px solid currentColor;
+  }
+
+  .toast {
+    background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+    backdrop-filter: blur(12px);
+    border-left-width: 2px;
+  }
+
+  /* ----- Tables ----- */
+  .table th {
+    font-size: 0.6875rem;
+    border-bottom: 1px solid var(--color-border-strong);
+  }
+
+  /* The highlight of a clickable row comes from the tokens --color-row-highlight and
+     --row-highlight-line-width (section 2); only a link that is not stretched over its row is
+     underlined itself, as in the built-in look (components.css) */
+  .table--without-row-link .table__link:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--color-accent);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.3em;
+  }
+
+  /* ----- Error page: the code in mono, plain colour instead of the gradient ----- */
+  .error-page__code {
+    background: none;
+    color: var(--color-link);
+    font-family: var(--font-mono);
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  /* ----- Side menu of the admin and management areas ----- */
+  .area-nav {
+    counter-reset: area-group;
+  }
+
+  .area-nav__group {
+    counter-increment: area-group;
+  }
+
+  .area-nav__heading {
+    font-size: 0.6875rem;
+    font-stretch: 100%;
+    font-weight: 600;
+  }
+
+  .area-nav__heading::before {
+    content: counter(area-group, decimal-leading-zero) " // ";
+    content: counter(area-group, decimal-leading-zero) " // " / "";
+    color: var(--color-link);
+  }
+
+  .area-nav a {
+    border-inline-start: 2px solid transparent;
+    font-size: var(--text-sm);
+  }
+
+  .area-nav a:hover {
+    background: var(--color-inverse-surface);
+    color: var(--color-inverse-text);
+  }
+
+  .area-nav a[aria-current="page"] {
+    background: var(--color-surface-raised);
+    border-inline-start-color: var(--color-accent);
+    box-shadow: none;
+    color: var(--color-heading);
+  }
+}
+
+/* ---------- 6. Areas of the site ---------- */
+
+@layer pages {
+  /* ----- Events: the card is a ticket with a stub; here a flat one -----
+     The stub is plain raised grey instead of a violet tint (orange would be far more than 5 %),
+     the perforation a 1 px dashed line, and without the round notches there is nothing to mask. */
+  .event-card__body,
+  .event-card__actions {
+    mask: none;
+  }
+
+  .event-card__body::before,
+  .event-card__body::after,
+  .event-card__actions::before,
+  .event-card__actions::after {
+    display: none;
+  }
+
+  .event-card__actions {
+    background: var(--color-surface-raised);
+    border-left-width: 1px;
+  }
+
+  @media (width < 40rem) {
+    .event-card__actions {
+      border-top-width: 1px;
+    }
+  }
+
+  /* The stamp "you are registered": a square in the success colour. The text on it is the page
+     colour (dark on the bright green of the night mode, white on the deep green of the day). */
+  .event-card__attending::before {
+    border-radius: 0;
+    background: var(--color-success);
+    color: var(--color-background);
+  }
+
+  /* The LED of a running event: no glow and no spreading ring. It blinks hard, on and off, which is
+     the one thing on the page that moves by itself. */
+  .event-card.is-running .status--ok::before {
+    box-shadow: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .event-card.is-running .status--ok::before {
+      animation: signal-blink 1.6s steps(1, end) infinite;
+    }
+  }
+
+  @keyframes signal-blink {
+    50% {
+      opacity: 0.2;
+    }
+  }
+
+  /* ----- Seating plan, seat map and legend: square seats ----- */
+  .seating-cell--seat::before,
+  .seat-map-legend__swatch {
+    border-radius: 0;
+  }
+
+  /* ----- News: the pinned bar is the signal edge of 2 px ----- */
+  .news-card.is-pinned {
+    border-inline-start-width: 2px;
+  }
+
+  /* ----- Gallery: nothing lifts or lights up, the frame takes the colour instead ----- */
+  .album-card:hover {
+    translate: none;
+  }
+
+  .photo-grid__item:hover img,
+  .photo-grid__item:focus-visible img {
+    scale: none;
+    filter: none;
+  }
+
+  .photo-grid__item:hover {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+
+  /* ----- Tabs (support, sponsors, team planning): like the menu – upper case, a hard inversion on
+     hover and the signal edge below the active tab ----- */
+  .support-tabs__tab,
+  .sponsor-tabs__tab,
+  .teamplan-tabs__tab {
+    font-size: var(--text-sm);
+    font-weight: var(--control-weight);
+    letter-spacing: var(--letter-spacing-caps);
+    text-transform: uppercase;
+  }
+
+  .support-tabs__tab:hover,
+  .sponsor-tabs__tab:hover,
+  .teamplan-tabs__tab:hover {
+    background: var(--color-inverse-surface);
+    color: var(--color-inverse-text);
+  }
+
+  .support-tabs__count,
+  .teamplan-tabs__count {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+  }
+
+  /* ----- Seating plan editor: the chosen tool and direction are inverted, not tinted ----- */
+  .seating-tool[aria-pressed="true"],
+  .seating-editor__group .btn[aria-pressed="true"] {
+    background: var(--color-inverse-surface);
+    border-color: var(--color-inverse-surface);
+    color: var(--color-inverse-text);
+  }
+
+  /* ----- Names stay as they are written: nicknames and the Discord server name are not set in
+     upper case, although they stand in headings ----- */
+  .team-card__name,
+  .tournament-report__title,
+  .discord-card__title {
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  /* ----- Team and Discord: square avatars and numbers ----- */
+  .team-avatar,
+  .discord-step__number,
+  .discord-check__symbol {
+    border-radius: 0;
+  }
+}

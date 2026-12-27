@@ -1,0 +1,94 @@
+{{/* GET /management/support/{id} – a ticket for the orga: posts, internal notes and history in
+   one timeline, answer and note below; side panel with assignee, status, category and
+   event. Data: support.ticketPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/management/support">Alle Tickets</a>
+    <header class="admin__header">
+      <h1 class="page-title"><span class="support-number">#{{.Ticket.ID}}</span> {{.Ticket.Subject}}</h1>
+    </header>
+    <p class="meta">
+      von <strong>{{.Ticket.AuthorNickname}}</strong> · {{formatDate .Ticket.CreatedAt}} · {{template "support_status" .Ticket.Status}}
+    </p>
+
+    <div class="support-layout">
+      <div class="support-layout__main">
+        <div class="support-timeline">
+          {{range .Timeline}}
+          {{with .Post}}{{template "support_post" .}}{{end}}
+          {{with .Event}}{{template "admin_support_event" .}}{{end}}
+          {{end}}
+        </div>
+        {{template "support_post_form" .ReplyForm}}
+        {{template "support_post_form" .NoteForm}}
+      </div>
+
+      <aside class="support-layout__side">
+        <section class="card form">
+          <h2 class="form__title">Zuständig</h2>
+          <p>{{if .Ticket.AssigneeNickname}}<strong>{{.Ticket.AssigneeNickname}}</strong>{{else}}<span class="text-muted">Noch nicht zugewiesen</span>{{end}}</p>
+          {{if .MustBeReassigned}}<p class="alert alert--warning">{{.Ticket.AssigneeNickname}} kann keine Tickets mehr bearbeiten. Bitte weise das Ticket neu zu.</p>{{end}}
+          {{if not .IsAssignedToViewer}}
+          <form class="form" action="/management/support/{{.Ticket.ID}}/assignee" method="post">
+            <input type="hidden" name="assignee_user_id" value="me">
+            <button class="btn btn--primary btn--block" type="submit">Mir zuweisen</button>
+          </form>
+          {{end}}
+          <form class="form" action="/management/support/{{.Ticket.ID}}/assignee" method="post">
+            <div class="field">
+              <label for="support-assignee">Zuweisen an</label>
+              <select id="support-assignee" name="assignee_user_id">
+                <option value="">– niemand –</option>
+                {{range .Assignees}}
+                <option value="{{.ID}}"{{if eq .ID $.Data.SelectedAssigneeID}} selected{{end}}>{{.Nickname}}</option>
+                {{end}}
+              </select>
+            </div>
+            <button class="btn btn--block" type="submit">Zuweisung speichern</button>
+          </form>
+        </section>
+
+        <form class="card form" action="/management/support/{{.Ticket.ID}}/status" method="post">
+          <h2 class="form__title">Status</h2>
+          <div class="field">
+            <label class="visually-hidden" for="support-status">Status</label>
+            <select id="support-status" name="status">
+              {{range .Statuses}}
+              <option value="{{.}}"{{if eq . $.Data.Ticket.Status}} selected{{end}}>{{template "support_status_label" .}}</option>
+              {{end}}
+            </select>
+          </div>
+          <button class="btn btn--block" type="submit">Status speichern</button>
+        </form>
+
+        <form class="card form" action="/management/support/{{.Ticket.ID}}/details" method="post">
+          <h2 class="form__title">Einordnung</h2>
+          <div class="field">
+            <label for="support-category">Kategorie</label>
+            <select id="support-category" name="category_id">
+              <option value="">– ohne Kategorie –</option>
+              {{range .Categories}}
+              <option value="{{.ID}}"{{if eq .ID $.Data.SelectedCategoryID}} selected{{end}}>{{.Name}}{{if not .IsActive}} (inaktiv){{end}}</option>
+              {{end}}
+            </select>
+          </div>
+          <div class="field">
+            <label for="support-event">Event</label>
+            <select id="support-event" name="event_id">
+              <option value="">– kein Event –</option>
+              {{range .Events}}
+              <option value="{{.ID}}"{{if eq .ID $.Data.SelectedEventID}} selected{{end}}>{{.Name}}</option>
+              {{end}}
+            </select>
+          </div>
+          <button class="btn btn--block" type="submit">Speichern</button>
+        </form>
+      </aside>
+    </div>
+    {{end}}
+  </section>
+</div>
+{{end}}

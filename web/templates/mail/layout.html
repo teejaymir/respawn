@@ -1,0 +1,153 @@
+{{/* Shared layout of every HTML mail (rendered by internal/mail). Mail clients ignore linked style
+   sheets and some drop <style> blocks too, so the look is given by inline styles and a layout table –
+   the only place in the project where that is right. No external images, no tracking.
+
+   The file is built in blocks, so that each part of the look is written down exactly once:
+     1. palette        mail_color_*       one colour per block, light and dark
+     2. styles         mail_style_*       inline styles of the recurring elements, built from the palette
+     3. head           mail_head_style    colour scheme and <style>: dark mode and the circular mails
+     4. frame          mail_layout        the page around the content
+     5. footer notice  mail_footer_notice why the mail arrives and where to switch it off
+
+   Rendering happens in two steps: first the "content" of the mail (<name>.html, data:
+   mail.LayoutData) – the mail templates carry no colours and no styles of their own, only classes
+   and calls of the style blocks –, then "mail_layout" (data: mail.FrameData), which gets that
+   content as finished HTML and never sees the data of the mail (links with tokens, names). */}}
+
+{{/* ---------- 1. Palette ---------- */}}
+
+{{/* By day: the values of the light mode in web/static/css/tokens.css (a test compares them). */}}
+{{define "mail_color_background"}}#f6f5f9{{end}}
+{{define "mail_color_surface"}}#ffffff{{end}}
+{{define "mail_color_surface_raised"}}#efedf4{{end}}
+{{define "mail_color_border"}}#d9d5e3{{end}}
+{{define "mail_color_text"}}#1c1925{{end}}
+{{define "mail_color_text_muted"}}#5c5769{{end}}
+{{define "mail_color_link"}}#4706b0{{end}}
+{{define "mail_color_accent"}}#4706b0{{end}}
+{{define "mail_color_accent_contrast"}}#ffffff{{end}}
+{{define "mail_color_accent_line"}}#5b21c9{{end}}
+
+{{/* At night: the values of the dark mode in tokens.css. */}}
+{{define "mail_color_dark_background"}}#101010{{end}}
+{{define "mail_color_dark_surface"}}#17151c{{end}}
+{{define "mail_color_dark_surface_raised"}}#211d29{{end}}
+{{define "mail_color_dark_border"}}#2f2a3a{{end}}
+{{define "mail_color_dark_text"}}#ecebf1{{end}}
+{{define "mail_color_dark_text_muted"}}#a09cab{{end}}
+{{define "mail_color_dark_link"}}#b08cff{{end}}
+{{define "mail_color_dark_accent"}}#4706b0{{end}}
+{{define "mail_color_dark_accent_contrast"}}#ffffff{{end}}
+{{define "mail_color_dark_accent_line"}}#b08cff{{end}}
+
+{{/* ---------- 2. Styles ---------- */}}
+{{/* Each block is a list of CSS declarations ending in ";", so that a style attribute may call
+   several of them one after the other. Inline styles carry the light mode; the dark mode replaces
+   the colours through the classes in mail_head_style. */}}
+
+{{/* Frame: page, card, site title, content and footer. */}}
+{{define "mail_style_body"}}margin:0;padding:0;background-color:{{template "mail_color_background"}};color:{{template "mail_color_text"}};font-family:Arial,Helvetica,sans-serif;{{end}}
+{{define "mail_style_canvas"}}background-color:{{template "mail_color_background"}};{{end}}
+{{define "mail_style_canvas_cell"}}padding:24px 12px;{{end}}
+{{define "mail_style_card"}}max-width:600px;background-color:{{template "mail_color_surface"}};color:{{template "mail_color_text"}};border-top:4px solid {{template "mail_color_accent"}};{{end}}
+{{define "mail_style_header"}}padding:20px 24px 8px;font-size:20px;font-weight:bold;{{end}}
+{{define "mail_style_header_link"}}color:{{template "mail_color_text"}};text-decoration:none;{{end}}
+{{define "mail_style_main"}}padding:8px 24px 24px;font-size:16px;line-height:1.5;{{end}}
+{{define "mail_style_footer"}}padding:16px 24px;font-size:13px;line-height:1.5;color:{{template "mail_color_text_muted"}};border-top:1px solid {{template "mail_color_border"}};{{end}}
+
+{{/* Text: paragraphs by the space around them, headline, smaller and quieter text. */}}
+{{define "mail_style_paragraph"}}margin:0 0 16px;{{end}}
+{{define "mail_style_paragraph_compact"}}margin:0 0 12px;{{end}}
+{{define "mail_style_paragraph_separated"}}margin:24px 0 0;{{end}}
+{{define "mail_style_paragraph_last"}}margin:0;{{end}}
+{{define "mail_style_heading"}}margin:0 0 16px;font-size:22px;line-height:1.3;{{end}}
+{{define "mail_style_small"}}font-size:14px;{{end}}
+{{define "mail_style_muted"}}font-size:14px;color:{{template "mail_color_text_muted"}};{{end}}
+
+{{/* Actions: the button and links; long_url lets a written-out address wrap. */}}
+{{define "mail_style_button"}}display:inline-block;padding:10px 18px;background-color:{{template "mail_color_accent"}};color:{{template "mail_color_accent_contrast"}};text-decoration:none;font-weight:bold;{{end}}
+{{define "mail_style_link"}}color:{{template "mail_color_link"}};{{end}}
+{{define "mail_style_long_url"}}word-break:break-all;{{end}}
+
+{{/* Boxes: quoted text (ticket excerpt, note of the orga) and the notice of a test mail. */}}
+{{define "mail_style_quote"}}margin:0 0 16px;padding:8px 12px;border-left:3px solid {{template "mail_color_accent_line"}};background-color:{{template "mail_color_surface_raised"}};{{end}}
+{{define "mail_style_notice"}}margin:0 0 16px;padding:8px 12px;background-color:{{template "mail_color_surface_raised"}};font-size:14px;{{end}}
+
+{{/* Detail tables of the event and payment mails and the Markdown of circular mails. */}}
+{{define "mail_style_detail_table"}}margin:0 0 16px;font-size:16px;line-height:1.5;{{end}}
+{{define "mail_style_detail_label"}}padding:0 12px 0 0;color:{{template "mail_color_text_muted"}};{{end}}
+{{define "mail_style_markdown"}}word-break:break-word;{{end}}
+
+{{/* ---------- 3. Head ---------- */}}
+{{/* The first <style> colours links and quotes in the Markdown of circular mails, which carries no
+   inline styles. The second one is the dark mode for clients that know prefers-color-scheme (Apple
+   Mail, Thunderbird, Outlook for Mac); !important because inline styles would win otherwise. It is
+   a block of its own, so that a client rejecting it keeps the first one. Outlook.com marks the
+   elements it recolours itself with data-ogsc (text) and data-ogsb (background); the last rules
+   give it our colours. Clients without <style> keep the light inline look. */}}
+{{define "mail_head_style"}}<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<style>
+:root { color-scheme: light dark; }
+.mail-content a { color: {{template "mail_color_link"}}; }
+.mail-content blockquote { {{template "mail_style_quote"}} }
+.mail-content blockquote > :first-child { margin-top: 0; }
+.mail-content blockquote > :last-child { margin-bottom: 0; }
+</style>
+<style>
+@media (prefers-color-scheme: dark) {
+.mail-body { background-color: {{template "mail_color_dark_background"}} !important; color: {{template "mail_color_dark_text"}} !important; }
+.mail-card { background-color: {{template "mail_color_dark_surface"}} !important; color: {{template "mail_color_dark_text"}} !important; border-top-color: {{template "mail_color_dark_accent"}} !important; }
+.mail-header-link { color: {{template "mail_color_dark_text"}} !important; }
+.mail-button { background-color: {{template "mail_color_dark_accent"}} !important; color: {{template "mail_color_dark_accent_contrast"}} !important; }
+.mail-link, .mail-content a { color: {{template "mail_color_dark_link"}} !important; }
+.mail-quote, .mail-content blockquote { background-color: {{template "mail_color_dark_surface_raised"}} !important; border-left-color: {{template "mail_color_dark_accent_line"}} !important; }
+.mail-notice { background-color: {{template "mail_color_dark_surface_raised"}} !important; }
+.mail-muted { color: {{template "mail_color_dark_text_muted"}} !important; }
+.mail-footer { color: {{template "mail_color_dark_text_muted"}} !important; border-top-color: {{template "mail_color_dark_border"}} !important; }
+}
+[data-ogsc] .mail-card, [data-ogsc] .mail-header-link { color: {{template "mail_color_dark_text"}} !important; }
+[data-ogsc] .mail-muted, [data-ogsc] .mail-footer { color: {{template "mail_color_dark_text_muted"}} !important; }
+[data-ogsc] .mail-link, [data-ogsc] .mail-content a { color: {{template "mail_color_dark_link"}} !important; }
+[data-ogsc] .mail-button { color: {{template "mail_color_dark_accent_contrast"}} !important; }
+[data-ogsb] .mail-body { background-color: {{template "mail_color_dark_background"}} !important; }
+[data-ogsb] .mail-card { background-color: {{template "mail_color_dark_surface"}} !important; }
+[data-ogsb] .mail-quote, [data-ogsb] .mail-notice, [data-ogsb] .mail-content blockquote { background-color: {{template "mail_color_dark_surface_raised"}} !important; }
+[data-ogsb] .mail-button { background-color: {{template "mail_color_dark_accent"}} !important; }
+</style>{{end}}
+
+{{/* ---------- 4. Frame ---------- */}}
+{{define "mail_layout"}}<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.SiteTitle}}</title>
+{{template "mail_head_style"}}
+</head>
+<body class="mail-body" style="{{template "mail_style_body"}}">
+<table class="mail-body" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="{{template "mail_style_canvas"}}">
+<tr><td align="center" style="{{template "mail_style_canvas_cell"}}">
+<table class="mail-card" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="{{template "mail_style_card"}}">
+<tr><td style="{{template "mail_style_header"}}">
+{{- if .SiteURL}}<a class="mail-header-link" href="{{.SiteURL}}" style="{{template "mail_style_header_link"}}">{{.SiteTitle}}</a>{{else}}{{.SiteTitle}}{{end -}}
+</td></tr>
+<tr><td style="{{template "mail_style_main"}}">
+{{.Content}}
+</td></tr>
+<tr><td class="mail-footer" style="{{template "mail_style_footer"}}">
+{{template "mail_footer_notice" .}}
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+{{end}}
+
+{{/* ---------- 5. Footer notice ---------- */}}
+{{/* Every mail says where it comes from and where to switch notifications off. Data: mail.FrameData. */}}
+{{define "mail_footer_notice" -}}
+Diese Mail kommt von {{.SiteTitle}}. Welche Benachrichtigungen du per E-Mail bekommst, stellst du unter
+{{if .NotificationsURL}}<a class="mail-link" href="{{.NotificationsURL}}" style="{{template "mail_style_link"}}">Mein Konto → Benachrichtigungen</a>{{else}}Mein Konto → Benachrichtigungen{{end}} ein.
+{{- end}}

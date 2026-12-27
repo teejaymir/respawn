@@ -1,0 +1,35 @@
+{{/* Shared fragments of the image pickers that embed the media library
+   (banner, team photos, sponsor logos, gallery albums). */}}
+
+{{/* Single-image picker (media.SinglePicker): one click on the button takes over
+   the image, the current image is marked instead. Search and paging replace only
+   this fragment (id from .ResultsID). Texts and layout depend on .Purpose. */}}
+{{define "media_single_picker"}}
+<div id="{{.ResultsID}}">
+  <p class="results-meta">{{.ImageCountText}} in der Mediathek</p>
+  {{if .Items}}
+  <ul class="{{if .IsBanner}}banner-picker{{else}}photo-picker{{end}}">
+    {{range .Items}}
+    <li class="{{if $.IsBanner}}banner-picker__item{{else}}photo-picker__item{{end}}{{if eq .ID $.CurrentMediaID}} is-current{{end}}">
+      <img src="{{.ThumbnailURL}}" alt="{{.Filename}}" loading="lazy">
+      {{if $.IsBanner}}<span class="banner-picker__meta">{{.Filename}} · {{.Width}}×{{.Height}}</span>{{end}}
+      {{if eq .ID $.CurrentMediaID}}
+      <span class="badge">{{template "media_picker_current_label" $.Purpose}}</span>
+      {{else}}
+      <button class="btn btn--small" type="button" hx-post="{{$.SelectURL}}"
+              hx-vals='{"media_id": "{{.ID}}"}'>{{if $.IsBanner}}Als Banner verwenden{{else}}Verwenden{{end}}</button>
+      {{end}}
+    </li>
+    {{end}}
+  </ul>
+  {{template "pagination_in_place" .}}
+  {{else}}
+  <p class="empty-state">Keine Bilder gefunden.</p>
+  {{end}}
+</div>
+{{end}}
+
+{{/* Badge text for the current image of a single-image picker (media.PickerPurpose). */}}
+{{define "media_picker_current_label"}}
+{{- if eq . "banner"}}Aktuelles Banner{{else if eq . "logo"}}Aktuelles Logo{{else}}Aktuelles Foto{{end -}}
+{{end}}

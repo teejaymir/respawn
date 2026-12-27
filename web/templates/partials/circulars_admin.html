@@ -1,0 +1,484 @@
+{{/* Fragments of the circular mails in the management area (Markdown editor: editor.html). */}}
+
+{{/* Status of a circular mail (circulars.CircularMail). */}}
+{{define "admin_circular_status"}}
+{{- if .IsSent -}}
+<span class="status status--ok">Gesendet</span>
+{{- else if .IsScheduled -}}
+<span class="status status--scheduled">Geplant</span>
+{{- else -}}
+<span class="status status--draft">Entwurf</span>
+{{- end -}}
+{{end}}
+
+{{/* The time that matters for the status (circulars.CircularMail): sent, planned or last
+   changed. */}}
+{{define "admin_circular_time"}}
+{{- if .IsSent}}gesendet {{formatDate .SentAt}}
+{{- else if .IsScheduledWithNews}}mit der News{{with .DueAt}} am {{formatDate .}}{{end}}
+{{- else if .IsScheduled}}geplant für {{formatDate .DueAt}}
+{{- else}}geändert {{formatDate .UpdatedAt}}{{end -}}
+{{end}}
+
+{{/* Why a planned circular mail does not go out (codes in schedule.go). sender_not_permitted counts at
+   once, because only a new planning helps; the others once its time passed. */}}
+{{define "admin_circular_waiting_reason"}}
+{{- if eq . "sender_not_permitted"}}Wer sie geplant hat, darf keine Rundmails mehr senden oder ist gesperrt oder gelöscht. Hebe die Planung auf und plane sie neu.
+{{- else if eq . "mail_server_off"}}Der Mailserver ist ausgeschaltet oder unvollständig – die Mail geht raus, sobald er läuft.
+{{- else if eq . "public_url_missing"}}Die öffentliche Adresse fehlt – die Mail geht raus, sobald sie eingetragen ist.
+{{- else if eq . "too_many_recipients"}}Sie hat zu viele Empfänger. Hebe die Planung auf und ändere die Empfänger.
+{{- else}}Sie wird beim nächsten Durchlauf noch einmal versucht.{{end -}}
+{{end}}
+
+{{/* What stands for the title of a news post that is not public and that the viewer may not see
+   (circulars.SourceNews without a title). */}}
+{{define "admin_circular_hidden_news"}}{{if .IsScheduled}}Geplante News{{else}}News-Entwurf{{end}}{{end}}
+
+{{/* Result table of the list (circulars.listData). */}}
+{{define "admin_circular_results"}}
+<p class="results-meta">{{.Total}} {{if eq .Total 1}}Rundmail{{else}}Rundmails{{end}}</p>
+{{if .Circulars}}
+<div class="table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Betreff</th>
+        <th>Status</th>
+        <th>Zeitpunkt</th>
+        <th>Verfasst von</th>
+        <th><span class="visually-hidden">Aktionen</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Circulars}}
+      <tr id="admin-circular-{{.ID}}" class="table__row">
+        <td><a class="table__link" href="/management/circulars/{{.ID}}">{{.Subject}}</a></td>
+        <td>{{template "admin_circular_status" .}}</td>
+        <td>
+          {{template "admin_circular_time" .}}
+          {{$isSenderNotPermitted := eq .WaitingReason "sender_not_permitted"}}
+          {{if $isSenderNotPermitted}}<span class="tag">neu planen</span>{{end}}
+          {{if .IsWaitingForNews}}<span class="tag">wartet auf die News</span>{{end}}
+          {{if .IsOverdue}}<span class="tag">überfällig</span>{{end}}
+          {{if or $isSenderNotPermitted .IsOverdue}}<span class="table__secondary">{{template "admin_circular_waiting_reason" .WaitingReason}}</span>{{end}}
+        </td>
+        <td>{{.AuthorName}}</td>
+        {{/* "Öffnen" does what the row does (stretched .table__link). Only writers can delete, and only
+           a draft. */}}
+        <td class="table__actions">
+          <a class="btn btn--small" href="/management/circulars/{{.ID}}">Öffnen</a>
+          {{if and $.CanManage .IsDraft}}
+          <button class="btn btn--small btn--danger" type="button"
+                  hx-delete="/management/circulars/{{.ID}}" hx-target="#admin-circular-{{.ID}}" hx-swap="outerHTML swap:250ms"
+                  hx-confirm="Rundmail „{{.Subject}}“ wirklich löschen?">Löschen</button>
+          {{end}}
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{template "pagination" (paginationInto .Pagination "#circular-results")}}
+{{else}}
+<p class="empty-state">Keine Rundmails gefunden.</p>
+{{end}}
+{{end}}
+
+{{/* Editor form of a draft (circulars.formData); replaced via HTMX after saving. */}}
+{{define "admin_circular_form"}}
+{{$action := "/management/circulars"}}{{if not .IsNew}}{{$action = printf "/management/circulars/%d" .Circular.ID}}{{end}}
+<form id="circular-editor" class="content-editor" action="{{$action}}" method="post" autocomplete="off"
+      hx-post="{{$action}}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+  {{if not .IsNew}}{{template "form_version" .FormVersion}}{{end}}
+  <div class="card form content-editor__main">
+    <div class="field{{if .Errors.subject}} has-error{{end}}">
+      <label for="circular-subject">Betreff</label>
+      <input id="circular-subject" class="content-editor__title" name="subject" type="text" maxlength="200" required
+             value="{{.Values.Subject}}" placeholder="Worum geht es?">
+      {{with .Errors.subject}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+
+    <div class="field{{if .Errors.body}} has-error{{end}}">
+      <label for="{{.Editor.ID}}">Text</label>
+      {{template "markdown_editor" .Editor}}
+      {{with .Errors.body}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </div>
+
+  <aside class="card form content-editor__side">
+    <h2 class="card__title">Entwurf</h2>
+    <div class="publish-bar">
+      <p class="field__hint">Gespeichert wird nur der Entwurf – verschickt wird nichts.</p>
+      <div class="publish-bar__actions">
+        <button class="btn btn--primary" type="submit">{{if .IsNew}}Anlegen{{else}}Speichern{{end}}</button>
+      </div>
+    </div>
+
+    {{if not .IsNew}}
+    <dl class="facts facts--stacked">
+      <div><dt>Verfasst von</dt><dd>{{.Circular.AuthorName}}</dd></div>
+      <div><dt>Erstellt</dt><dd>{{formatDate .Circular.CreatedAt}}</dd></div>
+      <div><dt>Zuletzt geändert</dt><dd>{{formatDate .Circular.UpdatedAt}}</dd></div>
+    </dl>
+    {{end}}
+  </aside>
+</form>
+{{end}}
+
+{{/* Name of a recipient source (circulars.Source). */}}
+{{define "admin_circular_source_label"}}
+{{- if eq .Kind "event"}}Event „{{.Name}}“ <span class="table__secondary">{{range $index, $label := .StatusLabels}}{{if $index}}, {{end}}{{$label}}{{end}}</span>
+{{- else if eq .Kind "team"}}Team
+{{- else if eq .Kind "group"}}Gruppe „{{.Name}}“
+{{- else}}Rolle „{{.Name}}“{{end}}
+{{- if .IsDeleted}} <span class="tag">gelöscht – erreicht niemanden</span>{{end}}
+{{- end}}
+
+{{/* Card of the recipients (circulars.sourcesData): sources with their accounts, and for a draft
+   the forms that add and remove them. Replaced as a whole via HTMX. */}}
+{{define "admin_circular_sources"}}
+<section id="circular-sources" class="card circular-recipients">
+  <h2 class="card__title">Empfänger</h2>
+  {{if .Circular.IsSent}}
+  <p>Gesendet an {{.Total}} {{if eq .Total 1}}Konto{{else}}Konten{{end}}.</p>
+  {{else}}
+  <p>Derzeit {{.Total}} {{if eq .Total 1}}Konto{{else}}Konten{{end}} – wer mehrfach vorkommt, bekommt eine Mail. Wer die Mail wirklich bekommt, entscheidet sich beim Versand.</p>
+  {{end}}
+
+  {{if .Sources}}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Quelle</th>
+          <th>Konten</th>
+          <th>davon gezählt</th>
+          {{if .CanEdit}}<th><span class="visually-hidden">Aktionen</span></th>{{end}}
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Sources}}
+        <tr class="table__row">
+          <td>{{template "admin_circular_source_label" .}}</td>
+          <td>{{with .MatchedCount}}{{.}}{{else}}–{{end}}</td>
+          <td>{{with .RecipientCount}}{{.}}{{else}}–{{end}}</td>
+          {{if $.CanEdit}}
+          <td class="table__actions">
+            <button class="btn btn--small btn--danger" type="button" aria-label="Quelle entfernen"
+                    hx-delete="/management/circulars/{{$.Circular.ID}}/sources/{{.ID}}"
+                    hx-target="#circular-sources" hx-swap="outerHTML">Entfernen</button>
+          </td>
+          {{end}}
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="empty-state">Noch keine Empfänger.</p>
+  {{end}}
+
+  {{if .CanEdit}}
+  {{$action := printf "/management/circulars/%d/sources" .Circular.ID}}
+  <div class="circular-source-forms">
+    <form class="circular-source-form" action="{{$action}}" method="post" hx-post="{{$action}}" hx-target="#circular-sources" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+      <input type="hidden" name="kind" value="event">
+      <div class="field">
+        <label for="circular-source-event">Teilnehmer eines Events</label>
+        <select id="circular-source-event" name="event_id" required{{if not .Events}} disabled{{end}}>
+          {{range .Events}}<option value="{{.ID}}">{{.Name}} ({{formatDate .StartsAt}})</option>{{else}}<option value="">Noch kein Event</option>{{end}}
+        </select>
+      </div>
+      <fieldset class="circular-source-form__statuses">
+        <legend class="visually-hidden">Status</legend>
+        {{range .StatusOptions}}
+        <label class="checkbox"><input type="checkbox" name="statuses" value="{{.Value}}" checked><span>{{.Label}}</span></label>
+        {{end}}
+      </fieldset>
+      <button class="btn" type="submit"{{if not .Events}} disabled{{end}}>Event hinzufügen</button>
+    </form>
+
+    <form class="circular-source-form" action="{{$action}}" method="post" hx-post="{{$action}}" hx-target="#circular-sources" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+      <input type="hidden" name="kind" value="group">
+      <div class="field">
+        <label for="circular-source-group">Eigene Gruppe</label>
+        <select id="circular-source-group" name="group_id" required{{if not .Groups}} disabled{{end}}>
+          {{range .Groups}}<option value="{{.ID}}">{{.Name}} ({{.MemberCount}})</option>{{else}}<option value="">Noch keine Gruppe</option>{{end}}
+        </select>
+      </div>
+      <p class="field__hint"><a href="/management/circular-groups">Gruppen verwalten</a></p>
+      <button class="btn" type="submit"{{if not .Groups}} disabled{{end}}>Gruppe hinzufügen</button>
+    </form>
+
+    <form class="circular-source-form" action="{{$action}}" method="post" hx-post="{{$action}}" hx-target="#circular-sources" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+      <input type="hidden" name="kind" value="role">
+      <div class="field">
+        <label for="circular-source-role">Alle mit einer Rolle</label>
+        <select id="circular-source-role" name="role_id" required>
+          {{range .Roles}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+        </select>
+      </div>
+      <button class="btn" type="submit">Rolle hinzufügen</button>
+    </form>
+
+    <form class="circular-source-form" action="{{$action}}" method="post" hx-post="{{$action}}" hx-target="#circular-sources" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+      <input type="hidden" name="kind" value="team">
+      <p><strong>Team</strong><br><span class="field__hint">Alle mit einer Rolle, die zum Team gehört.</span></p>
+      <button class="btn" type="submit"{{if .HasSource "team"}} disabled{{end}}>Team hinzufügen</button>
+    </form>
+  </div>
+  {{end}}
+</section>
+{{end}}
+
+{{/* ---------- Groups ---------- */}}
+
+{{/* Form for a new group and the list of groups (circulars.groupListData). */}}
+{{define "admin_circular_group_list"}}
+<div id="circular-group-list" class="circular-group-list">
+  <form class="card form" action="/management/circular-groups" method="post"
+        hx-post="/management/circular-groups" hx-target="#circular-group-list" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+    <div class="field{{if .Form.Errors.name}} has-error{{end}}">
+      <label for="circular-group-new">Neue Gruppe</label>
+      <input id="circular-group-new" name="name" type="text" maxlength="100" required value="{{.Form.Name}}" placeholder="z. B. Aufbau-Team">
+      {{with .Form.Errors.name}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="form__actions"><button class="btn btn--primary" type="submit">Gruppe anlegen</button></div>
+  </form>
+
+  {{if .Groups}}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>Name</th><th>Mitglieder</th><th><span class="visually-hidden">Aktionen</span></th></tr>
+      </thead>
+      <tbody>
+        {{range .Groups}}
+        <tr id="admin-circular-group-{{.ID}}" class="table__row">
+          <td><a class="table__link" href="/management/circular-groups/{{.ID}}">{{.Name}}</a></td>
+          <td>{{.MemberCount}}</td>
+          <td class="table__actions">
+            <a class="btn btn--small" href="/management/circular-groups/{{.ID}}">Öffnen</a>
+            <button class="btn btn--small btn--danger" type="button"
+                    hx-delete="/management/circular-groups/{{.ID}}" hx-target="#admin-circular-group-{{.ID}}" hx-swap="outerHTML swap:250ms"
+                    hx-confirm="Gruppe „{{.Name}}“ wirklich löschen?">Löschen</button>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="empty-state">Noch keine Gruppen.</p>
+  {{end}}
+</div>
+{{end}}
+
+{{/* Name of a group (circulars.groupPageData). */}}
+{{define "admin_circular_group_name_form"}}
+<form id="circular-group-name" class="card form" action="/management/circular-groups/{{.Group.ID}}" method="post" autocomplete="off"
+      hx-post="/management/circular-groups/{{.Group.ID}}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+  {{template "form_version" .Form.FormVersion}}
+  <div class="field{{if .Form.Errors.name}} has-error{{end}}">
+    <label for="circular-group-title">Name</label>
+    <input id="circular-group-title" name="name" type="text" maxlength="100" required value="{{.Form.Name}}">
+    {{with .Form.Errors.name}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+  <div class="form__actions"><button class="btn" type="submit">Umbenennen</button></div>
+</form>
+{{end}}
+
+{{/* Members of a group and the search that adds them (circulars.groupPageData). */}}
+{{define "admin_circular_group_members"}}
+<section id="circular-group-members" class="card circular-members">
+  <h2 class="card__title">Mitglieder ({{.Group.MemberCount}})</h2>
+  {{if .Members}}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>Name</th><th><span class="visually-hidden">Aktionen</span></th></tr>
+      </thead>
+      <tbody>
+        {{range .Members}}
+        <tr class="table__row">
+          <td>
+            {{.Nickname}}{{if not .IsActive}} <span class="tag">gesperrt – bekommt keine Mail</span>{{end}}
+            {{with .FullName}}<span class="table__secondary">{{.}}</span>{{end}}
+          </td>
+          <td class="table__actions">
+            <button class="btn btn--small btn--danger" type="button"
+                    hx-delete="/management/circular-groups/{{$.Group.ID}}/members/{{.UserID}}"
+                    hx-target="#circular-group-members" hx-swap="outerHTML">Entfernen</button>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="empty-state">Noch keine Mitglieder.</p>
+  {{end}}
+
+  <div class="search-add">
+    <h3 class="search-add__title">Mitglied hinzufügen</h3>
+    <input type="search" name="q" autocomplete="off" placeholder="Nickname, Name oder E-Mail …" aria-label="Mitglied nach Nickname, Name oder E-Mail suchen"
+           hx-get="/management/circular-groups/{{.Group.ID}}/candidates" hx-trigger="input changed delay:300ms, search"
+           hx-target="#circular-group-candidates">
+    <div id="circular-group-candidates"></div>
+  </div>
+</section>
+{{end}}
+
+{{/* Hits of the member search (circulars.candidatesData). */}}
+{{define "admin_circular_group_candidates"}}
+{{if .Candidates}}
+<ul class="search-hits">
+  {{range .Candidates}}
+  <li class="search-hits__item">
+    <span class="search-hits__name">
+      {{.Nickname}}
+      <span class="table__secondary">{{with .FullName}}{{.}} · {{end}}{{.Email}}</span>
+    </span>
+    <form class="search-hits__form" action="/management/circular-groups/{{$.GroupID}}/members" method="post"
+          hx-post="/management/circular-groups/{{$.GroupID}}/members" hx-target="#circular-group-members" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+      <input type="hidden" name="user_id" value="{{.ID}}">
+      <button class="btn btn--small btn--primary" type="submit">Hinzufügen</button>
+    </form>
+  </li>
+  {{end}}
+</ul>
+{{if .HasMore}}<p class="field__hint">Es gibt weitere Treffer – bitte genauer suchen.</p>{{end}}
+{{else if .Query}}
+<p class="empty-state">Niemand gefunden.</p>
+{{end}}
+{{end}}
+
+{{/* ---------- Sending and report ---------- */}}
+
+{{/* Card that leads to the confirmation page; the data is the circular mail ID. */}}
+{{define "admin_circular_send_card"}}
+<section class="card">
+  <h2 class="card__title">Versand</h2>
+  <p>„Senden …“ zeigt zuerst, wer die Mail bekommt – dort sendest du sofort oder planst den Versand. Es gilt der gespeicherte Stand.</p>
+  <p><a class="btn btn--primary" href="/management/circulars/{{.}}/send">Senden …</a></p>
+</section>
+{{end}}
+
+{{/* Planned time of a scheduled circular mail and the way back to the draft (circulars.viewData). */}}
+{{define "admin_circular_schedule_card"}}
+<section class="card circular-recipients">
+  <h2 class="card__title">Geplanter Versand</h2>
+  <dl class="facts">
+    <div><dt>Geplant für</dt><dd>{{if .IsScheduledWithNews}}mit der News{{with .DueAt}} am {{formatDate .}}{{end}}{{else}}{{formatDate .DueAt}}{{end}}</dd></div>
+    {{if .IsScheduledWithNews}}{{with .News}}<div><dt>News</dt><dd>{{if .Title}}{{.Title}}{{else}}{{template "admin_circular_hidden_news" .}}{{end}}</dd></div>{{end}}{{end}}
+    <div><dt>Geplant von</dt><dd>{{.SenderName}}</dd></div>
+  </dl>
+  {{$isSenderNotPermitted := eq .WaitingReason "sender_not_permitted"}}
+  {{if $isSenderNotPermitted}}<p class="alert alert--error"><strong>{{if .IsOverdue}}Überfällig.{{else}}Geht so nicht raus.{{end}}</strong> {{template "admin_circular_waiting_reason" .WaitingReason}}</p>{{end}}
+  {{if .IsWaitingForNews}}<p class="alert alert--info"><strong>Wartet auf die News.</strong> Sie ist ein Entwurf oder gelöscht. Wird sie wieder veröffentlicht oder geplant, folgt die Mail ihr; ist sie gelöscht, hebe die Planung auf.</p>{{end}}
+  {{if and .IsOverdue (not $isSenderNotPermitted)}}<p class="alert alert--error"><strong>Überfällig.</strong> {{template "admin_circular_waiting_reason" .WaitingReason}}</p>{{end}}
+  <p>Eine geplante Rundmail ist gesperrt. Wer sie bekommt, entscheidet sich erst beim Versand.</p>
+  {{if .CanUnschedule}}
+  {{$action := printf "/management/circulars/%d/unschedule" .ID}}
+  <form class="circular-unschedule" action="{{$action}}" method="post" hx-post="{{$action}}" hx-disabled-elt="find button[type=submit]">
+    <button class="btn" type="submit">Planung aufheben</button>
+    <span class="field__hint">Danach ist die Rundmail wieder ein Entwurf.</span>
+  </form>
+  {{end}}
+</section>
+{{end}}
+
+{{/* ---------- News editor ---------- */}}
+
+{{/* Card "Rundmail" below the news editor (news.Post or circulars.SourceNews): empty for a
+   draft of a news post. It reloads itself after the news was saved. The button creates the draft
+   from the saved news. */}}
+{{define "admin_news_circular_card"}}
+<div class="news-circular" hx-get="/management/news/{{.ID}}/circular" hx-trigger="revisions-changed from:body" hx-swap="outerHTML">
+  {{- if or .IsPublished .IsScheduled}}
+  <section class="card">
+    <h2 class="card__title">Rundmail</h2>
+    <p>Legt aus dem gespeicherten Titel und Text einen Rundmail-Entwurf an. Spätere Änderungen an der News ändern die Mail nicht.
+      {{- if .IsScheduled}} Weil die News geplant ist, kann die Mail zusammen mit ihr rausgehen.{{end}}</p>
+    <form class="circular-card-form" action="/management/news/{{.ID}}/circular" method="post"
+          hx-post="/management/news/{{.ID}}/circular" hx-disabled-elt="find button[type=submit]">
+      <button class="btn" type="submit">Als Rundmail senden …</button>
+    </form>
+  </section>
+  {{end -}}
+</div>
+{{end}}
+
+{{/* ---------- Test mail ---------- */}}
+
+{{/* Sends the saved circular mail to the current user only (circulars.testMailCard). */}}
+{{define "admin_circular_test_card"}}
+<section class="card">
+  <h2 class="card__title">Testmail</h2>
+  <p>Schickt die gespeicherte Rundmail an deine eigene Adresse ({{.OwnEmail}}), sonst an niemanden.</p>
+  <form class="circular-card-form" action="/management/circulars/{{.CircularID}}/test-mail" method="post"
+        hx-post="/management/circulars/{{.CircularID}}/test-mail" hx-swap="none" hx-disabled-elt="find button[type=submit]">
+    <button class="btn" type="submit">Testmail an mich senden</button>
+  </form>
+</section>
+{{end}}
+
+{{/* ---------- Skipped accounts and report ---------- */}}
+
+{{/* Why an account gets no circular mail (codes of the notification core). */}}
+{{define "admin_circular_skip_reason"}}
+{{- if eq . "account_inactive"}}Konto gesperrt oder gelöscht
+{{- else if eq . "email_unconfirmed"}}E-Mail-Adresse nicht bestätigt
+{{- else if eq . "notifications_off"}}Rundmails abbestellt
+{{- else if eq . "rejected"}}vom Mailserver abgelehnt oder Adresse ungültig
+{{- else if eq . "expired"}}zu alt (nicht innerhalb von 48 Stunden verschickt)
+{{- else if eq . "outdated"}}überholt
+{{- else if eq . "switched_off"}}Nachrichtenart ausgeschaltet
+{{- else}}{{.}}{{end -}}
+{{end}}
+
+{{/* Accounts without a mail, counted per reason ([]circulars.ReasonCount). */}}
+{{define "admin_circular_reason_counts"}}
+<div class="table-wrap">
+  <table class="table">
+    <thead>
+      <tr><th>Grund</th><th>Konten</th></tr>
+    </thead>
+    <tbody>
+      {{range .}}
+      <tr class="table__row"><td>{{template "admin_circular_skip_reason" .Reason}}</td><td>{{.Count}}</td></tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{end}}
+
+{{/* What became of a sent circular mail (circulars.Report). */}}
+{{define "admin_circular_report"}}
+<section class="card circular-recipients">
+  <h2 class="card__title">Bericht</h2>
+  <dl class="facts">
+    <div><dt>Empfänger</dt><dd>{{.Recipients}}</dd></div>
+    <div><dt>Verschickt</dt><dd>{{.Sent}}</dd></div>
+    <div><dt>Wartend</dt><dd>{{.Waiting}}</dd></div>
+    <div><dt>Nicht erreicht</dt><dd>{{.UnreachedCount}}</dd></div>
+  </dl>
+  {{if .Waiting}}<p class="field__hint">Die Mails gehen nach und nach raus, etwa 50 pro Minute. Lade die Seite neu, um den Stand zu sehen.</p>{{end}}
+  {{if .Reasons}}
+  {{template "admin_circular_reason_counts" .Reasons}}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>Nicht erreicht</th><th>Grund</th></tr>
+      </thead>
+      <tbody>
+        {{range .Unreached}}
+        <tr class="table__row"><td>{{.Nickname}}</td><td>{{template "admin_circular_skip_reason" .Reason}}</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{if .HiddenUnreachedCount}}<p class="field__hint">… und {{.HiddenUnreachedCount}} weitere.</p>{{end}}
+  {{end}}
+</section>
+{{end}}

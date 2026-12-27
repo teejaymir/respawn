@@ -1,0 +1,19 @@
+{{/* Fragments of the public gallery. */}}
+
+{{/* Album card in the overview (gallery.Album); drafts are marked. */}}
+{{define "gallery_album_card"}}
+<article class="album-card{{if not .IsPublished}} is-draft{{end}}">
+  <a class="album-card__link" href="/gallery/{{.ID}}">
+    <span class="album-card__cover">
+      {{with .CoverThumbnailURL}}<img src="{{.}}" alt="" loading="lazy">{{else}}<span class="album-card__empty">Noch keine Bilder</span>{{end}}
+    </span>
+    <span class="album-card__body">
+      <span class="album-card__title">{{.Title}}</span>
+      <span class="album-card__meta">
+        {{with .EventDate}}{{formatDay .}} · {{end}}{{.ImageCountText}}
+        {{if not .IsPublished}}<span class="badge badge--muted">Entwurf</span>{{end}}
+      </span>
+    </span>
+  </a>
+</article>
+{{end}}

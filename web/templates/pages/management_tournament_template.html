@@ -1,0 +1,76 @@
+{{/* GET /management/tournament-templates/{id} – page of a template: key data and
+   rules of the latest version, all versions, tournaments with this template and
+   delete. Data: tournaments.templatePageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/management/tournament-templates">Alle Turniervorlagen</a>
+    <header class="admin__header">
+      <h1 class="page-title">{{.Template.Latest.Name}}</h1>
+      <div class="admin__header-actions">
+        <a class="btn btn--primary" href="/management/tournament-templates/{{.Template.ID}}/edit">Bearbeiten</a>
+      </div>
+    </header>
+
+    {{template "tournament_template_details" .Template.Latest}}
+
+    <section class="card">
+      <h2 class="card__title">Versionen</h2>
+      <ul class="tournament-template-versions">
+        {{range .Template.Versions}}
+        <li class="tournament-template-versions__item">
+          <a href="/management/tournament-templates/{{.TemplateID}}/versions/{{.Version}}">Version {{.Version}}</a>
+          <span class="tournament-template-versions__meta">{{formatDate .CreatedAt}} · {{with .CreatedByNickname}}{{.}}{{else}}gelöschtes Konto{{end}}</span>
+        </li>
+        {{end}}
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2 class="card__title">Turniere mit dieser Vorlage</h2>
+      {{if .Tournaments}}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Event</th>
+              <th>Turnier</th>
+              <th>Version</th>
+              <th><span class="visually-hidden">Aktionen</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Tournaments}}
+            <tr class="table__row">
+              <td>{{.EventName}}</td>
+              <td><a class="table__link" href="/management/events/{{.EventID}}/tournaments/{{.ID}}">{{.Name}}</a></td>
+              <td>{{.Version.Version}}</td>
+              <td class="table__actions"><a class="btn btn--small" href="/management/events/{{.EventID}}/tournaments/{{.ID}}">Öffnen</a></td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      {{else}}
+      <p class="empty-state">Noch kein Turnier.</p>
+      {{end}}
+    </section>
+
+    <section class="card danger-zone">
+      <h2 class="card__title">Vorlage löschen</h2>
+      <div class="danger-zone__row">
+        {{if eq .Template.TournamentCount 0}}
+        <p>Entfernt die Vorlage mit allen Versionen endgültig.</p>
+        <button class="btn btn--danger" type="button" hx-delete="/management/tournament-templates/{{.Template.ID}}?from=page"
+                hx-confirm="Turniervorlage „{{.Template.Latest.Name}}“ mit allen Versionen wirklich löschen?">Löschen</button>
+        {{else}}
+        <p>Die Vorlage wird von Turnieren benutzt und kann nicht gelöscht werden.</p>
+        {{end}}
+      </div>
+    </section>
+    {{end}}
+  </section>
+</div>
+{{end}}

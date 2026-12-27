@@ -1,0 +1,121 @@
+{{/* Names and labels of the tournaments (package tournaments): statuses, formats, rounds,
+   matches, bracket headings, confirmation prompts. Go decides which case applies
+   and passes a kind or numbers; the messages only map them to words. */}}
+
+{{/* ---------- Statuses ---------- */}}
+
+{{define "tournaments.status_registration"}}Anmeldung{{end}}
+{{define "tournaments.status_drawn"}}ausgelost{{end}}
+{{define "tournaments.status_registration_closed"}}Anmeldung geschlossen{{end}}
+{{define "tournaments.status_running"}}läuft{{end}}
+{{define "tournaments.status_finished"}}beendet{{end}}
+{{define "tournaments.status_cancelled"}}abgebrochen{{end}}
+
+{{define "tournaments.match_status_open"}}offen{{end}}
+{{define "tournaments.match_status_reported"}}gemeldet{{end}}
+{{define "tournaments.match_status_confirmed"}}bestätigt{{end}}
+{{define "tournaments.match_status_draw"}}unentschieden{{end}}
+{{define "tournaments.match_status_bye"}}Freilos{{end}}
+{{define "tournaments.match_status_walkover"}}kampflos{{end}}
+{{define "tournaments.match_status_skipped"}}nicht nötig{{end}}
+
+{{define "tournaments.highscore_status_submitted"}}eingereicht{{end}}
+{{define "tournaments.highscore_status_confirmed"}}bestätigt{{end}}
+{{define "tournaments.highscore_status_rejected"}}abgelehnt{{end}}
+
+{{/* ---------- Teams, tokens, accounts ---------- */}}
+
+{{/* Data: team size */}}
+{{define "tournaments.team_size_label"}}{{if eq . 1}}1 Spieler{{else}}{{.}}er-Teams{{end}}{{end}}
+{{/* Token amount. Data: .Tokens, .IsCost (a price: 0 reads "kostenlos", otherwise "0 Tokens") */}}
+{{define "tournaments.token_amount"}}
+  {{- if eq .Tokens 0}}{{if .IsCost}}kostenlos{{else}}0 Tokens{{end}}
+  {{- else if eq .Tokens 1}}1 Token
+  {{- else}}{{.Tokens}} Tokens{{end -}}
+{{end}}
+{{/* Data: the token amount, already formatted ("2 Tokens") */}}
+{{define "tournaments.token_cost_per_person"}}{{.}} pro Person{{end}}
+{{/* One-person team whose account was deleted */}}
+{{define "tournaments.deleted_account"}}gelöschtes Konto{{end}}
+
+{{/* ---------- Formats ---------- */}}
+
+{{define "tournaments.format_single_elimination"}}Single Elimination (K.-o.){{end}}
+{{define "tournaments.format_double_elimination"}}Double Elimination{{end}}
+{{define "tournaments.format_swiss"}}Schweizer System{{end}}
+{{define "tournaments.format_groups"}}Gruppenmodus{{end}}
+{{define "tournaments.format_highscore"}}Highscore{{end}}
+
+{{/* Parameters of a format in one sentence. Data: .Format, .GroupSize, .AdvancingPerGroup,
+   .SwissRoundCount (0 = automatic), .PlayoffTeamCount (0 = none), .IsTimeScore, .SubmissionMinutes,
+   .HasThirdPlaceMatch, .IsThirdPlaceBeforeFinal, .AreDrawsShown */}}
+{{define "tournaments.format_details"}}
+  {{- if eq .Format "single_elimination"}}Wer verliert, scheidet aus.
+  {{- else if eq .Format "double_elimination"}}Gewinner- und Verliererbaum; ausgeschieden erst nach zwei Niederlagen. Großes Finale mit Rückspiel.
+  {{- else if eq .Format "groups"}}Gruppen à {{.GroupSize}}, die besten {{.AdvancingPerGroup}} kommen weiter, danach K.-o.
+  {{- else if eq .Format "swiss"}}
+    {{- if eq .SwissRoundCount 1}}1 Runde{{else if gt .SwissRoundCount 1}}{{.SwissRoundCount}} Runden{{else}}Runden automatisch (⌈log₂ Teams⌉){{end}},
+    {{if gt .PlayoffTeamCount 0}}danach Top {{.PlayoffTeamCount}} im K.-o.{{else}}nur Endtabelle.{{end}}
+  {{- else if eq .Format "highscore"}}Highscore nach {{if .IsTimeScore}}Zeit (kürzer ist besser){{else}}Punkten (höher ist besser){{end}}, {{.SubmissionMinutes}} Minuten Einreichzeit, bester bestätigter Wert zählt.
+  {{- end}}
+  {{- if .HasThirdPlaceMatch}} Spiel um Platz 3 {{if .IsThirdPlaceBeforeFinal}}vor dem Finale{{else}}gleichzeitig mit dem Finale{{end}}.{{end}}
+  {{- if .AreDrawsShown}} Unentschieden erlaubt.{{end}}
+{{end}}
+
+{{/* ---------- Rounds and matches ---------- */}}
+
+{{/* Data: number of the round */}}
+{{define "tournaments.round_number"}}Runde {{.}}{{end}}
+
+{{/* Name of a round or match from LabelParts. Data: .Kind (final, semi_final, quarter_final, round,
+   winners_round, winners_final, losers_round, losers_final, grand_final, grand_final_rematch,
+   swiss_round, third_place, group_round, group_match), .Round, .Group (letter), .Position
+   (number of the match, 0 = round name only) */}}
+{{define "tournaments.match_label"}}
+  {{- if eq .Kind "group_match"}}Gruppe {{.Group}} · Runde {{.Round}} · Spiel {{.Position}}
+  {{- else}}
+    {{- if eq .Kind "final"}}Finale
+    {{- else if eq .Kind "semi_final"}}Halbfinale
+    {{- else if eq .Kind "quarter_final"}}Viertelfinale
+    {{- else if eq .Kind "winners_round"}}Gewinnerbaum Runde {{.Round}}
+    {{- else if eq .Kind "winners_final"}}Finale Gewinnerbaum
+    {{- else if eq .Kind "losers_round"}}Verliererbaum Runde {{.Round}}
+    {{- else if eq .Kind "losers_final"}}Finale Verliererbaum
+    {{- else if eq .Kind "grand_final"}}Großes Finale
+    {{- else if eq .Kind "grand_final_rematch"}}Großes Finale – Rückspiel
+    {{- else if eq .Kind "swiss_round"}}Schweizer Runde {{.Round}}
+    {{- else if eq .Kind "third_place"}}Spiel um Platz 3
+    {{- else if eq .Kind "group_round"}}Gruppenrunde {{.Round}}
+    {{- else}}Runde {{.Round}}{{end}}
+    {{- if .Position}} · Spiel {{.Position}}{{end}}
+  {{- end -}}
+{{end}}
+
+{{/* Name of a time slot: the round names of the stages that play in it, one after another.
+   Data: list of LabelParts (see tournaments.match_label) */}}
+{{define "tournaments.time_slot_label"}}
+  {{- range $index, $parts := .}}{{if $index}} · {{end}}{{template "tournaments.match_label" $parts}}{{end -}}
+{{end}}
+
+{{/* ---------- Bracket headings ---------- */}}
+
+{{define "tournaments.stage_bracket"}}K.-o.-Baum{{end}}
+{{define "tournaments.stage_winners"}}Gewinnerbaum{{end}}
+{{define "tournaments.stage_losers"}}Verliererbaum{{end}}
+{{define "tournaments.stage_grand_final"}}Großes Finale{{end}}
+{{define "tournaments.stage_playoff"}}K.-o.-Runde{{end}}
+{{define "tournaments.stage_third_place"}}Spiel um Platz 3{{end}}
+
+{{define "tournaments.card_bracket"}}Turnierbaum{{end}}
+{{define "tournaments.card_groups"}}Gruppen und K.-o.-Runde{{end}}
+{{define "tournaments.card_swiss"}}Schweizer System{{end}}
+{{define "tournaments.card_swiss_playoff"}}Schweizer System und K.-o.-Runde{{end}}
+{{define "tournaments.card_highscore"}}Bestenliste{{end}}
+
+{{/* ---------- Confirmation prompts ---------- */}}
+
+{{define "tournaments.confirm_playoff_groups"}}K.-o.-Runde jetzt starten? Die Tabellen werden ausgewertet und die Besten über Kreuz gesetzt – spätere Korrekturen an Gruppenspielen ändern nur noch die Tabelle.{{end}}
+{{/* Data: number of the round to draw */}}
+{{define "tournaments.confirm_draw_swiss_round"}}Runde {{.}} jetzt auslosen? Die Paarungen ergeben sich aus der aktuellen Tabelle – spätere Korrekturen an früheren Runden ändern nur noch die Tabelle.{{end}}
+{{/* Data: number of teams that advance */}}
+{{define "tournaments.confirm_playoff_swiss"}}K.-o.-Runde jetzt starten? Die besten {{.}} der Tabelle werden nach Rang gesetzt – spätere Korrekturen an Schweizer Spielen ändern nur noch die Tabelle.{{end}}

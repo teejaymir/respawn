@@ -1,0 +1,47 @@
+{{/* Messages that several areas share. Only change them together with every area
+   that uses them; area-specific messages live in messages/<area>.tmpl. */}}
+
+{{/* ---------- Errors (package web) ---------- */}}
+
+{{define "common.unexpected_error"}}Da ist etwas schiefgelaufen.{{end}}
+{{define "common.internal_error"}}Interner Fehler{{end}}
+{{/* Title of the error page. Data: HTTP status */}}
+{{define "common.error_page_title"}}Fehler {{.}}{{end}}
+{{define "common.page_not_found"}}Diese Seite gibt es nicht.{{end}}
+{{/* Guard.RequireAdministrator: the permission is there, the administrator role is not */}}
+{{define "common.administrators_only"}}Das dürfen nur Administratoren.{{end}}
+
+{{/* Empty live preview of the Markdown editor (web.MarkdownPreview); the same text
+   stands in partials/editor.html */}}
+{{define "common.preview_empty"}}Die Vorschau erscheint hier, sobald du schreibst.{{end}}
+
+{{/* ---------- Saving ---------- */}}
+
+{{define "common.changes_saved"}}Änderungen gespeichert.{{end}}
+{{/* 409: the record was saved by somebody else after the form was loaded (web.ErrFormOutdated) */}}
+{{define "common.form_outdated"}}Der Eintrag wurde inzwischen geändert (von jemand anderem oder in einem anderen Tab). Nicht gespeichert – bitte eigene Änderungen sichern und die Seite neu laden.{{end}}
+
+{{/* ---------- Objects that several areas load ---------- */}}
+
+{{define "common.event_not_found"}}Dieses Event gibt es nicht (mehr).{{end}}
+{{define "common.location_not_found"}}Diese Location gibt es nicht (mehr).{{end}}
+{{define "common.account_not_found"}}Dieses Konto gibt es nicht (mehr).{{end}}
+
+{{/* ---------- Form fields that several forms share ---------- */}}
+
+{{define "common.title_required"}}Bitte einen Titel angeben.{{end}}
+{{define "common.title_too_long"}}Der Titel darf höchstens 200 Zeichen lang sein.{{end}}
+{{define "common.text_too_long"}}Der Text darf höchstens 100.000 Zeichen lang sein.{{end}}
+{{/* Text beyond the limits of internal/markdown; also shown as preview of the editor */}}
+{{define "common.text_too_complex"}}Der Text ist zu lang oder zu aufwendig formatiert. Bitte kürzen oder aufteilen – zum Beispiel große Tabellen verkleinern und lange Absätze durch Leerzeilen trennen.{{end}}
+{{/* NUL or broken UTF-8, in titles and names also control characters (package internal/textcheck) */}}
+{{define "common.invalid_characters"}}Die Eingabe enthält ungültige Zeichen, zum Beispiel unsichtbare Steuerzeichen. Bitte entfernen.{{end}}
+{{define "common.start_required"}}Bitte Datum und Uhrzeit des Beginns angeben.{{end}}
+{{define "common.end_required"}}Bitte Datum und Uhrzeit des Endes angeben.{{end}}
+{{define "common.street_required"}}Bitte Straße und Hausnummer angeben.{{end}}
+{{define "common.postal_code_required"}}Bitte die Postleitzahl angeben.{{end}}
+{{define "common.postal_code_invalid"}}Ungültige Postleitzahl.{{end}}
+{{define "common.city_required"}}Bitte den Ort angeben.{{end}}
+{{define "common.website_url_invalid"}}Bitte eine Adresse mit http:// oder https:// angeben.{{end}}
+{{define "common.nickname_taken"}}Dieser Nickname ist bereits vergeben.{{end}}
+{{define "common.lan_card_taken"}}Diese LAN-Card ist bereits einem anderen Konto zugeordnet.{{end}}

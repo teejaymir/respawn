@@ -1,0 +1,378 @@
+/*
+ * Seat reservation (internal/seats): the seat map on the event page and in the seat assignment
+ * of the orga. The fields use the classes of the seating plan editor (.seating-cell--<type>,
+ * locations.css); here only the grid of the map, the states of the seats and the section around it.
+ */
+
+/* ---------- Seat map ---------- */
+
+/* The map scrolls in its own frame, the page never gets wider than the window. The frame is a
+   size container: the cells take the width they get (100cqi / columns), but never less than a
+   finger-sized 1.25rem – then the frame scrolls – and never more than 2rem. */
+.seat-map {
+  container-type: inline-size;
+  overflow: auto;
+  max-height: 75vh;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-seating-floor);
+  scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
+}
+
+/* Only fields that are not floor are in the grid; --column and --row place them (style
+   attribute, numbers from the server). Without gap: walls meet without a seam. */
+.seat-map__grid {
+  --seating-cell-size: clamp(1.25rem, calc(100cqi / var(--seating-width)), 2rem);
+  display: grid;
+  grid-template-columns: repeat(var(--seating-width), var(--seating-cell-size));
+  grid-template-rows: repeat(var(--seating-height), var(--seating-cell-size));
+  width: max-content;
+  margin-inline: auto;
+}
+
+.seat-map__grid > .seating-cell {
+  grid-column: var(--column);
+  grid-row: var(--row);
+  /* floor shows through: the editor paints every cell, the map only the used ones */
+  background: transparent;
+}
+
+.seat-map__grid > .seating-cell--table {
+  background: var(--color-seating-table);
+}
+
+.seat-map__grid > .seating-cell--emergency_exit {
+  background: var(--color-seating-exit);
+}
+
+/* The seat number is always shown on the map (in the editor only from a zoom level on) */
+.seat-map .seating-cell__number {
+  display: block;
+}
+
+/* ---------- States of the seats ---------- */
+
+/* Free and selectable: a button without button looks, the pointer shows it can be clicked */
+button.seat-map__seat {
+  padding: 0;
+  border: 0;
+  font: inherit;
+  font-size: calc(var(--seating-cell-size) * 0.7);
+  cursor: pointer;
+}
+
+button.seat-map__seat:hover::after,
+button.seat-map__seat:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--color-seating-selection);
+}
+
+button.seat-map__seat:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.seat-map__seat--taken::before {
+  background: var(--color-seat-taken);
+}
+
+/* "current": the seat of the person the orga picks a new seat for – same colour as the viewer's own */
+.seat-map__seat--own::before,
+.seat-map__seat--current::before {
+  background: var(--color-seat-own);
+}
+
+.seat-map__seat--blocked::before {
+  background: repeating-linear-gradient(135deg, var(--color-seat-blocked) 0 3px, var(--color-seat-blocked-stripe) 3px 4px);
+}
+
+.seat-map__seat--taken .seating-cell__number,
+.seat-map__seat--blocked .seating-cell__number {
+  color: var(--color-seat-number-light);
+}
+
+/* Seats without a group cannot be reserved: faded */
+.seat-map__seat--unnumbered {
+  opacity: 0.4;
+}
+
+/* ---------- Legend ---------- */
+
+.seat-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-block-start: var(--space-3);
+  padding: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  list-style: none;
+}
+
+.seat-map-legend__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.seat-map-legend__swatch {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 25%;
+}
+
+.seat-map-legend__swatch--free {
+  background: var(--color-seating-seat);
+}
+
+.seat-map-legend__swatch--taken {
+  background: var(--color-seat-taken);
+}
+
+.seat-map-legend__swatch--own {
+  background: var(--color-seat-own);
+}
+
+.seat-map-legend__swatch--blocked {
+  background: repeating-linear-gradient(135deg, var(--color-seat-blocked) 0 3px, var(--color-seat-blocked-stripe) 3px 4px);
+}
+
+/* ---------- Section on the event page ---------- */
+
+.event-seats__status {
+  display: grid;
+  gap: var(--space-1);
+  margin-block-end: var(--space-4);
+}
+
+.event-seats__note {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.event-seats__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block-start: var(--space-4);
+}
+
+.event-seats__choose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.event-seats__choose select {
+  width: auto;
+  min-width: 7rem;
+}
+
+.event-seats__list {
+  margin-block-start: var(--space-4);
+}
+
+.event-seats__list summary {
+  cursor: pointer;
+}
+
+/* Who sits where: several columns on wide screens, one on the phone */
+.event-seats__occupied {
+  columns: 12rem;
+  gap: var(--space-5);
+  margin-block-start: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.event-seats__occupied li {
+  break-inside: avoid;
+  padding-block: var(--space-1);
+}
+
+.event-seats__label {
+  display: inline-block;
+  min-width: 3.5em;
+  font-family: var(--font-mono);
+  color: var(--color-text-muted);
+}
+
+/* ---------- Management: card on the event page ---------- */
+
+.seat-summary__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.seat-summary__row p {
+  flex: 1 1 18rem;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Management: seat assignment ---------- */
+
+.seat-assignment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* ---------- Management: picking a seat on the plan ---------- */
+
+/* The page of "Zuweisen"/"Umsetzen"/"Platz sperren" (management_event_seat_pick): a hint, the optional
+   reason, the map. The cards on the page are separated by the gap of .seat-assignment elsewhere; here
+   there is one card below the header. */
+.seat-pick__hint {
+  margin-block: 0 var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* The optional reason is a short line, not a field across the whole card */
+.seat-pick__reason {
+  max-width: 28rem;
+  margin-block-end: var(--space-4);
+}
+
+.seat-pick__form .alert {
+  margin-block-end: var(--space-4);
+}
+
+/* The list of people: the action cell is only as wide as its buttons (an automatic table layout
+   would give the last column a quarter of the width, leaving an empty strip next to "Freigeben");
+   Person, Status and Platz share the rest. Only here and not for every .table__actions: where a
+   layout turns the cells into blocks (shift plan, sponsor levels on the phone) a width would
+   squeeze them. */
+.seat-holders .table__actions {
+  width: 1%;
+}
+
+/* Smartphone: four columns plus two buttons do not fit next to each other, and the buttons would
+   sit outside the frame of the table. Each row becomes a small grid instead: nickname and name on
+   top, status and seat below, the buttons on the right one above the other. The header is dropped,
+   the cells explain themselves. */
+@media (max-width: 48rem) {
+  .seat-holders thead {
+    display: none;
+  }
+
+  .seat-holders,
+  .seat-holders tbody {
+    display: block;
+  }
+
+  .seat-holders tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "person person actions"
+      "status seat actions";
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .seat-holders td {
+    display: block;
+    padding: 0;
+  }
+
+  .seat-holders__person {
+    grid-area: person;
+  }
+
+  .seat-holders__status {
+    grid-area: status;
+  }
+
+  .seat-holders__seat {
+    grid-area: seat;
+  }
+
+  .seat-holders .table__actions {
+    grid-area: actions;
+    display: grid;
+    gap: var(--space-1);
+    width: auto;
+  }
+
+  .seat-holders .table__actions .btn + .btn {
+    margin-inline-start: 0;
+  }
+}
+
+/* Card of the blocked seats: the title on the left, "Platz sperren" at the top right; the button wraps
+   below the title on the phone */
+.seat-blocks__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-block-end: var(--space-3);
+}
+
+.seat-blocks__header .card__title {
+  margin-block-end: 0;
+}
+
+/* The table of the blocked seats: the action cell is only as wide as its button (see .seat-holders) */
+.seat-blocks .table__actions {
+  width: 1%;
+}
+
+/* Smartphone: four columns do not fit (the table would scroll sideways inside its frame). Each row
+   becomes a small grid like in the list of people: seat and origin on top, the reason below, the
+   button on the right. The header is dropped, the cells explain themselves. */
+@media (max-width: 48rem) {
+  .seat-blocks thead {
+    display: none;
+  }
+
+  .seat-blocks,
+  .seat-blocks tbody {
+    display: block;
+  }
+
+  .seat-blocks tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "seat origin actions"
+      "note note actions";
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .seat-blocks td {
+    display: block;
+    padding: 0;
+  }
+
+  .seat-blocks__seat {
+    grid-area: seat;
+  }
+
+  .seat-blocks__origin {
+    grid-area: origin;
+  }
+
+  .seat-blocks__note {
+    grid-area: note;
+    overflow-wrap: anywhere;
+  }
+
+  .seat-blocks .table__actions {
+    grid-area: actions;
+    width: auto;
+  }
+}

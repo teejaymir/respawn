@@ -1,0 +1,10 @@
+{{/* Notification mail: the author answered a ticket assigned to the recipient (internal/notifications, kind ticket_user_reply), subject and plain text.
+   Data: notifications.TicketEmailData; the excerpt is at most 300 characters, never an internal note. */}}
+{{define "subject"}}Neue Antwort im Support-Ticket #{{.Data.Number}}: {{.Data.Subject}}{{end}}
+{{define "content"}}Hallo,
+
+{{if .Data.Author}}{{.Data.Author}}{{else}}Der Autor{{end}} hat im Support-Ticket #{{.Data.Number}} „{{.Data.Subject}}“ geantwortet:
+
+„{{.Data.Excerpt}}“
+
+Zum Ticket: {{.Data.Link}}{{end}}

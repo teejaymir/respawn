@@ -1,0 +1,61 @@
+{{/* Messages of the seat reservation (package seats). */}}
+
+{{/* ---------- Permission (group: events.permission_group) ---------- */}}
+
+{{define "seats.permission_manage_label"}}Plätze vergeben{{end}}
+{{define "seats.permission_manage_description"}}In der Platzvergabe eines Events Teilnehmer auf Plätze setzen, umsetzen, Plätze freigeben und sperren – auch außerhalb der Platzwahl.{{end}}
+
+{{/* ---------- Choosing and releasing (event page) ---------- */}}
+
+{{/* Data: seat label */}}
+{{define "seats.seat_chosen"}}Du sitzt jetzt auf Platz {{.}}.{{end}}
+{{/* Data: Previous, Seat (seat labels) */}}
+{{define "seats.seat_changed"}}Platz gewechselt: von {{.Previous}} auf {{.Seat}}.{{end}}
+{{/* Data: seat label */}}
+{{define "seats.seat_released"}}Platz {{.}} freigegeben.{{end}}
+{{define "seats.no_seat_to_release"}}Du hast keinen Platz.{{end}}
+
+{{/* ---------- Seat assignment (management) ---------- */}}
+
+{{/* Data: event name */}}
+{{define "seats.assignment_title"}}Platzvergabe – {{.}}{{end}}
+{{/* Data: nickname of the person the seat is for */}}
+{{define "seats.pick_assign_title"}}Platz für {{.}} wählen{{end}}
+{{define "seats.pick_block_title"}}Platz sperren{{end}}
+{{/* Data: Nickname, Seat, HasLiftedBlock (the seat was blocked; its block is lifted for this event) */}}
+{{define "seats.seat_assigned"}}{{.Nickname}} sitzt jetzt auf Platz {{.Seat}}.{{if .HasLiftedBlock}} Die Sperre des Platzes ist für dieses Event aufgehoben.{{end}}{{end}}
+{{/* Data: Nickname, Previous, Seat, HasLiftedBlock */}}
+{{define "seats.seat_moved"}}{{.Nickname}} umgesetzt: von {{.Previous}} auf {{.Seat}}.{{if .HasLiftedBlock}} Die Sperre des Platzes ist für dieses Event aufgehoben.{{end}}{{end}}
+{{/* Data: Nickname, Seat */}}
+{{define "seats.seat_released_by_orga"}}Platz {{.Seat}} von {{.Nickname}} freigegeben.{{end}}
+{{/* Data: seat label */}}
+{{define "seats.seat_blocked"}}Platz {{.}} gesperrt.{{end}}
+{{/* Data: Seat (label), IsPlanBlock (the block came from the seating plan: lifted for this event only) */}}
+{{define "seats.seat_unblocked"}}Platz {{.Seat}} entsperrt.{{if .IsPlanBlock}} Die Sperre aus dem Sitzplan ist nur für dieses Event aufgehoben.{{end}}{{end}}
+{{/* Data: Reserved, Blocked (counts) */}}
+{{define "seats.all_cleared"}}Alle Plätze freigegeben: {{.Reserved}} {{if eq .Reserved 1}}Reservierung{{else}}Reservierungen{{end}}, {{.Blocked}} {{if eq .Blocked 1}}Sperre{{else}}Sperren{{end}}.{{end}}
+
+{{/* ---------- Errors ---------- */}}
+
+{{define "seats.seat_invalid"}}Bitte einen Platz wählen.{{end}}
+{{define "seats.no_seating_plan"}}Dieses Event hat keinen Sitzplan.{{end}}
+{{define "seats.not_registered"}}Du bist für dieses Event nicht angemeldet.{{end}}
+{{define "seats.not_eligible"}}Einen Platz wählen kann nur, wer bezahlt hat – Plätze für die Orga vergibt die Orga.{{end}}
+{{/* Data: seat label */}}
+{{define "seats.seat_not_in_plan"}}Den Platz {{.}} gibt es im Sitzplan nicht.{{end}}
+{{/* Data: seat label */}}
+{{define "seats.seat_taken"}}Der Platz {{.}} ist schon vergeben.{{end}}
+{{define "seats.seating_plan_changed"}}Der Sitzplan des Events wurde gerade geändert – bitte die Seite neu laden.{{end}}
+{{define "seats.selection_off"}}Die Plätze vergibt die Orga.{{end}}
+{{/* Data: formatted start of the seat selection */}}
+{{define "seats.selection_not_open_yet"}}Die Platzwahl beginnt am {{.}}.{{end}}
+{{define "seats.selection_closed"}}Die Platzwahl ist vorbei.{{end}}
+{{define "seats.attendee_not_found"}}Diese Person ist für das Event nicht (mehr) angemeldet.{{end}}
+{{define "seats.person_not_eligible"}}Plätze bekommen nur bezahlte Teilnehmer und die Orga.{{end}}
+{{define "seats.person_has_no_seat"}}Diese Person hat keinen Platz.{{end}}
+{{/* Data: maximum length */}}
+{{define "seats.block_note_too_long"}}Der Grund darf höchstens {{.}} Zeichen lang sein.{{end}}
+{{/* Data: maximum length */}}
+{{define "seats.seat_change_reason_too_long"}}Der Grund für den Platz darf höchstens {{.}} Zeichen lang sein.{{end}}
+{{/* Data: seat label */}}
+{{define "seats.block_not_found"}}Der Platz {{.}} ist nicht gesperrt.{{end}}

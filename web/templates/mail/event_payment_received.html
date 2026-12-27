@@ -1,0 +1,14 @@
+{{/* Notification mail: somebody else paid the entry fee of the recipient via PayPal
+   (internal/notifications, kind event_payment_received), HTML part. Data: notifications.EventPaymentEmailData;
+   Payer is empty when the payer's account is gone. */}}
+{{define "content"}}
+<p style="{{template "mail_style_paragraph_compact"}}">Hallo,</p>
+<p style="{{template "mail_style_paragraph"}}">{{if .Data.Payer}}<strong>{{.Data.Payer}}</strong> hat{{else}}Jemand hat{{end}} deinen Eintritt für das Event <strong>{{.Data.Event}}</strong> bezahlt ({{.Data.Amount}}). Du bist jetzt als bezahlt eingetragen.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="{{template "mail_style_detail_table"}}">
+<tr><td class="mail-muted" style="{{template "mail_style_detail_label"}}">Wann</td><td>{{.Data.Period}}</td></tr>
+<tr><td class="mail-muted" style="{{template "mail_style_detail_label"}}">Betrag</td><td>{{.Data.Amount}}</td></tr>
+{{if .Data.Payer}}<tr><td class="mail-muted" style="{{template "mail_style_detail_label"}}">Bezahlt von</td><td>{{.Data.Payer}}</td></tr>
+{{end}}</table>
+<p style="{{template "mail_style_paragraph"}}"><a class="mail-button" href="{{.Data.Link}}" style="{{template "mail_style_button"}}">Zum Event</a></p>
+<p class="mail-muted" style="{{template "mail_style_paragraph_last"}}{{template "mail_style_muted"}}">Link: <a class="mail-link" href="{{.Data.Link}}" style="{{template "mail_style_link"}}{{template "mail_style_long_url"}}">{{.Data.Link}}</a></p>
+{{end}}

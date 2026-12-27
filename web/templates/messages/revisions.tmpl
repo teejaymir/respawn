@@ -1,0 +1,10 @@
+{{/* Messages of the versioning (package internal/revisions), shared by news and
+   articles. The labels of the settings live with the areas (news.setting_*,
+   articles.setting_*). */}}
+
+{{define "revisions.not_found"}}Diese Version gibt es nicht.{{end}}
+{{define "revisions.restore_failed"}}Diese Version lässt sich nicht wiederherstellen.{{end}}
+{{/* Flash after restoring. Data: version number */}}
+{{define "revisions.restored"}}Titel und Text von Version {{.}} wiederhergestellt.{{end}}
+{{/* Page title of the comparison. Data: .Version, .Title (current title of the entry) */}}
+{{define "revisions.comparison_title"}}Version {{.Version}} – {{.Title}}{{end}}

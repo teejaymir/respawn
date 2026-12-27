@@ -1,0 +1,168 @@
+{
+  "name": "Respawn (LAN party management) behind BunkerWeb",
+  "settings": {
+    "SERVER_NAME": "respawn.example.org",
+    "REVERSE_PROXY_HOST": "http://respawn-app:8080",
+
+    "AUTO_LETS_ENCRYPT": "yes",
+    "EMAIL_LETS_ENCRYPT": "",
+    "LETS_ENCRYPT_CHALLENGE": "http",
+    "LETS_ENCRYPT_DNS_PROVIDER": "",
+    "LETS_ENCRYPT_DNS_CREDENTIAL_ITEM": "",
+    "USE_CUSTOM_SSL": "no",
+    "CUSTOM_SSL_CERT_PRIORITY": "file",
+    "CUSTOM_SSL_CERT": "",
+    "CUSTOM_SSL_KEY": "",
+    "CUSTOM_SSL_CERT_DATA": "",
+    "CUSTOM_SSL_KEY_DATA": "",
+
+    "STRICT_TRANSPORT_SECURITY": "max-age=31536000",
+
+    "USE_LIMIT_REQ": "yes",
+    "LIMIT_REQ_URL": "/",
+    "LIMIT_REQ_RATE": "100r/s",
+    "LIMIT_REQ_URL_1": "^/(login|register|setup)$",
+    "LIMIT_REQ_RATE_1": "20r/s",
+    "LIMIT_REQ_URL_2": "^/account/(forgot-password|confirm-email/request)$",
+    "LIMIT_REQ_RATE_2": "5r/s",
+    "LIMIT_REQ_URL_3": "^/csp-report$",
+    "LIMIT_REQ_RATE_3": "10r/s",
+    "USE_LIMIT_CONN": "yes",
+    "LIMIT_CONN_MAX_HTTP1": "1000",
+    "LIMIT_CONN_MAX_HTTP2": "2000",
+    "LIMIT_CONN_MAX_HTTP3": "2000",
+    "USE_BAD_BEHAVIOR": "yes",
+    "BAD_BEHAVIOR_STATUS_CODES": "400 401 403 404 405 444",
+    "BAD_BEHAVIOR_THRESHOLD": "300",
+    "BAD_BEHAVIOR_COUNT_TIME": "60",
+    "BAD_BEHAVIOR_BAN_TIME": "600",
+    "USE_BLACKLIST": "yes",
+    "USE_DNSBL": "no",
+    "USE_BUNKERNET": "no",
+
+    "USE_REVERSE_PROXY": "yes",
+    "REVERSE_PROXY_URL": "/",
+    "REVERSE_PROXY_CUSTOM_HOST": "$http_host",
+    "REVERSE_PROXY_INTERCEPT_ERRORS": "no",
+    "REVERSE_PROXY_READ_TIMEOUT": "300s",
+    "REVERSE_PROXY_SEND_TIMEOUT": "300s",
+    "SERVE_FILES": "no",
+
+    "ALLOWED_METHODS": "GET|POST|HEAD|DELETE",
+    "MAX_CLIENT_SIZE": "512m",
+    "CONTENT_SECURITY_POLICY": "",
+    "KEEP_UPSTREAM_HEADERS": "*",
+    "X_FRAME_OPTIONS": "DENY",
+    "USE_CLIENT_CACHE": "no",
+    "USE_GZIP": "yes",
+    "USE_BROTLI": "yes",
+    "USE_ANTIBOT": "no",
+
+    "USE_MODSECURITY": "yes",
+    "USE_MODSECURITY_CRS": "yes",
+    "MODSECURITY_CRS_VERSION": "4",
+    "MODSECURITY_REQ_BODY_NO_FILES_LIMIT": "2m",
+    "MODSECURITY_SEC_REQUEST_BODY_LIMIT": "2m",
+    "MODSECURITY_SEC_REQUEST_BODY_LIMIT_ACTION": "ProcessPartial",
+    "MODSECURITY_SEC_AUDIT_LOG_PARTS": "H"
+  },
+  "configs": ["modsec-crs/respawn-exclusions.conf"],
+  "steps": [
+    {
+      "title": "Domain and Respawn container",
+      "subtitle": "The name guests use and the address of the Respawn app (it must be reachable from BunkerWeb)",
+      "settings": ["SERVER_NAME", "REVERSE_PROXY_HOST"]
+    },
+    {
+      "title": "Certificate",
+      "subtitle": "Let's Encrypt (HTTP challenge, or DNS challenge for a LAN that cannot be reached from the internet) or your own certificate",
+      "settings": [
+        "AUTO_LETS_ENCRYPT",
+        "EMAIL_LETS_ENCRYPT",
+        "LETS_ENCRYPT_CHALLENGE",
+        "LETS_ENCRYPT_DNS_PROVIDER",
+        "LETS_ENCRYPT_DNS_CREDENTIAL_ITEM",
+        "USE_CUSTOM_SSL",
+        "CUSTOM_SSL_CERT_PRIORITY",
+        "CUSTOM_SSL_CERT",
+        "CUSTOM_SSL_KEY",
+        "CUSTOM_SSL_CERT_DATA",
+        "CUSTOM_SSL_KEY_DATA"
+      ]
+    },
+    {
+      "title": "HSTS",
+      "subtitle": "Add includeSubDomains (and preload) only if every subdomain of your domain speaks HTTPS",
+      "settings": ["STRICT_TRANSPORT_SECURITY"]
+    },
+    {
+      "title": "Lan party network",
+      "subtitle": "Limits and bans. The defaults allow about 100 guests behind one public IP; rates are requests per second, counted per client IP and path. Lower them if every guest has an own IP, but not below 2r/s: one login takes two requests. Offline LAN: turn the blacklist off",
+      "settings": [
+        "USE_LIMIT_REQ",
+        "LIMIT_REQ_URL",
+        "LIMIT_REQ_RATE",
+        "LIMIT_REQ_URL_1",
+        "LIMIT_REQ_RATE_1",
+        "LIMIT_REQ_URL_2",
+        "LIMIT_REQ_RATE_2",
+        "LIMIT_REQ_URL_3",
+        "LIMIT_REQ_RATE_3",
+        "USE_LIMIT_CONN",
+        "LIMIT_CONN_MAX_HTTP1",
+        "LIMIT_CONN_MAX_HTTP2",
+        "LIMIT_CONN_MAX_HTTP3",
+        "USE_BAD_BEHAVIOR",
+        "BAD_BEHAVIOR_STATUS_CODES",
+        "BAD_BEHAVIOR_THRESHOLD",
+        "BAD_BEHAVIOR_COUNT_TIME",
+        "BAD_BEHAVIOR_BAN_TIME",
+        "USE_BLACKLIST",
+        "USE_DNSBL",
+        "USE_BUNKERNET"
+      ]
+    },
+    {
+      "title": "Reverse proxy",
+      "subtitle": "Required by Respawn, keep as it is",
+      "settings": [
+        "USE_REVERSE_PROXY",
+        "REVERSE_PROXY_URL",
+        "REVERSE_PROXY_CUSTOM_HOST",
+        "REVERSE_PROXY_INTERCEPT_ERRORS",
+        "REVERSE_PROXY_READ_TIMEOUT",
+        "REVERSE_PROXY_SEND_TIMEOUT",
+        "SERVE_FILES"
+      ]
+    },
+    {
+      "title": "HTTP",
+      "subtitle": "Required by Respawn, keep as it is: methods, upload size, headers of the app, caching",
+      "settings": [
+        "ALLOWED_METHODS",
+        "MAX_CLIENT_SIZE",
+        "CONTENT_SECURITY_POLICY",
+        "KEEP_UPSTREAM_HEADERS",
+        "X_FRAME_OPTIONS",
+        "USE_CLIENT_CACHE",
+        "USE_GZIP",
+        "USE_BROTLI",
+        "USE_ANTIBOT"
+      ]
+    },
+    {
+      "title": "ModSecurity",
+      "subtitle": "OWASP Core Rule Set for requests, with narrow exclusions for fields of Respawn that carry code-like text. It reads the first 2 MB of a body (only uploads are larger, the app refuses anything else) and no responses",
+      "settings": [
+        "USE_MODSECURITY",
+        "USE_MODSECURITY_CRS",
+        "MODSECURITY_CRS_VERSION",
+        "MODSECURITY_REQ_BODY_NO_FILES_LIMIT",
+        "MODSECURITY_SEC_REQUEST_BODY_LIMIT",
+        "MODSECURITY_SEC_REQUEST_BODY_LIMIT_ACTION",
+        "MODSECURITY_SEC_AUDIT_LOG_PARTS"
+      ],
+      "configs": ["modsec-crs/respawn-exclusions.conf"]
+    }
+  ]
+}

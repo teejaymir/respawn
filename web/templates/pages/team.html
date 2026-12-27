@@ -1,0 +1,26 @@
+{{/* GET /team – public team page. Data: team.teamPageData
+   (team photo at the top, below it the members in the set order). */}}
+{{define "content"}}
+{{with .Data}}
+<section class="team-page">
+  <header class="page-header">
+    <h1 class="page-title">Team</h1>
+  </header>
+
+  {{with .GroupPhoto.URL}}
+  <figure class="team-photo-group">
+    <img class="team-photo-group__image" src="{{.}}" alt="Das Team{{with $.Data.GroupPhoto.Caption}}: {{.}}{{end}}">
+    {{with $.Data.GroupPhoto.Caption}}<figcaption class="team-photo-group__caption">{{.}}</figcaption>{{end}}
+  </figure>
+  {{end}}
+
+  {{if .Members}}
+  <ul class="team-grid">
+    {{range .Members}}<li>{{template "team_card" .}}</li>{{end}}
+  </ul>
+  {{else}}
+  <p class="empty-state">Das Team stellt sich hier bald vor.</p>
+  {{end}}
+</section>
+{{end}}
+{{end}}

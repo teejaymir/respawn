@@ -1,0 +1,66 @@
+{{/* GET /admin/users – user list with live search. Above the search, in one row: the number of accounts,
+   the number of roles and "Rollen im Überblick" (every role with its accounts, a click filters the list).
+   They sit outside #user-results, so the live search does not replace them. Data: admin.userListData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <header class="admin__header">
+      <h1 class="page-title">Nutzer</h1>
+      {{if .CanCreate}}<a class="btn btn--primary" href="/admin/users/new">Nutzer anlegen</a>{{end}}
+    </header>
+
+    <div class="user-statistics">
+      <div class="card statistic">
+        <span class="statistic__value">{{.UserCount}}</span>
+        <span class="statistic__label">Nutzer</span>
+      </div>
+      {{if .CanManageRoles}}
+      <a class="card statistic" href="/admin/roles">
+        <span class="statistic__value">{{len .Roles}}</span>
+        <span class="statistic__label">Rollen</span>
+      </a>
+      {{else}}
+      <div class="card statistic">
+        <span class="statistic__value">{{len .Roles}}</span>
+        <span class="statistic__label">Rollen</span>
+      </div>
+      {{end}}
+      <section class="card user-statistics__roles">
+        <h2 class="card__title">Rollen im Überblick</h2>
+        <ul class="role-summary">
+          {{range .Roles}}
+          <li>
+            {{template "role_badge" .}}
+            <a href="/admin/users?role={{.ID}}">{{.UserCount}} Nutzer</a>
+          </li>
+          {{end}}
+        </ul>
+      </section>
+    </div>
+
+    <form class="toolbar" action="/admin/users" method="get" role="search"
+          hx-get="/admin/users" hx-trigger="input delay:300ms, submit"
+          hx-target="#user-results" hx-push-url="true">
+      <input class="toolbar__search" type="search" name="q" value="{{.Query}}"
+             placeholder="Nickname, Name, Clan, E-Mail oder LAN-Card …" aria-label="Nutzer suchen">
+      <select name="role" aria-label="Nach Rolle filtern">
+        <option value="">Alle Rollen</option>
+        {{range .Roles}}<option value="{{.ID}}"{{if eq .ID $.Data.RoleID}} selected{{end}}>{{.Name}}</option>{{end}}
+      </select>
+      <select name="source" aria-label="Nach Zugang filtern">
+        <option value="">Zugang: alle</option>
+        <option value="local"{{if eq .Source "local"}} selected{{end}}>Zugang: Lokal</option>
+        <option value="keycloak"{{if eq .Source "keycloak"}} selected{{end}}>Zugang: Keycloak</option>
+        <option value="no_password"{{if eq .Source "no_password"}} selected{{end}}>Zugang: Ohne Passwort</option>
+        <option value="incomplete"{{if eq .Source "incomplete"}} selected{{end}}>Zugang: Profil unvollständig</option>
+      </select>
+      <noscript><button class="btn" type="submit">Filtern</button></noscript>
+    </form>
+
+    <div id="user-results">{{template "admin_user_results" .}}</div>
+    {{end}}
+  </section>
+</div>
+{{end}}

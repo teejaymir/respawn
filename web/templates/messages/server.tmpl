@@ -1,0 +1,9 @@
+{{/* Messages of routing and middleware (package internal/server). */}}
+
+{{define "server.forbidden"}}Dafür fehlen dir die Rechte.{{end}}
+
+{{/* Request body above the general limit (uploads have their own limit). */}}
+{{define "server.request_too_large"}}Die Anfrage ist zu groß.{{end}}
+
+{{/* Body of a report endpoint that is not valid JSON. */}}
+{{define "server.invalid_request"}}Ungültige Anfrage.{{end}}

@@ -1,0 +1,19 @@
+{{/* GET /gallery – overview of all albums. Data: gallery.overviewData */}}
+{{define "content"}}
+{{with .Data}}
+<header class="page-header page-header--actions">
+  <div>
+    <h1 class="page-title">Galerie</h1>
+  </div>
+  {{if .CanManage}}<a class="btn" href="/admin/gallery">Galerie verwalten</a>{{end}}
+</header>
+
+{{if .Albums}}
+<div class="album-grid">
+  {{range .Albums}}{{template "gallery_album_card" .}}{{end}}
+</div>
+{{else}}
+<p class="empty-state">Noch keine Alben vorhanden.</p>
+{{end}}
+{{end}}
+{{end}}

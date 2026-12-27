@@ -1,0 +1,1391 @@
+/*
+ * Tournaments: template form, key facts and version list (Verwaltung → Turniere),
+ * tournaments in the event (card, teams, start), the tournament bracket (admin and
+ * public) and the public pages: card "Turniere" on the
+ * event page, tournament page with participation and "Ergebnis melden", and the
+ * match page in the admin (orga tools, confirmation prompt).
+ * List, tables and cards use the shared admin building blocks (admin.css).
+ */
+
+/* ---------- Formular ---------- */
+
+/* Team size, round time (and the parameters per mode) narrow side by side, one below the other on the smartphone */
+.tournament-template-form__numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-4);
+}
+
+/* Mode: radio group without the browser's frame, options side by side (wrapping) */
+.tournament-template-form__formats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tournament-template-form__formats legend {
+  inline-size: 100%;
+  margin-block-end: var(--space-2);
+  float: left; /* otherwise the legend would be outside the flex flow */
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+/* .field label makes labels small and bold – reset this for the options */
+.tournament-template-form .tournament-template-form__format-option {
+  font-size: var(--text-ui);
+  font-weight: 400;
+  color: var(--color-text);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Fields per mode: hidden by default, shown via :has() on the selected radio –
+   without JavaScript, also after an HTMX swap of the form */
+.tournament-template-form__groups,
+.tournament-template-form__swiss,
+.tournament-template-form__highscore,
+.tournament-template-form__draws,
+.tournament-template-form__third-place {
+  display: none;
+}
+
+.tournament-template-form:has(input[name="format"][value="groups"]:checked) .tournament-template-form__groups,
+.tournament-template-form:has(input[name="format"][value="swiss"]:checked) .tournament-template-form__swiss {
+  display: grid;
+}
+
+/* Highscore: scoring and duration one below the other; there is no round time there */
+.tournament-template-form:has(input[name="format"][value="highscore"]:checked) .tournament-template-form__highscore {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.tournament-template-form:has(input[name="format"][value="highscore"]:checked) .tournament-template-form__round-minutes {
+  display: none;
+}
+
+/* Draws only in modes with group or Swiss matches */
+.tournament-template-form:has(input[name="format"][value="groups"]:checked) .tournament-template-form__draws,
+.tournament-template-form:has(input[name="format"][value="swiss"]:checked) .tournament-template-form__draws {
+  display: flex;
+}
+
+/* Third-place match (before or at the same time as the final) exists only in modes
+   with a bracket in single-elimination style: Single Elimination, Groups (knockout
+   round) and Swiss system (knockout round) */
+.tournament-template-form:has(input[name="format"][value="single_elimination"]:checked) .tournament-template-form__third-place,
+.tournament-template-form:has(input[name="format"][value="groups"]:checked) .tournament-template-form__third-place,
+.tournament-template-form:has(input[name="format"][value="swiss"]:checked) .tournament-template-form__third-place {
+  display: block;
+}
+
+/* ---------- Page of a template ---------- */
+
+/* Mode parameters as a second, quieter line below the mode */
+.tournament-facts__secondary {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Key facts as a card; .facts brings spacing upwards that the card does not need */
+.tournament-facts {
+  margin: 0;
+}
+
+/* Versions: link on the left, date and author next to it (wrapping) */
+.tournament-template-versions {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tournament-template-versions__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tournament-template-versions__meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Tournament in the event ---------- */
+
+/* Card "Turniere" on the event's admin page: button on the right below the table */
+.tournament-summary__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-4);
+}
+
+/* Notice of a newer template version: text on the left, button on the right (wrapping) */
+.tournament-upgrade {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.tournament-upgrade p {
+  flex: 1 1 18rem;
+  margin: 0;
+}
+
+/* Teams: one row per team with name, state and removal, the members below it */
+.tournament-teams {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tournament-team {
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.tournament-team__header,
+.tournament-team__member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The name takes the space, buttons move to the right */
+.tournament-team__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tournament-team__member > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The buttons of one member (remove, make captain) stay together: right-aligned next to the name,
+   or as a pair in their own line when the screen is narrow */
+.tournament-team__member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.tournament-team__meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Incomplete team: colored, because it drops out at the start */
+.tournament-team__open {
+  color: var(--color-warning);
+}
+
+/* Team password: monospace, so that similar characters are easy to tell apart */
+.tournament-password {
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+  overflow-wrap: anywhere;
+}
+
+.tournament-team__password {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+  margin-top: var(--space-2);
+}
+
+.tournament-team__password p {
+  margin: 0;
+}
+
+/* Join: password field + button, one below the other in a narrow window */
+.tournament-join-form {
+  margin: var(--space-2) 0 0;
+}
+
+.tournament-join-form__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.tournament-join-form__row input {
+  flex: 1 1 10rem;
+  min-width: 0;
+  font-family: var(--font-mono);
+}
+
+.tournament-team__members {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Start: note on the left, button on the right */
+.tournament-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.tournament-start p {
+  flex: 1 1 18rem;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Entering by the orga ("Teilnehmer eintragen", "Team anlegen") below the teams, set off by a
+   line like the start; fields and hits one below the other */
+.tournament-add,
+.tournament-add__team {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.tournament-add {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.tournament-add__title {
+  font-size: var(--text-base);
+}
+
+/* ---------- Seeding list with the preview of the start ---------- */
+
+/* Set off by a line like "Team anlegen" and the start; list, selection and preview one below
+   the other */
+.tournament-seeding {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.tournament-seeding__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One seeded team per row: handle, place, name (takes the rest) and the buttons; the buttons
+   move below the name on narrow screens */
+.tournament-seeding__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+/* Only the handle is draggable (app.js) – the rest of the row keeps its buttons clickable */
+.tournament-seeding__handle {
+  cursor: grab;
+  color: var(--color-text-muted);
+  user-select: none;
+}
+
+.tournament-seeding__handle:active {
+  cursor: grabbing;
+}
+
+.tournament-seeding__item.is-dragging {
+  opacity: 0.4;
+  outline: 1px dashed var(--color-accent-line);
+}
+
+.tournament-seeding__rank {
+  min-inline-size: 2.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tournament-seeding__name {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.tournament-seeding__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.tournament-seeding__move {
+  display: inline;
+}
+
+/* Selection and button side by side, the button on the baseline of the field */
+.tournament-seeding__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.tournament-seeding__add .field {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+.tournament-seeding__notice {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.tournament-seeding__preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.tournament-seeding__preview-title {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+/* Groups of the preview: short lists side by side as soon as there is room */
+.tournament-seeding-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-4);
+}
+
+/* No numbering: the seeded teams carry their place ("#1 …"), a list number next to it would
+   read like a second rank */
+.tournament-seeding-group__teams {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Hits of the search (tournament page and team page): nickname on the left, button on the
+   right; one below the other on narrow screens */
+.tournament-candidates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tournament-candidates__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.tournament-candidates__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Tournament bracket (admin and public) ---------- */
+
+/* Sections per stage (double elimination: winners' bracket, losers' bracket, grand
+   final) one below the other, with spacing and their own heading */
+.tournament-bracket-section + .tournament-bracket-section {
+  margin-top: var(--space-5);
+}
+
+.tournament-bracket-section__title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+}
+
+/* If a heading directly follows a table or an empty notice (e.g. "Wert eintragen"
+   under the highscore submissions), it needs space above */
+.table-wrap + .tournament-bracket-section__title,
+.empty-state + .tournament-bracket-section__title {
+  margin-top: var(--space-5);
+}
+
+/* Frame: the bracket is often wider than the screen and scrolls only here
+   horizontally – the page itself stays as wide as the window. */
+.tournament-bracket-frame {
+  max-width: 100%;
+  overflow-x: auto;
+  padding-bottom: var(--space-2);
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track); /* in the page's colours instead of the system bar */
+}
+
+/* One column per round; --tournament-rounds is set by the template */
+.tournament-bracket {
+  display: grid;
+  grid-template-columns: repeat(var(--tournament-rounds), minmax(12rem, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Third-place match: a single match – instead of spanning the whole card, roughly as
+   wide as one column of a bracket with three rounds; on narrow screens the minimum of
+   12rem applies, as for all columns */
+.tournament-bracket-section--third_place .tournament-bracket {
+  grid-template-columns: minmax(12rem, calc((100% - 2 * var(--space-4)) / 3));
+}
+
+.tournament-bracket__round {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tournament-bracket__round-header {
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tournament-bracket__round-title {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+.tournament-bracket__round-time {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Matches evenly distributed over the height: in later rounds (half as many matches)
+   each match sits roughly between its two predecessors. */
+.tournament-bracket__matches {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Match as a card: two rows (team, points), below them status and actions */
+.tournament-match {
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+/* Reported: waiting for the orga – border in the warning color */
+.tournament-match--reported {
+  border-color: var(--color-warning);
+}
+
+/* Bye and dropped return match: not a real match – subdued */
+.tournament-match--bye,
+.tournament-match--skipped {
+  opacity: 0.75;
+}
+
+.tournament-match__team {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+.tournament-match__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tournament-match__score {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* winner hervorgehoben */
+.tournament-match__team.is-winner {
+  background: color-mix(in srgb, var(--color-success) 16%, transparent);
+  color: var(--color-heading);
+  font-weight: 600;
+}
+
+.tournament-match__status {
+  margin: var(--space-1) var(--space-2) 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.tournament-match--reported .tournament-match__status {
+  color: var(--color-warning);
+}
+
+.tournament-match__actions {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: 0 var(--space-2);
+}
+
+/* Walkover: status in the color for notes, so that it does not look like a result */
+.tournament-match--walkover .tournament-match__status {
+  color: var(--color-accent-2);
+}
+
+/* Disqualified: name struck through, suffix „(disq.)“ in the danger color */
+.tournament-match__team.is-disqualified .tournament-match__label {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.tournament-match__disqualified {
+  color: var(--color-danger);
+  font-size: var(--text-xs);
+}
+
+/* Note from the orga (server, table …) – visible to everyone below the match */
+.tournament-match__note {
+  margin: var(--space-1) var(--space-2) 0;
+  padding-left: var(--space-2);
+  border-left: 2px solid var(--color-accent-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.tournament-match__manage {
+  font-size: var(--text-sm);
+}
+
+/* ---------- Group mode: groups with table and matches ---------- */
+
+/* Groups side by side as soon as each group has 26rem of space (the table has eight
+   columns), otherwise one below the other. min(100%, …) prevents a column from
+   becoming wider than the screen on the smartphone. */
+.tournament-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.tournament-group__title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+}
+
+/* Number columns narrow and right-aligned with equally wide digits; less inner spacing
+   than otherwise in tables, so that eight columns also fit narrow */
+.tournament-standings__number {
+  inline-size: 1%;
+  padding-inline: var(--space-2);
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tournament-standings__points {
+  font-weight: 600;
+}
+
+/* The team column takes the remaining space. break-word instead of anywhere:
+   anywhere makes the column arbitrarily narrow for the table, so names break in the
+   middle of a word ("Grup|pler5"); break-word only breaks when a single word really
+   does not fit. */
+.tournament-standings__team-cell {
+  inline-size: 100%;
+}
+
+.tournament-standings__team {
+  overflow-wrap: break-word;
+}
+
+/* Smartphone: hide wins/draws/losses – matches, points
+   and difference are enough for the table */
+@media (max-width: 30rem) {
+  .tournament-standings__detail {
+    display: none;
+  }
+
+  /* The Swiss table has one more column (Buchholz) – with half the inner spacing,
+     all other columns also fit there without scrolling */
+  .tournament-standings__number {
+    padding-inline: var(--space-1);
+  }
+}
+
+/* Qualifiers: bar in success color at the rank and slightly tinted row */
+.tournament-standings__row.is-advancing {
+  background: color-mix(in srgb, var(--color-success) 10%, transparent);
+}
+
+.tournament-standings__row.is-advancing td:first-child {
+  box-shadow: inset 3px 0 0 var(--color-success);
+}
+
+/* Disqualified: name struck through and subdued */
+.tournament-standings__row.is-disqualified .tournament-standings__team {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.tournament-group__legend {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.tournament-group__round {
+  margin-top: var(--space-4);
+}
+
+.tournament-group__round-title {
+  margin: 0 0 var(--space-2);
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--text-base);
+}
+
+.tournament-group__round-time {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.tournament-group__matches {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A group match: pairing in one row (team – result – team), below it
+   status, note and actions; frame like the matches in the bracket */
+.tournament-group-match {
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.tournament-group-match--reported {
+  border-color: var(--color-warning);
+}
+
+.tournament-group-match__pairing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tournament-group-match__team {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Smartphone: each team column is only a good third as wide as the card –
+   smaller font and less inner spacing, so that common names like
+   "Schweizer1" do not break in the middle of a word */
+@media (max-width: 30rem) {
+  .tournament-group-match__team {
+    padding-inline: var(--space-1);
+    font-size: var(--text-sm);
+  }
+}
+
+.tournament-group-match__team--second {
+  text-align: right;
+}
+
+.tournament-group-match__team.is-winner {
+  background: color-mix(in srgb, var(--color-success) 16%, transparent);
+  color: var(--color-heading);
+  font-weight: 600;
+}
+
+.tournament-group-match__team.is-disqualified .tournament-match__label {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.tournament-group-match__score {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tournament-group-match__status {
+  margin: var(--space-1) var(--space-2) 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.tournament-group-match--reported .tournament-group-match__status {
+  color: var(--color-warning);
+}
+
+.tournament-group-match--walkover .tournament-group-match__status {
+  color: var(--color-accent-2);
+}
+
+/* ---------- Swiss system: table and rounds ---------- */
+
+/* Table across the full width, the rounds below it; one column with minmax(0, 1fr),
+   so that the table does not widen the page */
+.tournament-swiss {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+}
+
+/* ---------- Placement at the end of the tournament ---------- */
+
+/* Rank 1 to 3 side by side, one below the other on the smartphone; minmax(0, 1fr)
+   guards against overwidth caused by long team names */
+.tournament-placements {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 48rem) {
+  .tournament-placements {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.tournament-placements__item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-text) 5%, transparent);
+  color: var(--color-heading);
+}
+
+.tournament-placements__rank {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tournament-placements__team {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tournament-placements__item--rank-1 { border-left-color: var(--color-rank-1); }
+.tournament-placements__item--rank-2 { border-left-color: var(--color-rank-2); }
+.tournament-placements__item--rank-3 { border-left-color: var(--color-rank-3); }
+
+.tournament-placements__item--rank-1 .tournament-placements__rank { color: var(--color-rank-1); }
+.tournament-placements__item--rank-2 .tournament-placements__rank { color: var(--color-rank-2); }
+.tournament-placements__item--rank-3 .tournament-placements__rank { color: var(--color-rank-3); }
+
+.tournament-placements__team.is-disqualified {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+/* Rounds side by side as soon as each round has 22rem of space, otherwise one below the other;
+   min(100%, …) as with the groups, against excess width on the smartphone */
+.tournament-swiss__rounds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  column-gap: var(--space-5);
+}
+
+/* Button "K.-o.-Runde starten" below the groups (admin only) */
+.tournament-playoff-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.tournament-playoff-start p {
+  margin: 0;
+}
+
+/* ---------- Spielseite (Admin) ---------- */
+
+/* Key facts, tools and log one below the other; minmax(0, 1fr), so that long team
+   names or the log table do not widen the page */
+.tournament-match-admin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.tournament-match-admin > .alert {
+  margin: 0;
+}
+
+/* Tools side by side as soon as there is space; one below the other on the smartphone */
+.tournament-match-admin__tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-4);
+}
+
+.tournament-match-admin__form {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.tournament-match-admin__form .field,
+.tournament-match-admin__form .form__actions,
+.tournament-match-admin__form .field__hint {
+  margin: 0;
+}
+
+.tournament-match-admin__form-title {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+/* Two narrow number fields with a colon; labels (team names) may wrap */
+.tournament-match-admin__scores {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.tournament-match-admin__scores .field {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+
+.tournament-match-admin__scores label {
+  overflow-wrap: anywhere;
+}
+
+.tournament-match-admin__scores input {
+  width: 100%;
+}
+
+.tournament-match-admin__separator {
+  padding-bottom: var(--space-2);
+  font-weight: 600;
+}
+
+/* Winner selection: fieldset without a frame, one row per team */
+.tournament-match-admin__winner {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tournament-match-admin__choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.tournament-match-admin__team.is-disqualified {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.tournament-match-admin__disqualified {
+  color: var(--color-danger);
+}
+
+/* Confirmation before resetting follow-up matches: border in the warning color */
+.tournament-match-admin__prompt {
+  border-color: var(--color-warning);
+}
+
+.tournament-match-admin__reset-list {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-5);
+  font-weight: 600;
+}
+
+/* ---------- Event page: card "Turniere" ---------- */
+
+.event-tournaments__tokens {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.event-tournaments__tokens strong {
+  color: var(--color-heading);
+}
+
+/* One row per tournament: name and key facts on the left, status on the right (wrapping) */
+.event-tournaments__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-tournaments__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+  padding-block: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.event-tournaments__item:first-child {
+  border-top: 0;
+}
+
+.event-tournaments__main {
+  display: grid;
+  flex: 1 1 16rem;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.event-tournaments__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.event-tournaments__meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Turnierseite ---------- */
+
+/* Sections one below the other; minmax(0, 1fr), so that the wide bracket does not
+   widen the page (it scrolls within its frame) */
+.tournament-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.tournament-page > .back-link {
+  margin: 0;
+}
+
+.tournament-page__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.tournament-page__header .page-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Action of the viewer above the teams: notice or reason and button */
+.tournament-participation__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.tournament-participation__note {
+  margin: 0;
+}
+
+/* Reason why registering is not possible: subtle instead of a button */
+.tournament-reason {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Found a team: name and button side by side, on the smartphone one below the other */
+.tournament-found-form {
+  flex: 1 1 100%;
+}
+
+.tournament-found-form .field {
+  margin: 0;
+}
+
+.tournament-found-form__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.tournament-found-form__row input {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+/* Own team highlighted */
+.tournament-team.is-viewer-team {
+  border-color: var(--color-accent-line);
+}
+
+/* Report result: above the bracket, set off */
+.tournament-report {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--color-accent-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.tournament-report__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-base);
+  overflow-wrap: anywhere;
+}
+
+.tournament-report__note {
+  margin: 0 0 var(--space-2);
+  color: var(--color-warning);
+  font-size: var(--text-sm);
+}
+
+/* Two narrow number fields with a colon and a button in one row (wrapping) */
+.tournament-report__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-3);
+}
+
+.tournament-report__fields .field {
+  margin: 0;
+  min-width: 0;
+}
+
+.tournament-report__fields label {
+  overflow-wrap: anywhere;
+}
+
+.tournament-report__fields input {
+  width: 6rem;
+}
+
+.tournament-report__separator {
+  padding-bottom: var(--space-2);
+  font-weight: 600;
+}
+
+/* ---------- Highscore: leaderboard, own values, check submissions ---------- */
+
+/* End time above the leaderboard */
+.tournament-highscores__deadline {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+}
+
+/* The notice field may grow in the form row, drops below it when narrow */
+.tournament-highscore-form__note {
+  flex: 1 1 14rem;
+}
+
+.tournament-highscore-form__note input {
+  width: 100%;
+}
+
+.tournament-highscore-own__hint {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Own submissions: one row per attempt (value, status, time), note and reason below */
+.tournament-highscore-entries {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tournament-highscore-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.tournament-highscore-entry__value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tournament-highscore-entry__meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.tournament-highscore-entry__note,
+.tournament-highscore-entry__reason {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Status as a color at the edge: confirmed success, rejected danger (value struck through) */
+.tournament-highscore-entry--confirmed {
+  border-left: 3px solid var(--color-success);
+}
+
+.tournament-highscore-entry--rejected {
+  border-left: 3px solid var(--color-danger);
+}
+
+.tournament-highscore-entry--rejected .tournament-highscore-entry__value {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.tournament-highscore-entry__reason {
+  color: var(--color-danger);
+}
+
+/* Admin: submissions and "Wert eintragen" below the leaderboard */
+.tournament-highscore-admin {
+  margin-top: var(--space-5);
+}
+
+.tournament-highscore-review__note,
+.tournament-highscore-review__reason {
+  overflow-wrap: anywhere;
+}
+
+.tournament-highscore-review__reason {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+}
+
+/* Rejected values do not count – muted and struck through */
+.tournament-highscore-review__row--rejected .tournament-standings__points {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.tournament-highscore-review__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.tournament-highscore-review__reject {
+  display: flex;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.tournament-highscore-review__reject input {
+  inline-size: 10rem;
+  min-width: 0;
+}
+
+.tournament-highscore-review__reject.has-error input {
+  border-color: var(--color-danger);
+}
+
+.tournament-highscore-review__actions .field__error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* Smartphone: each submission as a block, cells one below the other with their column
+   heading (data-label) in front – six columns do not fit side by side */
+@media (max-width: 48rem) {
+  .tournament-highscore-review thead {
+    display: none;
+  }
+
+  .tournament-highscore-review,
+  .tournament-highscore-review tbody,
+  .tournament-highscore-review tr,
+  .tournament-highscore-review td {
+    display: block;
+  }
+
+  .tournament-highscore-review tr {
+    padding-block: var(--space-2);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .tournament-highscore-review td {
+    padding: var(--space-1) 0;
+    border: 0;
+  }
+
+  .tournament-highscore-review td:empty {
+    display: none;
+  }
+
+  .tournament-highscore-review td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .tournament-highscore-review__reject {
+    flex: 1 1 100%;
+  }
+
+  .tournament-highscore-review__reject input {
+    inline-size: auto;
+    flex: 1 1 auto;
+  }
+}
+
+/* ---------- Control (danger zone of the tournament page) ---------- */
+
+/* Reset and cancel have a reason field in the row: it shares the space with the text
+   and slides narrow below it. */
+.danger-zone__row .field {
+  flex: 1 1 14rem;
+  min-width: 0;
+  margin: 0;
+}
+
+/* ---------- Schedule card: round time, changeover time, breaks, preview of the rounds ---------- */
+
+/* The two forms side by side as soon as there is room; below that one under the other */
+.tournament-schedule__forms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-4);
+}
+
+/* The note under the two forms (drawn tournament: changes recompute all round times) */
+.tournament-schedule__note {
+  margin-block-start: var(--space-3);
+}
+
+.tournament-schedule__title {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--text-base);
+}
+
+.tournament-schedule__breaks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tournament-schedule__break {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.tournament-schedule__break-name {
+  font-weight: 600;
+}
+
+.tournament-schedule__break-period {
+  flex: 1 1 12rem;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* A break in the timeline is set off from the rounds */
+.tournament-schedule__timeline-break {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.tournament-schedule__warning,
+.tournament-schedule__late {
+  color: var(--color-warning);
+  font-weight: 600;
+}
+
+.tournament-schedule__warning {
+  margin: 0 0 var(--space-2);
+}

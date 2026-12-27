@@ -1,0 +1,11 @@
+{{/* Notification mail: the seat selection of an event has opened (internal/notifications, kind
+   event_seat_selection_opened), subject and plain text – to paid participants without a seat.
+   Data: notifications.SeatEmailData. */}}
+{{define "subject"}}Platzwahl geöffnet: {{.Data.Event}}{{end}}
+{{define "content"}}Hallo,
+
+für das Event „{{.Data.Event}}“ läuft jetzt die Platzwahl. Such dir im Sitzplan einen freien Platz aus{{with .Data.ClosesAt}} – bis {{.}}{{end}}.
+
+Wann: {{.Data.Period}}
+
+Zum Sitzplan: {{.Data.Link}}{{end}}

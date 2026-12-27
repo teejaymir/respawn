@@ -1,0 +1,28 @@
+{{/* GET /admin/settings/discord/messages – the queue of the tournament and ticket messages on Discord: counters
+     and the newest 50 rows. Data: notifications.messagesPageData; counters and table come from
+     partials/notifications_admin.html, like the words for the kinds and reasons (codes in
+     notification_messages.kind and .dropped_reason). */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/admin/settings/discord">Discord</a>
+    <header class="admin__header">
+      <h1 class="page-title">Discord-Nachrichten</h1>
+    </header>
+
+    <p>Turnier-Nachrichten an Teilnehmer (Direktnachrichten) und im Ankündigungskanal, Nachrichten zu Support-Tickets
+      im Ticket-Kanal und an Zuständige und Autoren. Respawn schaut jede Minute nach, was anzukündigen ist, und
+      versendet die Warteschlange; Ticket-Nachrichten gehen sofort raus.</p>
+    {{if not .IsEnabled}}
+    <p class="alert alert--info" role="status">Die Discord-Anbindung ist ausgeschaltet – es werden keine Nachrichten versendet.</p>
+    {{end}}
+
+    {{template "notification_message_counters" .Counters}}
+
+    {{template "notification_messages_table" $}}
+    {{end}}
+  </section>
+</div>
+{{end}}

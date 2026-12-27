@@ -1,0 +1,110 @@
+{{/* Messages of the team planning (package internal/teamplan). */}}
+
+{{/* ---------- Page titles ---------- */}}
+
+{{/* Data: event name */}}
+{{define "teamplan.admin_title"}}Teamplanung – {{.}}{{end}}
+
+{{/* ---------- Periods and amounts ---------- */}}
+
+{{/* Data: Start (weekday and time), End (time) */}}
+{{define "teamplan.period_same_day"}}{{.Start}}–{{.End}}{{end}}
+{{/* Data: Start, End (each weekday and time) */}}
+{{define "teamplan.period_across_days"}}{{.Start}} – {{.End}}{{end}}
+{{/* Shown when a member has no presence. */}}
+{{define "teamplan.no_presence"}}–{{end}}
+{{/* Data: Shortest (number without unit), Longest (duration with unit) */}}
+{{define "teamplan.duration_range"}}{{.Shortest}}–{{.Longest}}{{end}}
+{{/* Data: Smallest, Largest (numbers of people) */}}
+{{define "teamplan.capacity_per_shift"}}
+  {{- if ne .Smallest .Largest}}{{.Smallest}}–{{.Largest}} Personen je Schicht
+  {{- else if eq .Smallest 1}}1 Person je Schicht
+  {{- else}}{{.Smallest}} Personen je Schicht{{end -}}
+{{end}}
+{{/* Data: TypeName, Period */}}
+{{define "teamplan.shift_label"}}„{{.TypeName}}“ ({{.Period}}){{end}}
+
+{{/* ---------- Reasons why signing up is impossible ---------- */}}
+
+{{define "teamplan.reason_started"}}begonnen{{end}}
+{{define "teamplan.reason_full"}}voll{{end}}
+{{define "teamplan.reason_not_present"}}nicht anwesend{{end}}
+{{define "teamplan.reason_overlap"}}Überschneidung{{end}}
+
+{{/* ---------- Not found ---------- */}}
+
+{{define "teamplan.plan_not_found"}}Für dieses Event ist noch keine Teamplanung angelegt.{{end}}
+{{define "teamplan.shift_type_not_found"}}Diese Schichtart gibt es nicht (mehr).{{end}}
+{{define "teamplan.shift_not_found"}}Diese Schicht gibt es nicht (mehr).{{end}}
+{{define "teamplan.block_not_found"}}Diesen Block gibt es im Anwesenheitsplan nicht.{{end}}
+{{define "teamplan.day_not_found"}}Diesen Tag gibt es im Anwesenheitsplan nicht.{{end}}
+
+{{/* ---------- Rule violations ---------- */}}
+
+{{define "teamplan.shift_type_name_taken"}}Eine Schichtart mit diesem Namen gibt es schon.{{end}}
+{{/* Data: TypeName, Period, Nickname (empty = the user themselves) */}}
+{{define "teamplan.overlap"}}
+  {{- if .Nickname}}Überschneidung mit der Schicht „{{.TypeName}}“ ({{.Period}}), in der „{{.Nickname}}“ schon eingetragen ist.
+  {{- else}}Überschneidung mit deiner Schicht „{{.TypeName}}“ ({{.Period}}).{{end -}}
+{{end}}
+{{/* Data: shift labels joined by commas */}}
+{{define "teamplan.unassign_first"}}Erst aus diesen Schichten austragen: {{.}}.{{end}}
+{{/* Data: TypeName, Period, Occupancy */}}
+{{define "teamplan.shift_capacity_exceeded"}}Die Schicht „{{.TypeName}}“ ({{.Period}}) hat schon {{.Occupancy}} Eingetragene – erst austragen, dann die Personenzahl verringern.{{end}}
+{{/* Data: number of people already signed up */}}
+{{define "teamplan.shift_occupied"}}Die Schicht hat schon {{.}} Eingetragene.{{end}}
+{{define "teamplan.block_size_locked"}}Die Blocklänge lässt sich nur ändern, solange sich niemand eingetragen hat.{{end}}
+{{define "teamplan.window_too_small"}}Im neuen Zeitraum fehlen eingetragene Anwesenheiten oder Schichten.{{end}}
+{{define "teamplan.shift_outside_window"}}Schichten müssen im Anwesenheitsfenster liegen.{{end}}
+{{/* Data: maximum number of shift types per event */}}
+{{define "teamplan.too_many_shift_types"}}Ein Event hat höchstens {{.}} Schichtarten.{{end}}
+{{/* Data: maximum number of shifts per event */}}
+{{define "teamplan.too_many_shifts"}}Ein Event hat höchstens {{.}} Schichten.{{end}}
+{{define "teamplan.shift_full"}}Die Schicht ist schon voll.{{end}}
+{{define "teamplan.shift_started"}}Die Schicht hat schon begonnen.{{end}}
+{{define "teamplan.capacity_too_small"}}Eine Schicht hat schon mehr Eingetragene – erst austragen, dann die Personenzahl verringern.{{end}}
+{{define "teamplan.shift_not_covered"}}Nicht alle Eingetragenen sind im neuen Zeitraum als anwesend eingetragen.{{end}}
+{{define "teamplan.self_not_present"}}Du bist in dieser Zeit nicht als anwesend eingetragen.{{end}}
+{{/* Data: nickname */}}
+{{define "teamplan.member_not_present"}}„{{.}}“ ist in dieser Zeit nicht als anwesend eingetragen.{{end}}
+{{define "teamplan.self_not_team_member"}}Du bist bei diesem Event nicht im Team.{{end}}
+{{/* Data: nickname */}}
+{{define "teamplan.member_not_team_member"}}„{{.}}“ ist bei diesem Event nicht als Orga angemeldet.{{end}}
+
+{{/* ---------- Form errors ---------- */}}
+
+{{define "teamplan.end_before_start"}}Das Ende muss nach dem Beginn liegen.{{end}}
+{{define "teamplan.window_too_long"}}Das Anwesenheitsfenster darf höchstens 14 Tage lang sein.{{end}}
+{{define "teamplan.block_hours_invalid"}}Bitte eine Blocklänge von 1, 2, 3, 4, 6 oder 12 Stunden wählen.{{end}}
+{{define "teamplan.shift_start_required"}}Bitte den Beginn angeben.{{end}}
+{{/* Data: web.NumberSeparators */}}
+{{define "teamplan.duration_invalid"}}Bitte eine Länge von 0{{.Decimal}}25 bis 24 Stunden angeben.{{end}}
+{{/* Data: Min, Max */}}
+{{define "teamplan.count_invalid"}}Bitte eine Anzahl von {{.Min}} bis {{.Max}} angeben.{{end}}
+{{define "teamplan.name_required"}}Bitte einen Namen angeben.{{end}}
+{{/* Data: maximum number of characters */}}
+{{define "teamplan.name_too_long"}}Der Name darf höchstens {{.}} Zeichen lang sein.{{end}}
+{{/* Data: Min, Max */}}
+{{define "teamplan.capacity_invalid"}}Bitte eine Personenzahl von {{.Min}} bis {{.Max}} angeben.{{end}}
+{{define "teamplan.presence_choice_required"}}Bitte angeben, ob du anwesend bist.{{end}}
+
+{{/* ---------- Confirmations ---------- */}}
+
+{{define "teamplan.window_saved"}}Anwesenheitsfenster gespeichert.{{end}}
+{{define "teamplan.plan_created"}}Teamplanung angelegt.{{end}}
+{{/* Data: Name, Count */}}
+{{define "teamplan.shift_type_created"}}Schichtart „{{.Name}}“ mit {{.Count}} Schichten angelegt.{{end}}
+{{/* Data: name */}}
+{{define "teamplan.shift_type_saved"}}Schichtart „{{.}}“ gespeichert.{{end}}
+{{define "teamplan.shift_type_deleted"}}Schichtart gelöscht.{{end}}
+{{define "teamplan.shift_added"}}Schicht hinzugefügt.{{end}}
+{{/* Data: number of added shifts (more than one) */}}
+{{define "teamplan.shifts_added"}}{{.}} Schichten hinzugefügt.{{end}}
+{{define "teamplan.shift_saved"}}Schicht gespeichert.{{end}}
+{{define "teamplan.shift_deleted"}}Schicht gelöscht.{{end}}
+{{/* Data: nickname */}}
+{{define "teamplan.member_assigned"}}„{{.}}“ eingetragen.{{end}}
+{{/* Data: nickname */}}
+{{define "teamplan.member_unassigned"}}„{{.}}“ ausgetragen.{{end}}
+{{define "teamplan.self_assigned"}}Du bist eingetragen.{{end}}
+{{define "teamplan.self_unassigned"}}Du bist ausgetragen.{{end}}

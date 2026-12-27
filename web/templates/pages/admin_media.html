@@ -1,0 +1,42 @@
+{{/* GET /admin/media – media library: upload area, filter, grid. Data: media.libraryData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <header class="admin__header">
+      <h1 class="page-title">Medien</h1>
+    </header>
+
+    {{if .CanUpload}}
+        {{/* The invisible file field covers the whole area: clicking and
+         drag & drop are handled by the browser, HTMX uploads on "change". */}}
+    <form class="dropzone" hx-post="/admin/media" hx-encoding="multipart/form-data"
+          hx-trigger="change" hx-target="#media-results" hx-include="#media-filter">
+      <input type="file" name="file" multiple accept="image/jpeg,image/png,image/gif,image/webp" aria-label="Bilder hochladen">
+      <span class="dropzone__text"><strong>Bilder hierher ziehen</strong> oder klicken zum Auswählen</span>
+      <span class="dropzone__hint">JPEG, PNG, GIF, WebP · max. {{maxUploadMegabytes}} MB pro Bild · EXIF-Daten werden entfernt</span>
+    </form>
+    {{end}}
+
+    <form id="media-filter" class="toolbar" action="/admin/media" method="get" role="search"
+          hx-get="/admin/media" hx-trigger="input delay:300ms, submit"
+          hx-target="#media-results" hx-push-url="true">
+      <input class="toolbar__search" type="search" name="q" value="{{.Query}}"
+             placeholder="Dateiname …" aria-label="Medien suchen">
+      <select name="tag" aria-label="Nach Tag filtern">
+        <option value="">Alle Tags</option>
+        {{range .Tags}}<option value="{{.Name}}"{{if eq .Name $.Data.Tag}} selected{{end}}>{{.Name}} ({{.Count}})</option>{{end}}
+      </select>
+      <label class="checkbox toolbar__check">
+        <input type="checkbox" name="only_unused"{{if .OnlyUnused}} checked{{end}}>
+        <span>Nur ungenutzte</span>
+      </label>
+      <noscript><button class="btn" type="submit">Filtern</button></noscript>
+    </form>
+
+    <div id="media-results">{{template "admin_media_results" .}}</div>
+    {{end}}
+  </section>
+</div>
+{{end}}

@@ -1,0 +1,10 @@
+{{/* Double opt-in for notification mails (internal/emailconfirm), plain-text part and subject.
+   Data: emailconfirm.mailData (ConfirmURL, Email, ValidHours). */}}
+{{define "subject"}}Bestätige deine E-Mail-Adresse für Benachrichtigungen von {{.SiteTitle}}{{end}}
+{{define "content"}}Hallo,
+
+bevor {{.SiteTitle}} dir Benachrichtigungen an {{.Data.Email}} schickt, bestätige bitte, dass die Adresse dir gehört:
+
+{{.Data.ConfirmURL}}
+
+Der Link ist {{.Data.ValidHours}} Stunden gültig. Wenn du das nicht angefordert hast, kannst du diese Mail einfach ignorieren – ohne Bestätigung bekommst du keine Benachrichtigungen per E-Mail.{{end}}

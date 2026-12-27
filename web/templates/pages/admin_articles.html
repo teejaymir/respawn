@@ -1,0 +1,24 @@
+{{/* GET /admin/articles – all articles including drafts. Data: []articles.Article */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    <header class="admin__header">
+      <h1 class="page-title">Artikel</h1>
+      <a class="btn btn--primary" href="/admin/articles/new">Artikel anlegen</a>
+    </header>
+    <p class="field__hint">
+      Dauerhafte Texte ohne Datum, z. B. Impressum, AGB, Datenschutzerklärung oder FAQ.
+      Veröffentlichte Artikel sind unter ihrer Adresse für alle erreichbar und stehen in der
+      Übersicht <a href="/info">Infos</a>; verlinken lassen sie sich zusätzlich in der Fußleiste
+      oder im Dropdown des Menüpunkts „Infos“.
+    </p>
+    <p class="field__hint">
+      Die Reihenfolge der Liste gilt überall: in der Übersicht, im Menü „Infos“ und in der Fußleiste.
+      Zum Sortieren eine Zeile am Griff ⠿ ziehen oder die Pfeile nutzen.
+    </p>
+
+    {{template "articles_admin_list" .Data}}
+  </section>
+</div>
+{{end}}

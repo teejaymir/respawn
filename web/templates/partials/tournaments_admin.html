@@ -1,0 +1,1291 @@
+{{/* Fragments of the tournament management: templates, tournaments in the event, teams and
+   the orga's actions in the tournament bracket. The bracket itself (tournament_bracket) is public
+   and in partials/tournaments.html. */}}
+
+{{/* Key data and rules of a template version (tournaments.VersionWithRules) –
+   on the template's page and in the view of a version. */}}
+{{define "tournament_template_details"}}
+<dl class="card facts tournament-facts">
+  <div><dt>Modus</dt><dd>{{.FormatLabel}} <span class="tournament-facts__secondary">{{.FormatDetailsLabel}}</span></dd></div>
+  <div><dt>Teamgröße</dt><dd>{{.TeamSizeLabel}}</dd></div>
+  <div><dt>Rundenzeit</dt><dd>{{.RoundMinutes}} Minuten</dd></div>
+  <div><dt>Version</dt><dd>{{.Version}} vom {{formatDate .CreatedAt}}</dd></div>
+</dl>
+<section class="card">
+  <h2 class="card__title">Regeln</h2>
+  <div class="prose">{{.RulesHTML}}</div>
+</section>
+{{end}}
+
+{{/* Form of a template (tournaments.templateFormData). On errors
+   HTMX replaces the form; after saving it goes to the template's page. */}}
+{{define "admin_tournament_template_form"}}
+{{$action := "/management/tournament-templates"}}{{if not .IsNew}}{{$action = printf "/management/tournament-templates/%d" .Template.ID}}{{end}}
+<form id="tournament-template-form" class="card form tournament-template-form" action="{{$action}}" method="post" autocomplete="off"
+      hx-post="{{$action}}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+  {{if not .IsNew}}
+  {{template "form_version" .FormVersion}}
+  <p class="field__hint">Speichern legt eine neue Version an; Turniere behalten ihre bisherige Version.</p>
+  {{end}}
+  <div class="field{{if .Errors.name}} has-error{{end}}">
+    <label for="tournament-template-name">Name</label>
+    <input id="tournament-template-name" name="name" type="text" maxlength="100" required
+           value="{{.Values.Name}}" placeholder="z. B. Counter-Strike 2 (5 vs. 5)">
+    {{with .Errors.name}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+    {{/* Numbers narrow, side by side */}}
+  <div class="tournament-template-form__numbers">
+    <div class="field{{if .Errors.team_size}} has-error{{end}}">
+      <label for="tournament-template-team-size">Teamgröße</label>
+      <input id="tournament-template-team-size" name="team_size" type="number" min="1" max="10" required value="{{.Values.TeamSize}}">
+      {{with .Errors.team_size}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+        {{/* Hidden for highscore (CSS) – there are no rounds, the value
+       stays at the default and is sent along */}}
+    <div class="field tournament-template-form__round-minutes{{if .Errors.round_minutes}} has-error{{end}}">
+      <label for="tournament-template-round-minutes">Rundenzeit (Minuten)</label>
+      <input id="tournament-template-round-minutes" name="round_minutes" type="number" min="5" max="600" required value="{{.Values.RoundMinutes}}">
+      {{with .Errors.round_minutes}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </div>
+
+    {{/* Mode as a radio group; the fields per mode are shown by CSS only
+     (:has() on the form). Hidden fields are sent along – the server
+     stores the default values for them. */}}
+  <fieldset class="field tournament-template-form__formats{{if .Errors.format}} has-error{{end}}">
+    <legend>Modus</legend>
+    {{range .FormatOptions}}
+    <label class="tournament-template-form__format-option">
+      <input type="radio" name="format" value="{{.Format}}" required{{if eq .Format $.Values.Format}} checked{{end}}> {{.Label}}
+    </label>
+    {{end}}
+    {{with .Errors.format}}<p class="field__error">{{.}}</p>{{end}}
+  </fieldset>
+
+  <div class="tournament-template-form__numbers tournament-template-form__groups">
+    <div class="field{{if .Errors.group_size}} has-error{{end}}">
+      <label for="tournament-template-group-size">Teams je Gruppe</label>
+      <input id="tournament-template-group-size" name="group_size" type="number" min="3" max="8" value="{{.Values.GroupSize}}">
+      {{with .Errors.group_size}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.advancing_per_group}} has-error{{end}}">
+      <label for="tournament-template-advancing-per-group">Weiter je Gruppe</label>
+      <input id="tournament-template-advancing-per-group" name="advancing_per_group" type="number" min="1" max="4" value="{{.Values.AdvancingPerGroup}}">
+      {{with .Errors.advancing_per_group}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </div>
+
+  <div class="tournament-template-form__numbers tournament-template-form__swiss">
+    <div class="field{{if .Errors.swiss_round_count}} has-error{{end}}">
+      <label for="tournament-template-swiss-round-count">Runden <span class="optional">0 = automatisch</span></label>
+      <input id="tournament-template-swiss-round-count" name="swiss_round_count" type="number" min="0" max="10" value="{{.Values.SwissRoundCount}}">
+      {{with .Errors.swiss_round_count}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.playoff_team_count}} has-error{{end}}">
+      <label for="tournament-template-playoff-team-count">Teams im K.-o. danach <span class="optional">0 = keine K.-o.-Runde</span></label>
+      <input id="tournament-template-playoff-team-count" name="playoff_team_count" type="number" min="0" max="64" value="{{.Values.PlayoffTeamCount}}">
+      {{with .Errors.playoff_team_count}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </div>
+
+    {{/* Highscore: scoring and duration of submitting (replaces the round time) */}}
+  <div class="tournament-template-form__highscore">
+    <fieldset class="field tournament-template-form__formats{{if .Errors.score_kind}} has-error{{end}}">
+      <legend>Wertung</legend>
+      <label class="tournament-template-form__format-option">
+        <input type="radio" name="score_kind" value="points"{{if eq .Values.ScoreKind "points"}} checked{{end}}> Punkte – höher ist besser
+      </label>
+      <label class="tournament-template-form__format-option">
+        <input type="radio" name="score_kind" value="time"{{if eq .Values.ScoreKind "time"}} checked{{end}}> Zeit – kürzer ist besser
+      </label>
+      {{with .Errors.score_kind}}<p class="field__error">{{.}}</p>{{end}}
+    </fieldset>
+    <div class="tournament-template-form__numbers">
+      <div class="field{{if .Errors.submission_minutes}} has-error{{end}}">
+        <label for="tournament-template-submission-minutes">Dauer (Minuten) <span class="optional">Einreichen ab dem Start, bis 4320 = 3 Tage</span></label>
+        <input id="tournament-template-submission-minutes" name="submission_minutes" type="number" min="5" max="4320" value="{{.Values.SubmissionMinutes}}">
+        {{with .Errors.submission_minutes}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+    </div>
+  </div>
+
+    {{/* Third-place match: only for single elimination, groups and Swiss system (CSS hides it otherwise) */}}
+  <div class="field tournament-template-form__third-place">
+    <label for="tournament-template-third-place">Spiel um Platz 3</label>
+    <select id="tournament-template-third-place" name="is_third_place_before_final">
+      <option value="0"{{if not .Values.IsThirdPlaceBeforeFinal}} selected{{end}}>gleichzeitig mit dem Finale</option>
+      <option value="1"{{if .Values.IsThirdPlaceBeforeFinal}} selected{{end}}>vor dem Finale (eigenes Zeitfenster, z. B. für die Liveübertragung)</option>
+    </select>
+  </div>
+
+  <label class="checkbox tournament-template-form__draws">
+    <input type="checkbox" name="allows_draws" value="1"{{if .Values.AllowsDraws}} checked{{end}}> Unentschieden erlaubt
+    <span class="field__hint">nur in Gruppen- und Schweizer Spielen, nie im K.-o.</span>
+  </label>
+
+  <div class="field{{if .Errors.rules}} has-error{{end}}">
+    <label for="{{.Editor.ID}}">Regeln</label>
+    {{template "markdown_editor" .Editor}}
+    {{with .Errors.rules}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <div class="form__actions">
+    {{if not .IsNew}}
+    <a class="btn btn--ghost" href="/management/tournament-templates/{{.Template.ID}}">Abbrechen</a>
+    {{end}}
+    <button class="btn btn--primary" type="submit">{{if .IsNew}}Anlegen{{else}}Speichern{{end}}</button>
+  </div>
+</form>
+{{end}}
+
+{{/* ---------- Tournaments in the event ---------- */}}
+
+{{/* Card "Turniere" on the admin page of the event (events.tournamentsSummary,
+   only with the tournaments.manage permission): all tournaments of the event and "Turnier anlegen". */}}
+{{define "admin_event_tournaments"}}
+<section class="card tournament-summary">
+  <h2 class="card__title">Turniere</h2>
+  {{if .Rows}}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Turnier</th>
+          <th>Vorlage</th>
+          <th>Start</th>
+          <th>Teams</th>
+          <th>Kosten</th>
+          <th>Status</th>
+          <th><span class="visually-hidden">Aktionen</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Rows}}
+        <tr class="table__row">
+          <td><a class="table__link" href="/management/events/{{$.EventID}}/tournaments/{{.ID}}">{{.Name}}</a></td>
+          <td>{{.Version.Name}} <span class="table__secondary">Version {{.Version.Version}} · {{.Version.TeamSizeLabel}} · {{.Version.FormatLabel}}</span></td>
+          <td>{{.StartsAtLabel}}</td>
+          <td>{{.TeamCount}} / {{.MaxTeams}}</td>
+          <td>{{.TokenCostLabel}}</td>
+          <td><span class="tag">{{.StatusLabel}}</span></td>
+          <td class="table__actions"><a class="btn btn--small" href="/management/events/{{$.EventID}}/tournaments/{{.ID}}">Öffnen</a></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="empty-state">Noch kein Turnier.</p>
+  {{end}}
+  <div class="tournament-summary__actions">
+    <a class="btn btn--primary" href="/management/events/{{.EventID}}/tournaments/new">Turnier anlegen</a>
+  </div>
+</section>
+{{end}}
+
+{{/* Form of a tournament (tournaments.tournamentFormData). On errors
+   HTMX replaces the form; after saving it goes to the tournament's page. */}}
+{{define "admin_tournament_form"}}
+{{$action := printf "/management/events/%d/tournaments" .Event.ID}}{{if not .IsNew}}{{$action = printf "/management/events/%d/tournaments/%d" .Event.ID .Tournament.ID}}{{end}}
+<form id="tournament-form" class="card form" action="{{$action}}" method="post"
+      hx-post="{{$action}}" hx-target="this" hx-swap="outerHTML">
+  <div class="field{{if .Errors.template_version_id}} has-error{{end}}">
+    <label for="tournament-template-version">Vorlage</label>
+    <select id="tournament-template-version" name="template_version_id" required>
+      {{if .IsNew}}<option value="">– bitte wählen –</option>{{end}}
+      {{range .VersionOptions}}
+      <option value="{{.ID}}"{{if eq .ID $.Values.TemplateVersionID}} selected{{end}}>{{.Name}} (Version {{.Version}}, {{.FormatLabel}}, {{.TeamSizeLabel}}, {{.RoundMinutes}} Min. je Runde)</option>
+      {{end}}
+    </select>
+    {{with .Errors.template_version_id}}<p class="field__error">{{.}}</p>{{end}}
+    {{if not .VersionOptions}}<p class="field__hint">Es gibt noch keine Vorlage – zuerst unter <a href="/management/tournament-templates/new">Turniervorlagen</a> anlegen.</p>{{end}}
+  </div>
+
+  <div class="field{{if .Errors.name}} has-error{{end}}">
+    <label for="tournament-name">Name <span class="optional">leer = Name der Vorlage</span></label>
+    <input id="tournament-name" name="name" type="text" maxlength="100" value="{{.Values.Name}}" placeholder="Name der Vorlage">
+    {{with .Errors.name}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <div class="form__grid">
+    <div class="field{{if .Errors.starts_at}} has-error{{end}}">
+      <label for="tournament-starts-at">Start</label>
+      <input id="tournament-starts-at" name="starts_at" type="datetime-local" required value="{{.Values.StartsAt}}">
+      {{with .Errors.starts_at}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.max_teams}} has-error{{end}}">
+      <label for="tournament-max-teams">Max. Teams</label>
+      <input id="tournament-max-teams" name="max_teams" type="number" min="2" max="256" required value="{{.Values.MaxTeams}}">
+      {{with .Errors.max_teams}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.token_cost}} has-error{{end}}">
+      <label for="tournament-token-cost">Kosten (Tokens pro Person)</label>
+      <input id="tournament-token-cost" name="token_cost" type="number" min="0" max="100" required value="{{.Values.TokenCost}}">
+      {{with .Errors.token_cost}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </div>
+  <p class="field__hint">Zeitzone: {{.TimeZoneName}}. Der Start muss im Zeitraum des Events liegen: {{formatPeriod .Event.StartsAt .Event.EndsAt}}.
+    Die Anmeldung schließt zur Startzeit oder beim Starten.</p>
+
+  <div class="form__actions">
+    {{if .IsNew}}
+    <a class="btn btn--ghost" href="{{.BackURL}}">Abbrechen</a>
+    {{else}}
+    <a class="btn btn--ghost" href="/management/events/{{.Event.ID}}/tournaments/{{.Tournament.ID}}">Abbrechen</a>
+    {{end}}
+    <button class="btn btn--primary" type="submit">{{if .IsNew}}Anlegen{{else}}Speichern{{end}}</button>
+  </div>
+</form>
+{{end}}
+
+{{/* Section "Teams" or "Teilnehmer" for team size 1 (tournaments.teamsData):
+   teams with members and paid tokens; in the registration phase removing (refunded),
+   entering by the orga ("Teilnehmer eintragen" or "Team anlegen", search by nickname), the
+   seeding list with the preview of the start (fragment admin_tournament_seeding) and
+   "Auslosen" (highscore has no draw: "Turnier starten") – hx-confirm names the incomplete teams
+   that drop out. In the drawn phase the bracket card above replaces seeding list and preview, and
+   "Turnier starten" makes it live. After removing or entering, the server returns the section anew. */}}
+{{define "admin_tournament_teams"}}
+{{$tournament := .Tournament}}
+{{$base := printf "/management/events/%d/tournaments/%d" $tournament.EventID $tournament.ID}}
+<section id="tournament-teams" class="card"{{if .IsOutOfBand}} hx-swap-oob="true"{{end}}>
+  <h2 class="card__title">{{if .IsSinglePlayer}}Teilnehmer{{else}}Teams{{end}} ({{len .Teams}} / {{$tournament.MaxTeams}})</h2>
+  {{if .Teams}}
+  <ul class="tournament-teams">
+    {{range .Teams}}
+    {{$team := .}}
+    <li class="tournament-team">
+      <div class="tournament-team__header">
+        <a class="tournament-team__name" href="{{$base}}/teams/{{.ID}}">{{.Label}}</a>
+        {{if .IsDisqualified}}<span class="tag tournament-match-admin__disqualified">disqualifiziert</span>{{end}}
+        {{if $.IsSinglePlayer}}
+        <span class="tournament-team__meta">{{range .Members}}{{.TokensPaidLabel}}{{end}}</span>
+        {{else if .IsComplete}}
+        <span class="tag">vollständig</span>
+        {{else}}
+        <span class="tag tournament-team__open">offen {{len .Members}}/{{$tournament.Version.TeamSize}}</span>
+        {{end}}
+        {{if $tournament.IsInRegistration}}
+        <button class="btn btn--small btn--danger" type="button" hx-delete="{{$base}}/teams/{{.ID}}"
+                hx-target="#tournament-teams" hx-swap="outerHTML"
+                hx-confirm="{{if $.IsSinglePlayer}}{{.Label}} aus dem Turnier entfernen?{{else}}Team „{{.Label}}“ entfernen?{{end}} Die Tokens werden erstattet.">Entfernen</button>
+        {{end}}
+      </div>
+      {{if not $.IsSinglePlayer}}
+            {{/* Team password for support (the page only shows it to the orga) */}}
+      <p class="tournament-team__meta">Passwort: <code class="tournament-password">{{.JoinPassword}}</code></p>
+      <ul class="tournament-team__members">
+        {{range .Members}}
+        <li class="tournament-team__member">
+          <span>{{.Nickname}}{{if eq .UserID $team.CaptainUserID}} <span class="tag">Kapitän</span>{{end}}</span>
+          <span class="tournament-team__meta">{{.TokensPaidLabel}}</span>
+          {{if $tournament.IsInRegistration}}
+          <button class="btn btn--small btn--ghost" type="button" hx-delete="{{$base}}/entries/{{.UserID}}"
+                  hx-target="#tournament-teams" hx-swap="outerHTML"
+                  hx-confirm="{{.Nickname}} aus dem Team entfernen?{{if eq .UserID $team.CaptainUserID}} Als Kapitän löst das das ganze Team auf.{{end}} Die Tokens werden erstattet.">Entfernen</button>
+          {{end}}
+        </li>
+        {{end}}
+      </ul>
+      {{end}}
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="empty-state">Noch niemand angemeldet.</p>
+  {{end}}
+
+  {{if $tournament.IsInRegistration}}
+    {{/* Entering by the orga: team size 1 enters the hit directly, otherwise the block
+     "Team anlegen" (own fragment, it comes back alone after an error on the name) */}}
+  <div class="tournament-add">
+    {{if .IsFull}}
+    <h3 class="tournament-add__title">{{if .IsSinglePlayer}}Teilnehmer eintragen{{else}}Team anlegen{{end}}</h3>
+    <p class="field__hint">Das Turnier ist voll. Für weitere {{if .IsSinglePlayer}}Teilnehmer{{else}}Teams{{end}} unter „Bearbeiten“ <em>Max. Teams</em> erhöhen{{if not .IsSinglePlayer}} – offenen Teams lassen sich weiter Mitglieder hinzufügen{{end}}.</p>
+    {{else if .IsSinglePlayer}}
+    <h3 class="tournament-add__title">Teilnehmer eintragen</h3>
+    <div class="field">
+      <label for="tournament-participant-search">Nickname suchen</label>
+      <input id="tournament-participant-search" type="search" name="q" autocomplete="off" placeholder="Nickname …"
+             hx-get="{{$base}}/candidates" hx-trigger="input changed delay:300ms, search" hx-target="#tournament-candidates">
+    </div>
+    <div id="tournament-candidates"></div>
+    {{else}}
+    {{template "admin_tournament_team_add" .TeamAdd}}
+    {{end}}
+  </div>
+
+  {{with .Seeding}}{{template "admin_tournament_seeding" .}}{{end}}
+
+  {{$isHighscore := eq $tournament.Version.Format "highscore"}}
+  <div class="tournament-start">
+    <p>{{if lt .CompleteTeamCount 2}}Zum {{if $isHighscore}}Starten{{else}}Auslosen{{end}} braucht es mindestens 2 vollständige Teams ({{.CompleteTeamCount}} bisher).
+      {{- else}}{{.CompleteTeamCount}} vollständige Teams{{with .IncompleteTeams}} · {{len .}} unvollständige werden beim {{if $isHighscore}}Start{{else}}Auslosen{{end}} entfernt{{end}}.{{end}}</p>
+    {{if $isHighscore}}
+    <button class="btn btn--primary" type="button" hx-post="{{$base}}/start" hx-confirm="{{.StartConfirmText}}">Turnier starten</button>
+    {{else}}
+    <button class="btn btn--primary" type="button" hx-post="{{$base}}/draw" hx-confirm="{{.DrawConfirmText}}">Auslosen</button>
+    {{end}}
+  </div>
+  {{else if $tournament.IsDrawn}}
+    {{/* The draw is done and visible in the bracket card; starting makes it public */}}
+  <div class="tournament-start">
+    <p>Ausgelost: {{.CompleteTeamCount}} {{if .IsSinglePlayer}}Teilnehmer{{else}}vollständige Teams{{end}}. Bis zum Start sieht nur die Orga den Baum.</p>
+    <button class="btn btn--primary" type="button" hx-post="{{$base}}/start" hx-confirm="{{.StartDrawnConfirmText}}">Turnier starten</button>
+  </div>
+  {{end}}
+</section>
+{{end}}
+
+{{/* Responses that carry two sections: the section "Teams" with the card "Zeitplan" out of band
+   (after removing/entering a team: the number of rounds changes) and the other way round (after an action on the
+   card: the preview of the seeding list shows the same start times). hx-swap-oob="true" replaces the
+   element with the same id; the one that is not out of band goes to the hx-target of the request. */}}
+{{define "admin_tournament_teams_response"}}{{template "admin_tournament_teams" .Teams}}{{with .OutOfBandSchedule}}{{template "admin_tournament_schedule" .}}{{end}}{{end}}
+{{define "admin_tournament_schedule_response"}}{{template "admin_tournament_schedule" .Schedule}}{{template "admin_tournament_teams" .Teams}}{{end}}
+
+{{/* Card "Zeitplan" (tournaments.scheduleData, admin_schedule.go) – not for highscore. In the
+   registration phase: round time (empty = value of the template), changeover time, breaks (no round
+   runs in a break; a round that would reach into it starts after its end) and the preview of the
+   rounds with their start times, breaks in between. Once the bracket is drawn the forms still work,
+   but they recompute ALL rounds (hx-confirm says so), and the preview gives way to the table of the
+   saved rounds with one start field each ("Rundenzeiten speichern"). From the start on only the
+   values. Field errors come back in the whole card (#tournament-schedule); success in the
+   registration phase also refreshes the section "Teams" (out of band), in the drawn state the page
+   reloads (the bracket shows the times too). */}}
+{{define "admin_tournament_schedule"}}
+{{$url := .TournamentURL}}
+<section id="tournament-schedule" class="card tournament-schedule"{{if .IsOutOfBand}} hx-swap-oob="true"{{end}}>
+  <h2 class="card__title">Zeitplan</h2>
+  {{if .IsEditable}}
+  {{$isSettingsForm := eq .ErrorForm "settings"}}
+  {{$isBreakForm := eq .ErrorForm "break"}}
+  <div class="tournament-schedule__forms">
+    <form class="tournament-match-admin__form" action="{{$url}}/schedule/settings" method="post"
+          hx-post="{{$url}}/schedule/settings" hx-target="#tournament-schedule" hx-swap="outerHTML"
+          {{- if .IsDrawn}} hx-confirm="Alle Rundenzeiten werden neu berechnet – einzeln gesetzte Zeiten werden ersetzt. Speichern?"{{end}}>
+      <h3 class="tournament-match-admin__form-title">Rundenzeit und Umbauzeit</h3>
+      <div class="field{{if and $isSettingsForm .Errors.round_minutes}} has-error{{end}}">
+        <label for="tournament-schedule-round-minutes">Rundenzeit in Minuten <span class="optional">leer = Vorlage</span></label>
+        <input id="tournament-schedule-round-minutes" name="round_minutes" type="number" min="5" max="600" step="1"
+               placeholder="{{.TemplateRoundMinutes}}" value="{{.Values.RoundMinutes}}">
+        {{if $isSettingsForm}}{{with .Errors.round_minutes}}<p class="field__error">{{.}}</p>{{end}}{{end}}
+      </div>
+      <div class="field{{if and $isSettingsForm .Errors.changeover_minutes}} has-error{{end}}">
+        <label for="tournament-schedule-changeover-minutes">Umbauzeit in Minuten</label>
+        <input id="tournament-schedule-changeover-minutes" name="changeover_minutes" type="number" min="0" max="120" step="1"
+               required value="{{.Values.ChangeoverMinutes}}">
+        {{if $isSettingsForm}}{{with .Errors.changeover_minutes}}<p class="field__error">{{.}}</p>{{end}}{{end}}
+        <p class="field__hint">Zeit zwischen dem Ende einer Runde und dem Start der nächsten (nicht nach einer Pause).</p>
+      </div>
+      <div class="form__actions">
+        <button class="btn" type="submit">Speichern</button>
+      </div>
+    </form>
+
+    <form class="tournament-match-admin__form" action="{{$url}}/schedule/breaks" method="post"
+          hx-post="{{$url}}/schedule/breaks" hx-target="#tournament-schedule" hx-swap="outerHTML"
+          {{- if .IsDrawn}} hx-confirm="Alle Rundenzeiten werden neu berechnet – einzeln gesetzte Zeiten werden ersetzt. Pause hinzufügen?"{{end}}>
+      <h3 class="tournament-match-admin__form-title">Pause hinzufügen</h3>
+      <div class="field{{if and $isBreakForm .Errors.break_name}} has-error{{end}}">
+        <label for="tournament-schedule-break-name">Name <span class="optional">optional</span></label>
+        <input id="tournament-schedule-break-name" name="break_name" type="text" maxlength="60" placeholder="Abendessen"
+               value="{{.Values.BreakName}}">
+        {{if $isBreakForm}}{{with .Errors.break_name}}<p class="field__error">{{.}}</p>{{end}}{{end}}
+      </div>
+      <div class="field{{if and $isBreakForm .Errors.break_starts_at}} has-error{{end}}">
+        <label for="tournament-schedule-break-starts-at">Beginn</label>
+        <input id="tournament-schedule-break-starts-at" name="break_starts_at" type="datetime-local" required value="{{.Values.BreakStartsAt}}">
+        {{if $isBreakForm}}{{with .Errors.break_starts_at}}<p class="field__error">{{.}}</p>{{end}}{{end}}
+      </div>
+      <div class="field{{if and $isBreakForm .Errors.break_ends_at}} has-error{{end}}">
+        <label for="tournament-schedule-break-ends-at">Ende</label>
+        <input id="tournament-schedule-break-ends-at" name="break_ends_at" type="datetime-local" required value="{{.Values.BreakEndsAt}}">
+        {{if $isBreakForm}}{{with .Errors.break_ends_at}}<p class="field__error">{{.}}</p>{{end}}{{end}}
+      </div>
+      <div class="form__actions">
+        <button class="btn" type="submit">Hinzufügen</button>
+      </div>
+    </form>
+  </div>
+  {{if .IsDrawn}}<p class="field__hint tournament-schedule__note">Das Turnier ist ausgelost: Rundenzeit, Umbauzeit und Pausen berechnen alle Rundenzeiten neu, ab der ersten Runde. Einzeln gesetzte Zeiten werden dabei ersetzt.</p>{{end}}
+  {{else}}
+  <dl class="facts tournament-schedule__facts">
+    <div><dt>Rundenzeit</dt><dd>{{.Tournament.RoundMinutes}} Minuten</dd></div>
+    <div><dt>Umbauzeit</dt><dd>{{.Tournament.ChangeoverMinutes}} Minuten</dd></div>
+  </dl>
+  {{end}}
+
+  <h3 class="tournament-schedule__title">Pausen</h3>
+  {{if .Breaks}}
+  <ul class="tournament-schedule__breaks">
+    {{range .Breaks}}
+    <li class="tournament-schedule__break">
+      <span class="tournament-schedule__break-name">{{.Name}}</span>
+      <span class="tournament-schedule__break-period">{{.PeriodLabel}}</span>
+      {{if $.IsEditable}}
+      <button class="btn btn--small btn--danger" type="button" hx-delete="{{$url}}/schedule/breaks/{{.ID}}"
+              hx-target="#tournament-schedule" hx-swap="outerHTML"
+              hx-confirm="Pause „{{.Name}}“ entfernen?{{if $.IsDrawn}} Alle Rundenzeiten werden neu berechnet – einzeln gesetzte Zeiten werden ersetzt.{{end}}">Entfernen</button>
+      {{end}}
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="empty-state">Keine Pausen.</p>
+  {{end}}
+
+  {{if .IsDrawn}}
+  <h3 class="tournament-schedule__title">Rundenzeiten</h3>
+  {{if .HasLateRound}}
+  <p class="tournament-schedule__warning" role="alert">Mindestens eine Runde beginnt erst nach dem Ende des Events ({{.EventEndsAtLabel}}).</p>
+  {{end}}
+  <form action="{{$url}}/schedule/time-slots" method="post" hx-post="{{$url}}/schedule/time-slots"
+        hx-target="#tournament-schedule" hx-swap="outerHTML">
+    {{with .TimeSlotsError}}<p class="field__error" role="alert">{{.}}</p>{{end}}
+    <div class="table-wrap">
+      <table class="table tournament-schedule__timeline">
+        <thead><tr><th scope="col">Runde</th><th scope="col">Beginn</th></tr></thead>
+        <tbody>
+          {{range .Timeline}}
+          {{if .IsBreak}}
+          <tr class="tournament-schedule__timeline-break">
+            <td>{{.Label}} <span class="tag">Pause</span></td>
+            <td>{{.TimeLabel}}</td>
+          </tr>
+          {{else}}
+          <tr>
+            <td><label for="tournament-schedule-time-slot-{{.TimeSlot}}">{{.Label}}</label></td>
+            <td>
+              <div class="field{{if .InputError}} has-error{{end}}">
+                <input id="tournament-schedule-time-slot-{{.TimeSlot}}" name="starts_at_{{.TimeSlot}}" type="datetime-local" required value="{{.InputValue}}">
+                {{if .IsAfterEnd}}<span class="tag tournament-schedule__late">nach Eventende</span>{{end}}
+                {{with .InputError}}<p class="field__error">{{.}}</p>{{end}}
+              </div>
+            </td>
+          </tr>
+          {{end}}
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    <p class="field__hint">Jede Runde muss nach der Runde davor beginnen und im Zeitraum des Events liegen. Die erste Runde ist die Startzeit des Turniers.</p>
+    <div class="form__actions">
+      <button class="btn btn--primary" type="submit">Rundenzeiten speichern</button>
+    </div>
+  </form>
+  {{else if .IsEditable}}
+  <h3 class="tournament-schedule__title">Geplante Runden</h3>
+  {{if .PreviewError}}
+  <p class="field__hint">Noch keine Vorschau: {{.PreviewError}}</p>
+  {{else}}
+  {{if .HasLateRound}}
+  <p class="tournament-schedule__warning" role="alert">Mindestens eine Runde beginnt erst nach dem Ende des Events ({{.EventEndsAtLabel}}).</p>
+  {{end}}
+  <div class="table-wrap">
+    <table class="table tournament-schedule__timeline">
+      <thead><tr><th scope="col">Runde</th><th scope="col">Beginn</th></tr></thead>
+      <tbody>
+        {{range .Timeline}}
+        <tr{{if .IsBreak}} class="tournament-schedule__timeline-break"{{end}}>
+          <td>{{.Label}}{{if .IsBreak}} <span class="tag">Pause</span>{{end}}</td>
+          <td>{{.TimeLabel}}{{if .IsAfterEnd}} <span class="tag tournament-schedule__late">nach Eventende</span>{{end}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  <p class="field__hint">Vorschau mit den vollständigen, nicht disqualifizierten Teams von jetzt; die Startzeiten stimmen mit dem Turnierbaum nach dem Start überein.</p>
+  {{end}}
+  {{end}}
+</section>
+{{end}}
+
+{{/* Block "Setzliste" in the section "Teams" (tournaments.seedingData) – only in the registration
+   phase and not in highscore mode. The seeded teams in their order with the place at the start
+   ("–" for a team that does not take part as it stands: incomplete or disqualified; the teams
+   behind it move up). Sorting via drag & drop on the handle (app.js, posts the order to
+   …/seeding/order and inserts the answer into data-sort-target) or with ↑/↓ – real forms, usable
+   via keyboard and without JavaScript. Below it "setzen" with a selection of the teams that are not
+   seeded yet, then the preview of the start: groups as lists, otherwise the bracket of the start
+   (fragment tournament_bracket without the organizers' actions); places the draw fills are shown
+   as "gelost". Every action answers with the whole section #tournament-teams, because list,
+   preview and the confirmation text of the start belong together. */}}
+{{define "admin_tournament_seeding"}}
+{{$base := printf "/management/events/%d/tournaments/%d" .Tournament.EventID .Tournament.ID}}
+{{$lastIndex := len .Entries | add -1}}
+{{$format := .Tournament.Version.Format}}
+<div id="tournament-seeding" class="tournament-seeding">
+  <h3 class="tournament-add__title">Setzliste</h3>
+  <p class="field__hint">Nur die stärksten {{if .IsSinglePlayer}}Teilnehmer{{else}}Teams{{end}} setzen, der Rest wird beim Start ausgelost.
+    {{- if eq $format "groups"}} Die Gesetzten kommen in verschiedene Gruppen (1 → A, 2 → B …, danach in umgekehrter Reihenfolge zurück).
+    {{- else if eq $format "swiss"}} In der ersten Runde spielt die obere Hälfte gegen die untere – Gesetzte treffen dort nicht aufeinander.
+    {{- else}} 1 und 2 treffen sich frühestens im Finale, 1–4 frühestens im Halbfinale; Freilose gehen zuerst an die Gesetzten.{{end}}</p>
+
+  {{if .Entries}}
+  <ol class="tournament-seeding__list" data-sortable data-sort-axis="vertical" data-sort-url="{{$base}}/seeding/order" data-sort-target="#tournament-teams">
+    {{range $i, $entry := .Entries}}
+    <li class="tournament-seeding__item" data-sort-id="{{.Team.ID}}">
+      <span class="tournament-seeding__handle" draggable="true" title="Ziehen zum Sortieren" aria-hidden="true">⠿</span>
+      <span class="tournament-seeding__rank">{{if .Rank}}#{{.Rank}}{{else}}–{{end}}</span>
+      <span class="tournament-seeding__name">{{.Team.Label}}
+        {{- if .Team.IsDisqualified}} <span class="tag tournament-match-admin__disqualified">disqualifiziert</span>
+        {{- else if not .Team.IsComplete}} <span class="tag tournament-team__open">unvollständig – fällt beim Start weg</span>{{end}}</span>
+      <span class="tournament-seeding__actions">
+        <form class="tournament-seeding__move" method="post" action="{{$base}}/seeding/{{.Team.ID}}/move?direction=up"
+              hx-post="{{$base}}/seeding/{{.Team.ID}}/move?direction=up" hx-target="#tournament-teams" hx-swap="outerHTML">
+          <button class="btn btn--small btn--ghost" type="submit" title="Nach oben" aria-label="„{{.Team.Label}}“ nach oben"{{if eq $i 0}} disabled{{end}}>↑</button>
+        </form>
+        <form class="tournament-seeding__move" method="post" action="{{$base}}/seeding/{{.Team.ID}}/move?direction=down"
+              hx-post="{{$base}}/seeding/{{.Team.ID}}/move?direction=down" hx-target="#tournament-teams" hx-swap="outerHTML">
+          <button class="btn btn--small btn--ghost" type="submit" title="Nach unten" aria-label="„{{.Team.Label}}“ nach unten"{{if eq $i $lastIndex}} disabled{{end}}>↓</button>
+        </form>
+        <button class="btn btn--small btn--ghost" type="button" hx-delete="{{$base}}/seeding/{{.Team.ID}}"
+                hx-target="#tournament-teams" hx-swap="outerHTML" aria-label="„{{.Team.Label}}“ aus der Setzliste nehmen">Entfernen</button>
+      </span>
+    </li>
+    {{end}}
+  </ol>
+  {{end}}
+
+  {{if .Candidates}}
+  <form class="tournament-seeding__add" method="post" action="{{$base}}/seeding"
+        hx-post="{{$base}}/seeding" hx-target="#tournament-teams" hx-swap="outerHTML">
+    <div class="field">
+      <label for="tournament-seeding-team">{{if .IsSinglePlayer}}Teilnehmer{{else}}Team{{end}} setzen</label>
+      <select id="tournament-seeding-team" name="team_id" required>
+        <option value="">– auswählen –</option>
+        {{range .Candidates}}<option value="{{.ID}}">{{.Label}}{{if not .IsComplete}} (unvollständig){{end}}</option>{{end}}
+      </select>
+    </div>
+    <button class="btn btn--small" type="submit">Setzen</button>
+  </form>
+  {{end}}
+
+  {{if .Preview}}
+  <section class="tournament-seeding__preview" aria-labelledby="tournament-seeding-preview-title">
+    <h4 id="tournament-seeding-preview-title" class="tournament-seeding__preview-title">Vorschau des Starts</h4>
+    <p class="field__hint">„gelost“ füllt das Los beim Start – die Plätze der Gesetzten stehen fest.</p>
+    {{with .Preview.Groups}}
+    <div class="tournament-seeding-groups">
+      {{range .}}
+      <section class="tournament-seeding-group">
+        <h5 class="tournament-group__title">Gruppe {{.Letter}}</h5>
+        <ul class="tournament-seeding-group__teams">
+          {{range .Teams}}<li{{if .IsDrawn}} class="text-muted"{{end}}>{{.Label}}</li>{{end}}
+        </ul>
+      </section>
+      {{end}}
+    </div>
+    {{end}}
+    {{with .Preview.Bracket}}{{template "tournament_bracket" .}}{{end}}
+  </section>
+  {{else if .PreviewError}}
+  <p class="tournament-seeding__notice">Noch keine Vorschau: {{.PreviewError}}</p>
+  {{else if .Entries}}
+  <p class="tournament-seeding__notice">Keins der gesetzten {{if .IsSinglePlayer}}Teilnehmer{{else}}Teams{{end}} wäre beim Start dabei – es wird alles ausgelost.</p>
+  {{else}}
+  <p class="tournament-seeding__notice">Noch niemand gesetzt – beim Start wird alles ausgelost.</p>
+  {{end}}
+</div>
+{{end}}
+
+{{/* Block "Team anlegen" in the section "Teams" (tournaments.teamAddData): team name and the
+   search for the captain. The name field is outside a form – the buttons of the hits send it
+   along with the search (hx-include), so that an error on the name can show the block again
+   with the input and the hits. Success leads to the new team page (HX-Redirect). */}}
+{{define "admin_tournament_team_add"}}
+{{$base := printf "/management/events/%d/tournaments/%d" .Tournament.EventID .Tournament.ID}}
+<div id="tournament-team-add" class="tournament-add__team">
+  <h3 class="tournament-add__title">Team anlegen</h3>
+  <div class="field{{if .NameError}} has-error{{end}}">
+    <label for="tournament-new-team-name">Teamname</label>
+    <input id="tournament-new-team-name" name="name" type="text" maxlength="40" value="{{.Name}}">
+    {{with .NameError}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+  <div class="field">
+    <label for="tournament-captain-search">Kapitän suchen</label>
+    <input id="tournament-captain-search" type="search" name="q" autocomplete="off" placeholder="Nickname …" value="{{.Search.Query}}"
+           hx-get="{{$base}}/candidates" hx-trigger="input changed delay:300ms, search" hx-target="#tournament-candidates">
+  </div>
+  <div id="tournament-candidates">{{template "admin_tournament_candidates" .Search}}</div>
+  <p class="field__hint">Die weiteren Mitglieder kommen danach auf der Teamseite dazu – ohne Team-Passwort.</p>
+</div>
+{{end}}
+
+{{/* Hits of the search for persons the orga can enter (tournaments.candidatesData): eligible
+   attendees of the event, not yet in the tournament, with enough free tokens. .Purpose decides
+   the button and the section the response replaces: "participant" (section "Teilnehmer"),
+   "captain" (block "Team anlegen" for an error on the name, success redirects) or "member"
+   (team page). */}}
+{{define "admin_tournament_candidates"}}
+{{if .Candidates}}
+{{$target := "#tournament-teams"}}
+{{if eq .Purpose "captain"}}{{$target = "#tournament-team-add"}}{{else if eq .Purpose "member"}}{{$target = "#tournament-team-admin"}}{{end}}
+<ul class="tournament-candidates">
+  {{range .Candidates}}
+  <li class="tournament-candidates__item">
+    <span class="tournament-candidates__name">{{.Nickname}} <span class="table__secondary">{{.FreeTokens}} freie Tokens</span></span>
+    <form action="{{$.ActionURL}}" method="post" hx-post="{{$.ActionURL}}" hx-target="{{$target}}" hx-swap="outerHTML"
+          {{- if eq $.Purpose "captain"}} hx-include="#tournament-new-team-name, #tournament-captain-search"{{end}}>
+      <input type="hidden" name="{{if eq $.Purpose "captain"}}captain_user_id{{else}}user_id{{end}}" value="{{.UserID}}">
+      <button class="btn btn--small btn--primary" type="submit">
+        {{- if eq $.Purpose "captain"}}Als Kapitän anlegen{{else if eq $.Purpose "member"}}Hinzufügen{{else}}Eintragen{{end -}}
+      </button>
+    </form>
+  </li>
+  {{end}}
+</ul>
+{{if .HasMore}}<p class="field__hint">Es gibt weitere Treffer – bitte genauer suchen.</p>{{end}}
+{{else if .Query}}
+<p class="empty-state">Niemand gefunden. Angeboten werden nur berechtigte Teilnehmer des Events, die noch nicht im Turnier sind und genug freie Tokens haben.</p>
+{{end}}
+{{end}}
+
+{{/* Bracket in the admin (tournaments.Bracket with IsAdmin): frame with id, which HTMX
+   replaces after confirming or entering results. In group mode below it the button "K.-o.-Runde starten" –
+   only when all group matches are decided and the knockout round is still missing (the server checks again);
+   success reloads the page (HX-Redirect), because bracket, schedule and log change. In the Swiss system likewise
+   "Nächste Runde auslosen" (current round decided, rounds still left) and after the last round
+   "K.-o.-Runde starten" (if the template provides one). */}}
+{{define "admin_tournament_bracket"}}
+<section id="tournament-bracket" class="card">
+  <h2 class="card__title">{{.CardTitle}}</h2>
+  {{template "tournament_bracket" .}}
+  {{with .GroupStage}}{{if .CanStartPlayoff}}
+  {{template "admin_tournament_playoff_start" ($.PlayoffStartForm .PlayoffConfirmText "Alle Gruppenspiele sind entschieden.")}}
+  {{end}}{{end}}
+  {{with .SwissStage}}
+  {{if .CanDrawNextRound}}
+  {{$swissRoundURL := printf "/management/events/%d/tournaments/%d/swiss-rounds" $.EventID $.TournamentID}}
+  <form class="tournament-playoff-start" action="{{$swissRoundURL}}" method="post"
+        hx-post="{{$swissRoundURL}}" hx-confirm="{{.DrawConfirmText}}">
+    <p>Alle Spiele der laufenden Runde sind entschieden.</p>
+    <button class="btn btn--primary" type="submit">Nächste Runde auslosen (Runde {{.NextRoundNumber}} von {{.RoundCount}})</button>
+  </form>
+  {{end}}
+  {{if .CanStartPlayoff}}
+  {{template "admin_tournament_playoff_start" ($.PlayoffStartForm .PlayoffConfirmText "Alle Schweizer Runden sind entschieden.")}}
+  {{end}}
+  {{end}}
+  {{with .Highscore}}{{template "admin_tournament_highscores" ($.HighscoreAdmin)}}{{end}}
+</section>
+{{end}}
+
+{{/* Button "K.-o.-Runde starten" under the groups or the Swiss table (tournaments.playoffStartForm). */}}
+{{define "admin_tournament_playoff_start"}}
+<form class="tournament-playoff-start" action="{{.URL}}" method="post"
+      hx-post="{{.URL}}" hx-confirm="{{.ConfirmText}}">
+  <p>{{.Hint}}</p>
+  <button class="btn btn--primary" type="submit">K.-o.-Runde starten</button>
+</form>
+{{end}}
+
+{{/* Highscore in the admin (tournaments.HighscoreAdmin): all submissions –
+   open ones first, then the others, newest on top – with "Bestätigen" and
+   "Ablehnen" (open ones) or "Zurücknehmen" (confirmed), each with a
+   reason that the team sees; below it the form "Wert eintragen"
+   (confirmed immediately). hx-target on the outer element: every action returns the
+   whole card #tournament-bracket anew. On smartphones the table becomes
+   a card per submission (CSS, data-label). */}}
+{{define "admin_tournament_highscores"}}
+{{$highscoreURL := printf "/management/events/%d/tournaments/%d/highscores" .EventID .TournamentID}}
+{{with .Stage}}
+{{$stage := .}}
+<section class="tournament-highscore-admin" hx-target="#tournament-bracket" hx-swap="outerHTML">
+  <h3 class="tournament-bracket-section__title">Einreichungen</h3>
+  {{if .Entries}}
+  <div class="table-wrap">
+    <table class="table tournament-highscore-review">
+      <thead>
+        <tr>
+          <th>{{if .IsSinglePlayer}}Spieler{{else}}Team{{end}}</th>
+          <th>Wert</th>
+          <th>Hinweis</th>
+          <th>Eingereicht</th>
+          <th>Status</th>
+          <th>Prüfen</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Entries}}
+        {{$entryURL := printf "%s/%d" $highscoreURL .ID}}
+        {{$rejectError := $stage.RejectError .ID}}
+        <tr class="table__row tournament-highscore-review__row tournament-highscore-review__row--{{.Status}}">
+          <td data-label="{{if $stage.IsSinglePlayer}}Spieler{{else}}Team{{end}}">{{.TeamLabel}}</td>
+          <td data-label="Wert" class="tournament-standings__points">{{.ValueLabel}}</td>
+          <td data-label="Hinweis" class="tournament-highscore-review__note">{{.Note}}</td>
+          <td data-label="Eingereicht">{{.SubmittedAtLabel}}{{with .SubmittedByNickname}}<br><span class="table__secondary">{{.}}</span>{{end}}</td>
+          <td data-label="Status">
+            <span class="tag tournament-highscore-review__status">{{.StatusLabel}}</span>
+            {{with .ReviewedAtLabel}}<br><span class="table__secondary">{{.}}</span>{{end}}
+            {{with .ReviewedByNickname}}<span class="table__secondary"> · {{.}}</span>{{end}}
+            {{with .ReviewReason}}<p class="tournament-highscore-review__reason">Begründung: {{.}}</p>{{end}}
+          </td>
+          <td data-label="Prüfen">
+            {{if ne .Status "rejected"}}
+            <div class="tournament-highscore-review__actions">
+              {{if eq .Status "submitted"}}
+              <form action="{{$entryURL}}/confirmation" method="post" hx-post="{{$entryURL}}/confirmation">
+                <button class="btn btn--small btn--primary" type="submit">Bestätigen</button>
+              </form>
+              {{end}}
+              <form class="tournament-highscore-review__reject{{if $rejectError}} has-error{{end}}" action="{{$entryURL}}/rejection" method="post" hx-post="{{$entryURL}}/rejection">
+                <input name="reason" type="text" maxlength="300" placeholder="Begründung" value="{{$stage.RejectReason .ID}}"
+                       aria-label="Begründung{{if eq .Status "confirmed"}} für das Zurücknehmen{{else}} für die Ablehnung{{end}}">
+                <button class="btn btn--small btn--ghost" type="submit">{{if eq .Status "confirmed"}}Zurücknehmen{{else}}Ablehnen{{end}}</button>
+              </form>
+              {{with $rejectError}}<p class="field__error">{{.}}</p>{{end}}
+            </div>
+            {{end}}
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{with .EntriesShownLimit}}<p class="field__hint">Es gibt mehr Einreichungen – angezeigt werden die offenen und die neuesten, insgesamt {{.}}.</p>{{end}}
+  {{else}}
+  <p class="empty-state">Noch keine Einreichungen.</p>
+  {{end}}
+
+  <h3 class="tournament-bracket-section__title">Wert eintragen</h3>
+  {{with .EnterForm}}
+  <form class="tournament-report__form" action="{{$highscoreURL}}" method="post" hx-post="{{$highscoreURL}}">
+    <div class="tournament-report__fields">
+      <div class="field{{if .Errors.team_id}} has-error{{end}}">
+        <label for="tournament-highscore-team">Team</label>
+        <select id="tournament-highscore-team" name="team_id" required>
+          <option value="">– wählen –</option>
+          {{range .Teams}}<option value="{{.ID}}"{{if eq (printf "%d" .ID) $.Stage.EnterForm.Values.TeamID}} selected{{end}}>{{.Label}}</option>{{end}}
+        </select>
+      </div>
+      <div class="field{{if .Errors.score}} has-error{{end}}">
+        <label for="tournament-highscore-enter-score">Wert</label>
+        <input id="tournament-highscore-enter-score" name="score" type="text" autocomplete="off" required
+               placeholder="{{$.Stage.ScorePlaceholder}}" value="{{.Values.Score}}">
+      </div>
+      <div class="field tournament-highscore-form__note{{if .Errors.note}} has-error{{end}}">
+        <label for="tournament-highscore-enter-note">Hinweis <span class="optional">optional</span></label>
+        <input id="tournament-highscore-enter-note" name="note" type="text" maxlength="300" value="{{.Values.Note}}">
+      </div>
+      <button class="btn btn--primary" type="submit">Wert eintragen</button>
+    </div>
+    {{with .Errors.team_id}}<p class="field__error">{{.}}</p>{{end}}
+    {{with .Errors.score}}<p class="field__error">{{.}}</p>{{end}}
+    {{with .Errors.note}}<p class="field__error">{{.}}</p>{{end}}
+  </form>
+  {{end}}
+</section>
+{{end}}
+{{end}}
+
+{{/* Log of the tournament (tournaments.logData): who changed what and when,
+   newest first. At the very bottom of the tournament page. */}}
+{{define "admin_tournament_log"}}
+<section id="tournament-log" class="card">
+  <h2 class="card__title">Protokoll</h2>
+  {{if .Entries}}
+  <div class="table-wrap">
+    <table class="table tournament-log">
+      <thead>
+        <tr>
+          <th>Zeit</th>
+          <th>Wer</th>
+          <th>Was</th>
+          <th>Begründung</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Entries}}
+        <tr class="table__row">
+          <td>{{.CreatedAtLabel}}</td>
+          <td>{{with .ActorNickname}}{{.}}{{else}}{{if eq .Action "highscore_finished"}}<span class="table__secondary">automatisch</span>{{else}}<span class="table__secondary">gelöschtes Konto</span>{{end}}{{end}}</td>
+          <td>{{.Message}}</td>
+          <td>{{.Reason}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{with .ShownLimit}}<p class="field__hint">Es gibt ältere Einträge – angezeigt werden nur die neuesten {{.}}.</p>{{end}}
+  {{else}}
+  <p class="empty-state">Noch keine Eingriffe.</p>
+  {{end}}
+</section>
+{{end}}
+
+{{/* ---------- Match page ---------- */}}
+
+{{/* Team on the match page (tournaments.TeamRef, nil = slot empty). */}}
+{{define "admin_tournament_match_team"}}{{with .}}<span class="tournament-match-admin__team{{if .IsDisqualified}} is-disqualified{{end}}">{{.Label}}</span>{{if .IsDisqualified}} <span class="tag tournament-match-admin__disqualified">disqualifiziert</span>{{end}}{{else}}<span class="text-muted">offen</span>{{end}}{{end}}
+
+{{/* Section of the match page (tournaments.matchToolsData) that each form
+   replaces via HTMX (hx-target on the form, fallback without JavaScript via
+   action/method). On top the key data of the match, then – depending on the state –
+   the tools: enter/correct result and award a walkover (match with two
+   teams), reset (decided or reported, with hx-confirm) and the
+   note (always, also for a bye). If a change would reset follow-up matches,
+   a confirmation prompt replaces the tools: it repeats the inputs as hidden fields
+   and names each of these matches with reset_match_id. The forms for the result send along which teams they showed
+   (ShownTeams; autocomplete="off": otherwise Firefox refills the hidden fields after a reload). Cancelled tournaments only display. Errors belong to the form ErrorForm. At the very bottom the
+   log of this match. */}}
+{{define "admin_tournament_match_tools"}}
+{{$url := .MatchURL}}
+{{$match := .Match}}
+<div id="tournament-match-admin" class="tournament-match-admin">
+  <dl class="card facts tournament-facts">
+    <div><dt>Runde</dt><dd>{{.MatchLabel}}</dd></div>
+    <div><dt>Rundenbeginn</dt><dd>{{.RoundStartsAtLabel}}</dd></div>
+    <div><dt>Team 1</dt><dd>{{if and (eq $match.Status "bye") (not $match.Team1)}}<span class="text-muted">Freilos</span>{{else}}{{template "admin_tournament_match_team" $match.Team1}}{{if $match.IsTeam1Winner}} <span class="tag">Sieger</span>{{end}}{{end}}</dd></div>
+    <div><dt>Team 2</dt><dd>{{if and (eq $match.Status "bye") (not $match.Team2)}}<span class="text-muted">Freilos</span>{{else}}{{template "admin_tournament_match_team" $match.Team2}}{{if $match.IsTeam2Winner}} <span class="tag">Sieger</span>{{end}}{{end}}</dd></div>
+    <div><dt>Status</dt><dd>{{$match.StatusLabel}}</dd></div>
+    <div><dt>Ergebnis</dt><dd>{{if and $match.Score1 $match.Score2}}{{$match.Score1}} : {{$match.Score2}}{{else}}–{{end}}</dd></div>
+    {{with $match.ReportedByNickname}}<div><dt>Meldung</dt><dd>gemeldet von {{.}}</dd></div>{{end}}
+    <div><dt>Hinweis</dt><dd>{{with $match.Note}}{{.}}{{else}}<span class="text-muted">keiner</span>{{end}}</dd></div>
+  </dl>
+
+  {{if and .IsPlayoffStarted (or (eq $match.Stage "group") (eq $match.Stage "swiss"))}}
+  <p class="alert alert--info">Die K.-o.-Runde ist schon gestartet – die Tabelle ändert sich, die Paarungen nicht.</p>
+  {{else if .IsNextSwissRoundDrawn}}
+  <p class="alert alert--info">Die nächste Runde ist schon ausgelost – die Tabelle ändert sich, deren Paarungen nicht.</p>
+  {{end}}
+
+  {{if .Tournament.IsCancelled}}
+  <p class="alert alert--info">Das Turnier ist abgebrochen – dieses Spiel lässt sich nicht mehr ändern.</p>
+
+  {{else if .FollowUpReset}}
+  {{with .FollowUpReset}}
+  <section class="card tournament-match-admin__prompt">
+    <h2 class="card__title">Folgespiele zurücksetzen?</h2>
+    <p>Der Sieger ändert sich. Dadurch werden zurückgesetzt:</p>
+    <ul class="tournament-match-admin__reset-list">
+      {{range .MatchLabels}}<li>{{.}}</li>{{end}}
+    </ul>
+    <p class="field__hint">Ihre Ergebnisse und Meldungen gehen verloren; die Spiele sind danach wieder offen.</p>
+    <form action="{{.ActionURL}}" method="post" hx-post="{{.ActionURL}}" hx-target="#tournament-match-admin" hx-swap="outerHTML"
+          hx-disabled-elt="find button[type=submit]" autocomplete="off">
+      {{template "admin_tournament_hidden_fields" .HiddenFields}}
+      <div class="form__actions">
+        <a class="btn btn--ghost" href="{{$url}}">Abbrechen</a>
+        <button class="btn btn--danger" type="submit">Trotzdem speichern</button>
+      </div>
+    </form>
+  </section>
+  {{end}}
+
+  {{else}}
+  <section class="card">
+    <h2 class="card__title">Spiel verwalten</h2>
+    {{if .Tournament.IsDrawn}}<p class="field__hint">Das Turnier ist ausgelost, aber noch nicht gestartet – Ergebnisse lassen sich erst nach dem Start eintragen. Ein Hinweis zum Spiel ist schon jetzt möglich.</p>{{end}}
+    <div class="tournament-match-admin__tools">
+      {{if .CanEnterScore}}
+      {{$isScoreForm := eq .ErrorForm "score"}}
+      <form class="tournament-match-admin__form" action="{{$url}}/score" method="post"
+            hx-post="{{$url}}/score" hx-target="#tournament-match-admin" hx-swap="outerHTML"
+            hx-disabled-elt="find button[type=submit]" autocomplete="off">
+        {{template "admin_tournament_hidden_fields" (.ShownTeams "score")}}
+        <h3 class="tournament-match-admin__form-title">{{if .IsDecided}}Ergebnis korrigieren{{else}}Ergebnis eintragen{{end}}</h3>
+        <div class="tournament-match-admin__scores">
+          <div class="field{{if and $isScoreForm .Errors.score1}} has-error{{end}}">
+            <label for="tournament-match-score1">{{$match.Team1.Label}}</label>
+            <input id="tournament-match-score1" name="score1" type="number" min="0" max="999" required value="{{.Values.Score1}}">
+          </div>
+          <span class="tournament-match-admin__separator" aria-hidden="true">:</span>
+          <div class="field{{if and $isScoreForm .Errors.score2}} has-error{{end}}">
+            <label for="tournament-match-score2">{{$match.Team2.Label}}</label>
+            <input id="tournament-match-score2" name="score2" type="number" min="0" max="999" required value="{{.Values.Score2}}">
+          </div>
+        </div>
+        {{if $isScoreForm}}{{with .Errors.score1}}<p class="field__error">{{.}}</p>{{else}}{{with .Errors.score2}}<p class="field__error">{{.}}</p>{{end}}{{end}}{{end}}
+        {{template "admin_tournament_match_reason" (.ReasonField "score")}}
+        <div class="form__actions">
+          <button class="btn btn--primary" type="submit">{{if .IsDecided}}Korrigieren{{else}}Eintragen{{end}}</button>
+        </div>
+      </form>
+
+      {{$isWalkoverForm := eq .ErrorForm "walkover"}}
+      <form class="tournament-match-admin__form" action="{{$url}}/walkover" method="post"
+            hx-post="{{$url}}/walkover" hx-target="#tournament-match-admin" hx-swap="outerHTML"
+            hx-disabled-elt="find button[type=submit]" autocomplete="off">
+        {{template "admin_tournament_hidden_fields" (.ShownTeams "walkover")}}
+        <h3 class="tournament-match-admin__form-title">Kampflos werten</h3>
+        <fieldset class="field tournament-match-admin__winner{{if and $isWalkoverForm .Errors.winner_team_id}} has-error{{end}}">
+          <legend class="field__label">Sieger (ohne Punkte, z. B. bei Nichterscheinen des Gegners)</legend>
+          {{range $team := .WinnerChoices}}
+          <label class="tournament-match-admin__choice">
+            <input type="radio" name="winner_team_id" value="{{$team.ID}}"{{if eq (printf "%d" $team.ID) $.Values.WinnerTeamID}} checked{{end}}{{if $team.IsDisqualified}} disabled{{end}}>
+            {{$team.Label}}{{if $team.IsDisqualified}} (disqualifiziert){{end}}
+          </label>
+          {{end}}
+          {{if $isWalkoverForm}}{{with .Errors.winner_team_id}}<p class="field__error">{{.}}</p>{{end}}{{end}}
+        </fieldset>
+        {{template "admin_tournament_match_reason" (.ReasonField "walkover")}}
+        <div class="form__actions">
+          <button class="btn" type="submit">Kampflos werten</button>
+        </div>
+      </form>
+      {{end}}
+
+      {{if .CanResetResult}}
+      <form class="tournament-match-admin__form" action="{{$url}}/reset" method="post"
+            hx-post="{{$url}}/reset" hx-target="#tournament-match-admin" hx-swap="outerHTML"
+            hx-disabled-elt="find button[type=submit]" autocomplete="off"
+            hx-confirm="Ergebnis von {{.MatchLabel}} zurücksetzen? Das Spiel ist danach wieder offen.">
+        {{template "admin_tournament_hidden_fields" (.ShownTeams "reset")}}
+        <h3 class="tournament-match-admin__form-title">Ergebnis zurücksetzen</h3>
+        <p class="field__hint">Punkte, Sieger und Meldung werden gelöscht{{if .IsDecided}}; der Sieger verschwindet aus dem Folgespiel{{end}}.</p>
+        {{template "admin_tournament_match_reason" (.ReasonField "reset")}}
+        <div class="form__actions">
+          <button class="btn btn--danger" type="submit">Zurücksetzen</button>
+        </div>
+      </form>
+      {{end}}
+
+      {{$isNoteForm := eq .ErrorForm "note"}}
+      <form class="tournament-match-admin__form" action="{{$url}}/note" method="post"
+            hx-post="{{$url}}/note" hx-target="#tournament-match-admin" hx-swap="outerHTML">
+        <h3 class="tournament-match-admin__form-title">Hinweis</h3>
+        <div class="field{{if and $isNoteForm .Errors.note}} has-error{{end}}">
+          <label for="tournament-match-note">Sehen alle unter dem Spiel <span class="optional">leer = löschen</span></label>
+          <textarea id="tournament-match-note" name="note" rows="2" maxlength="300" placeholder="z. B. Server 10.0.0.5, Tisch 3">{{.Values.Note}}</textarea>
+          {{if $isNoteForm}}{{with .Errors.note}}<p class="field__error">{{.}}</p>{{end}}{{end}}
+        </div>
+        <div class="form__actions">
+          <button class="btn" type="submit">Hinweis speichern</button>
+        </div>
+      </form>
+    </div>
+  </section>
+  {{end}}
+
+  {{template "admin_tournament_log" .Log}}
+</div>
+{{end}}
+
+{{/* "Begründung" field of a tool (tournaments.reasonFieldData from
+   matchToolsData.ReasonField, also team and tournament control): value and error
+   only on the form that just failed. */}}
+{{define "admin_tournament_match_reason"}}
+<div class="field{{if .Error}} has-error{{end}}">
+  <label for="tournament-match-reason-{{.Form}}">Begründung <span class="optional">optional, fürs Protokoll</span></label>
+  <input id="tournament-match-reason-{{.Form}}" name="reason" type="text" maxlength="300" value="{{.Value}}">
+  {{with .Error}}<p class="field__error">{{.}}</p>{{end}}
+</div>
+{{end}}
+
+{{/* Section of the team page (tournaments.teamToolsData) that the forms
+   replace via HTMX: key data, tools in a grid like on the match page
+   (classes tournament-match-admin__…) and the log of the team. */}}
+{{define "admin_tournament_team_tools"}}
+{{$url := .TeamURL}}
+{{$team := .Team}}
+<div id="tournament-team-admin" class="tournament-match-admin">
+  <dl class="card facts tournament-facts">
+    <div><dt>{{if .IsSinglePlayer}}Spieler{{else}}Team{{end}}</dt><dd>{{$team.Label}}</dd></div>
+    <div><dt>Status</dt><dd>{{if $team.IsDisqualified}}<span class="tag tournament-match-admin__disqualified">disqualifiziert</span>{{else if $team.IsComplete}}vollständig{{else}}offen {{len $team.Members}}/{{.Tournament.Version.TeamSize}}{{end}}</dd></div>
+    <div><dt>Mitglieder</dt><dd>
+      <ul class="tournament-team__members">
+        {{range $team.Members}}
+        <li class="tournament-team__member">
+          <span>{{.Nickname}}{{if and (not $.IsSinglePlayer) (eq .UserID $team.CaptainUserID)}} <span class="tag">Kapitän</span>{{end}}</span>
+          <span class="tournament-team__meta">{{.TokensPaidLabel}}</span>
+        </li>
+        {{else}}<li class="text-muted">niemand</li>{{end}}
+      </ul>
+    </dd></div>
+    {{if not .IsSinglePlayer}}<div><dt>Team-Passwort</dt><dd><code class="tournament-password">{{$team.JoinPassword}}</code></dd></div>{{end}}
+  </dl>
+
+  {{if not .CanChange}}
+  <p class="alert alert--info">Das Turnier ist abgebrochen – dieses Team lässt sich nicht mehr ändern.</p>
+  {{else}}
+  <section class="card">
+    <h2 class="card__title">Team verwalten</h2>
+    <div class="tournament-match-admin__tools">
+            {{/* Add a member without the team password: search by nickname (admin_tournament_candidates) */}}
+      {{if .CanAddMember}}
+      <div class="tournament-match-admin__form">
+        <h3 class="tournament-match-admin__form-title">Mitglied hinzufügen</h3>
+        {{if .Candidates}}
+        <div class="field">
+          <label for="tournament-team-admin-member-search">Nickname suchen</label>
+          <input id="tournament-team-admin-member-search" type="search" name="q" autocomplete="off" placeholder="Nickname …"
+                 hx-get="{{$url}}/candidates" hx-trigger="input changed delay:300ms, search" hx-target="#tournament-team-candidates">
+        </div>
+        <div id="tournament-team-candidates"></div>
+        <p class="field__hint">Ohne Team-Passwort; {{if .Tournament.TokenCost}}die Person zahlt {{.Tournament.TokenCostLabel}}{{else}}das Turnier ist kostenlos{{end}}.</p>
+        {{else}}
+        <p class="field__hint">Niemand kann ins Team: Es gibt keine berechtigten Teilnehmer des Events, die noch nicht im Turnier sind und genug freie Tokens haben.</p>
+        {{end}}
+      </div>
+      {{end}}
+
+      {{if not .IsSinglePlayer}}
+      {{$isNameForm := eq .ErrorForm "name"}}
+      <form class="tournament-match-admin__form" action="{{$url}}/name" method="post"
+            hx-post="{{$url}}/name" hx-target="#tournament-team-admin" hx-swap="outerHTML">
+        <h3 class="tournament-match-admin__form-title">Umbenennen</h3>
+        <div class="field{{if and $isNameForm .Errors.name}} has-error{{end}}">
+          <label for="tournament-team-admin-name">Teamname</label>
+          <input id="tournament-team-admin-name" name="name" type="text" maxlength="40" required value="{{.Values.Name}}">
+          {{if $isNameForm}}{{with .Errors.name}}<p class="field__error">{{.}}</p>{{end}}{{end}}
+        </div>
+        <div class="form__actions">
+          <button class="btn" type="submit">Namen speichern</button>
+        </div>
+      </form>
+
+      {{$isCaptainForm := eq .ErrorForm "captain"}}
+      <form class="tournament-match-admin__form" action="{{$url}}/captain" method="post"
+            hx-post="{{$url}}/captain" hx-target="#tournament-team-admin" hx-swap="outerHTML">
+        <h3 class="tournament-match-admin__form-title">Kapitän</h3>
+        <div class="field{{if and $isCaptainForm .Errors.captain_user_id}} has-error{{end}}">
+          <label for="tournament-team-admin-captain">Meldet Ergebnisse für das Team</label>
+          <select id="tournament-team-admin-captain" name="captain_user_id">
+            {{range $team.Members}}<option value="{{.UserID}}"{{if eq (printf "%d" .UserID) $.Values.CaptainUserID}} selected{{end}}>{{.Nickname}}</option>{{end}}
+          </select>
+          {{if $isCaptainForm}}{{with .Errors.captain_user_id}}<p class="field__error">{{.}}</p>{{end}}{{end}}
+        </div>
+        <div class="form__actions">
+          <button class="btn" type="submit">Kapitän speichern</button>
+        </div>
+      </form>
+      {{end}}
+
+            {{/* One swap form per member; candidates: eligible, not in the tournament, enough tokens */}}
+      {{range $member := $team.Members}}
+      {{$replacementError := $.ReplacementError $member.UserID}}
+      <form class="tournament-match-admin__form" action="{{$url}}/members/{{$member.UserID}}/replacement" method="post"
+            hx-post="{{$url}}/members/{{$member.UserID}}/replacement" hx-target="#tournament-team-admin" hx-swap="outerHTML"
+            hx-confirm="{{$member.Nickname}} aus dem Team nehmen? Die Tokens werden erstattet, die neue Person zahlt {{$.Tournament.TokenCostLabel}}.">
+        <h3 class="tournament-match-admin__form-title">{{$member.Nickname}} tauschen</h3>
+        {{if $.Candidates}}
+        <div class="field{{if $replacementError}} has-error{{end}}">
+          <label for="tournament-team-admin-replacement-{{$member.UserID}}">Tauschen gegen …</label>
+          <select id="tournament-team-admin-replacement-{{$member.UserID}}" name="replacement_user_id" required>
+            <option value="">bitte wählen</option>
+            {{range $.Candidates}}<option value="{{.UserID}}"{{if and $replacementError (eq (printf "%d" .UserID) $.Values.ReplacementUserID)}} selected{{end}}>{{.Nickname}} ({{.FreeTokens}} freie Tokens)</option>{{end}}
+          </select>
+          {{with $replacementError}}<p class="field__error">{{.}}</p>{{end}}
+        </div>
+        <div class="form__actions">
+          <button class="btn" type="submit">Tauschen</button>
+        </div>
+        {{else}}
+        <p class="field__hint">Niemand kann einspringen: Es gibt keine berechtigten Teilnehmer des Events, die noch nicht im Turnier sind und genug freie Tokens haben.</p>
+        {{if $replacementError}}<p class="field__error">{{$replacementError}}</p>{{end}}
+        {{end}}
+      </form>
+      {{end}}
+
+      {{if .CanDisqualify}}
+      <form class="tournament-match-admin__form" action="{{$url}}/disqualification" method="post"
+            hx-post="{{$url}}/disqualification" hx-target="#tournament-team-admin" hx-swap="outerHTML"
+            hx-confirm="{{$team.Label}} disqualifizieren? Das aktuelle Spiel wird kampflos für den Gegner gewertet.">
+        <h3 class="tournament-match-admin__form-title">Disqualifizieren</h3>
+        <p class="field__hint">Das Team bleibt markiert im Baum; sein aktuelles Spiel geht kampflos an den Gegner.</p>
+        <label class="tournament-match-admin__choice">
+          <input type="checkbox" name="are_tokens_refunded" value="true"{{if .Values.AreTokensRefunded}} checked{{end}}>
+          Tokens erstatten
+        </label>
+        {{template "admin_tournament_match_reason" .ReasonField}}
+        <div class="form__actions">
+          <button class="btn btn--danger" type="submit">Disqualifizieren</button>
+        </div>
+      </form>
+      {{else if and $team.IsDisqualified (not .Tournament.IsDrawn)}}
+      <div class="tournament-match-admin__form">
+        <h3 class="tournament-match-admin__form-title">Disqualifikation aufheben</h3>
+        <p class="field__hint">Kampflos gewertete Spiele bleiben – bei Bedarf auf der Seite des Spiels zurücksetzen.</p>
+        <div class="form__actions">
+          <button class="btn" type="button" hx-delete="{{$url}}/disqualification" hx-target="#tournament-team-admin" hx-swap="outerHTML"
+                  hx-confirm="Disqualifikation von {{$team.Label}} aufheben?">Aufheben</button>
+        </div>
+      </div>
+      {{end}}
+    </div>
+  </section>
+  {{end}}
+
+    {{/* Highscore: all submissions of the team with status (they can check them
+     on the tournament page) */}}
+  {{if .IsHighscore}}
+  <section class="card">
+    <h2 class="card__title">Einreichungen des Teams</h2>
+    {{if .HighscoreEntries}}
+    {{template "tournament_highscore_entry_list" .HighscoreEntryList}}
+    {{with .HighscoreEntriesShownLimit}}<p class="field__hint">Es gibt ältere Einreichungen – angezeigt werden nur die neuesten {{.}}.</p>{{end}}
+    {{else}}
+    <p class="empty-state">Noch keine Einreichungen.</p>
+    {{end}}
+  </section>
+  {{end}}
+
+  {{template "admin_tournament_log" .Log}}
+</div>
+{{end}}
+
+{{/* Control of a tournament (tournaments.controlData, admin_control.go):
+   card "Turnierablauf" (only drawn/running/finished) with "Zeitplan verschieben" and
+   "Paarungen tauschen" (for highscore only "Endzeit verschieben"), below it the danger zone with reset, cancel
+   and delete. On field errors the forms replace the whole section
+   (hx-target #tournament-control); success reloads the page via HX-Redirect. */}}
+{{define "admin_tournament_control"}}
+{{$url := .TournamentURL}}
+<div id="tournament-control">
+  {{if .HasBracket}}
+  <section class="card">
+    <h2 class="card__title">Turnierablauf</h2>
+    <div class="tournament-match-admin__tools">
+      {{$isScheduleForm := eq .ErrorForm "schedule"}}
+      {{if .IsHighscore}}
+            {{/* Highscore has no rounds: only the end of submitting is moved
+         (from_time_slot is set by the handler itself) */}}
+      <form class="tournament-match-admin__form" action="{{$url}}/schedule" method="post"
+            hx-post="{{$url}}/schedule" hx-target="#tournament-control" hx-swap="outerHTML">
+        <h3 class="tournament-match-admin__form-title">Endzeit verschieben</h3>
+        {{with .SubmissionsEndLabel}}<p class="field__hint">Aktuelles Ende: <strong>{{.}}</strong></p>{{end}}
+        {{template "admin_tournament_shift_minutes" (.ShiftMinutesField "negativ = früher; ein beendetes Turnier läuft wieder, wenn das neue Ende in der Zukunft liegt")}}
+        <div class="form__actions">
+          <button class="btn" type="submit">Verschieben</button>
+        </div>
+      </form>
+      {{else}}
+      <form class="tournament-match-admin__form" action="{{$url}}/schedule" method="post"
+            hx-post="{{$url}}/schedule" hx-target="#tournament-control" hx-swap="outerHTML">
+        <h3 class="tournament-match-admin__form-title">Zeitplan verschieben</h3>
+        <div class="field{{if and $isScheduleForm .Errors.from_time_slot}} has-error{{end}}">
+          <label for="tournament-control-from-time-slot">Ab Runde</label>
+          <select id="tournament-control-from-time-slot" name="from_time_slot">
+            {{range .TimeSlots}}<option value="{{.TimeSlot}}"{{if and $isScheduleForm (eq (printf "%d" .TimeSlot) $.Values.FromTimeSlot)}} selected{{end}}>{{.Label}}</option>{{end}}
+          </select>
+          {{if $isScheduleForm}}{{with .Errors.from_time_slot}}<p class="field__error">{{.}}</p>{{end}}{{end}}
+        </div>
+        {{template "admin_tournament_shift_minutes" (.ShiftMinutesField "negativ = früher; ab der ersten Runde verschiebt sich das ganze Turnier")}}
+        <div class="form__actions">
+          <button class="btn" type="submit">Verschieben</button>
+        </div>
+      </form>
+
+      {{$isSwapForm := eq .ErrorForm "swap"}}
+      <form class="tournament-match-admin__form" action="{{$url}}/swap" method="post"
+            hx-post="{{$url}}/swap" hx-target="#tournament-control" hx-swap="outerHTML"
+            hx-confirm="Die beiden Teams tauschen? Meldungen der betroffenen Spiele werden verworfen.">
+        <h3 class="tournament-match-admin__form-title">Paarungen tauschen</h3>
+        {{if .CanSwap}}
+        <div class="field{{if and $isSwapForm .Errors.first_team_id}} has-error{{end}}">
+          <label for="tournament-control-first-team-id">Team</label>
+          <select id="tournament-control-first-team-id" name="first_team_id" required>
+            <option value="">bitte wählen</option>
+            {{range $.SwappableTeams}}<option value="{{.TeamID}}"{{if and $isSwapForm (eq (printf "%d" .TeamID) $.Values.FirstTeamID)}} selected{{end}}>{{.Label}}</option>{{end}}
+          </select>
+          {{if $isSwapForm}}{{with .Errors.first_team_id}}<p class="field__error">{{.}}</p>{{end}}{{end}}
+        </div>
+        <div class="field{{if and $isSwapForm .Errors.second_team_id}} has-error{{end}}">
+          <label for="tournament-control-second-team-id">tauschen mit</label>
+          <select id="tournament-control-second-team-id" name="second_team_id" required>
+            <option value="">bitte wählen</option>
+            {{range $.SwappableTeams}}<option value="{{.TeamID}}"{{if and $isSwapForm (eq (printf "%d" .TeamID) $.Values.SecondTeamID)}} selected{{end}}>{{.Label}}</option>{{end}}
+          </select>
+          {{if $isSwapForm}}{{with .Errors.second_team_id}}<p class="field__error">{{.}}</p>{{end}}{{end}}
+        </div>
+        <div class="form__actions">
+          <button class="btn" type="submit">Tauschen</button>
+        </div>
+        {{else}}
+        <p class="field__hint">Tauschen geht nur im ausgelosten oder laufenden Turnier zwischen noch nicht gespielten Spielen der ersten Runde – dafür gibt es gerade keine zwei Teams.</p>
+        {{end}}
+      </form>
+      {{end}}
+    </div>
+  </section>
+  {{end}}
+
+  <section class="card danger-zone">
+    <h2 class="card__title">Gefahrenzone</h2>
+    {{if .IsDrawn}}
+    <form class="danger-zone__row" action="{{$url}}/reset" method="post"
+          hx-post="{{$url}}/reset" hx-target="#tournament-control" hx-swap="outerHTML"
+          hx-confirm="Auslosung von „{{.Tournament.Name}}“ zurücknehmen? Der Baum wird verworfen; entfernte unvollständige Teams bleiben entfernt, die Setzliste bleibt. Wer nicht mehr teilnehmen darf, wird entfernt.">
+      <p>Die Auslosung zurücknehmen verwirft den Baum – das Turnier ist wieder in der Anmeldephase. Unvollständige Teams, die beim Auslosen entfernt wurden, bleiben entfernt; die Setzliste bleibt. Wer nicht mehr teilnehmen darf, wird entfernt{{if gt .Tournament.Version.TeamSize 1}} (Kapitän: das ganze Team){{end}}.</p>
+      {{template "admin_tournament_match_reason" (.ReasonField "reset")}}
+      <button class="btn btn--danger" type="submit">Auslosung zurücknehmen</button>
+    </form>
+    <div class="danger-zone__row">
+      <p>Entfernt das Turnier mit Baum und allen Anmeldungen; alle Tokens werden erstattet.</p>
+      <button class="btn btn--danger" type="button" hx-delete="{{$url}}"
+              hx-confirm="Turnier „{{.Tournament.Name}}“ wirklich löschen?">Löschen</button>
+    </div>
+    {{else if .IsStarted}}
+    <form class="danger-zone__row" action="{{$url}}/reset" method="post"
+          hx-post="{{$url}}/reset" hx-target="#tournament-control" hx-swap="outerHTML"
+          hx-confirm="Turnier „{{.Tournament.Name}}“ zurücksetzen? {{if .IsHighscore}}Alle Einreichungen{{else}}Alle Spiele und Ergebnisse{{end}} werden gelöscht; Teams und Tokens bleiben, nur wer nicht mehr teilnehmen darf, wird entfernt.">
+      {{if .IsHighscore}}
+      <p>Zurücksetzen verwirft alle Einreichungen – das Turnier ist wieder in der Anmeldephase, Teams und Tokens bleiben. Wer nicht mehr teilnehmen darf, wird entfernt{{if gt .Tournament.Version.TeamSize 1}} (Kapitän: das ganze Team){{end}}.</p>
+      {{else}}
+      <p>Zurücksetzen verwirft den Baum mit allen Ergebnissen – das Turnier ist wieder in der Anmeldephase, Teams und Tokens bleiben. Wer nicht mehr teilnehmen darf, wird entfernt{{if gt .Tournament.Version.TeamSize 1}} (Kapitän: das ganze Team){{end}}.</p>
+      {{end}}
+      {{template "admin_tournament_match_reason" (.ReasonField "reset")}}
+      <button class="btn btn--danger" type="submit">Zurücksetzen</button>
+    </form>
+    <form class="danger-zone__row" action="{{$url}}/cancellation" method="post"
+          hx-post="{{$url}}/cancellation" hx-target="#tournament-control" hx-swap="outerHTML"
+          hx-confirm="Turnier „{{.Tournament.Name}}“ abbrechen? Danach lässt es sich nicht mehr ändern, nur noch löschen.">
+      <p>Abbrechen friert das Turnier ein; {{if .IsHighscore}}die Bestenliste{{else}}der Baum{{end}} bleibt sichtbar.</p>
+      <label class="tournament-match-admin__choice">
+        <input type="checkbox" name="are_tokens_refunded" value="true"{{if and (eq .ErrorForm "cancellation") .Values.AreTokensRefunded}} checked{{end}}>
+        Tokens erstatten
+      </label>
+      {{template "admin_tournament_match_reason" (.ReasonField "cancellation")}}
+      <button class="btn btn--danger" type="submit">Abbrechen</button>
+    </form>
+    {{else}}
+    <div class="danger-zone__row">
+      {{if .Tournament.IsCancelled}}
+      <p>Entfernt das abgebrochene Turnier mit Baum, Teams und Protokoll. Alle noch nicht erstatteten Tokens werden dabei erstattet.</p>
+      {{else}}
+      <p>Entfernt das Turnier mit allen Anmeldungen; alle Tokens werden erstattet.</p>
+      {{end}}
+      <button class="btn btn--danger" type="button" hx-delete="{{$url}}"
+              hx-confirm="Turnier „{{.Tournament.Name}}“ wirklich löschen?">Löschen</button>
+    </div>
+    {{end}}
+  </section>
+</div>
+{{end}}
+
+{{/* Field "Minuten" of "Zeitplan verschieben" and "Endzeit verschieben" (tournaments.shiftMinutesField):
+   input and error only after a failed "schedule". */}}
+{{define "admin_tournament_shift_minutes"}}
+<div class="field{{if .Error}} has-error{{end}}">
+  <label for="tournament-control-shift-minutes">Minuten</label>
+  <input id="tournament-control-shift-minutes" name="shift_minutes" type="number" min="-600" max="600" step="1" required
+         value="{{.Value}}">
+  <p class="field__hint">{{.Hint}}</p>
+  {{with .Error}}<p class="field__error">{{.}}</p>{{end}}
+</div>
+{{end}}
+
+{{/* Hidden fields of a form for a match (list of tournaments.hiddenField). */}}
+{{define "admin_tournament_hidden_fields"}}{{range .}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}{{end}}
+
+{{/* Orga actions below a match in the bracket and in group and Swiss rounds
+   (tournaments.MatchActions): "Bestätigen" adopts a team's report (replaces #tournament-bracket) and sends along
+   which one the page showed (autocomplete="off": otherwise Firefox refills the hidden fields after a reload),
+   "Verwalten" leads to the match page. Its own fragment, so that the bracket stays a public fragment
+   while this form is locked for themes (web/template_sets.go). */}}
+{{define "admin_tournament_match_actions"}}
+{{$matchURL := printf "/management/events/%d/tournaments/%d/matches/%d" .EventID .TournamentID .Match.ID}}
+<div class="tournament-match__actions">
+  {{if and .Match.HasReport .Match.CanEnterScore}}
+  <form action="{{$matchURL}}/confirm" method="post" hx-post="{{$matchURL}}/confirm" hx-target="#tournament-bracket" hx-swap="outerHTML"
+        hx-disabled-elt="find button[type=submit]" autocomplete="off">
+    {{template "admin_tournament_hidden_fields" .ShownReport}}
+    <button class="btn btn--small btn--primary" type="submit">Bestätigen</button>
+  </form>
+  {{end}}
+  <a class="tournament-match__manage" href="{{$matchURL}}">Verwalten</a>
+</div>
+{{end}}

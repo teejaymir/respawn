@@ -1,0 +1,93 @@
+{{/* Messages of the circular mails (package internal/circulars). */}}
+
+{{/* ---------- Page titles ---------- */}}
+
+{{define "circulars.management_title"}}Rundmails{{end}}
+{{define "circulars.new_title"}}Rundmail schreiben{{end}}
+
+{{/* ---------- Permissions (Admin → Rollen & Rechte) ---------- */}}
+
+{{define "circulars.permission_group"}}Rundmails{{end}}
+{{define "circulars.permission_manage"}}Rundmails schreiben{{end}}
+{{define "circulars.permission_manage_description"}}Rundmails schreiben, bearbeiten, löschen, an sich selbst testen und Empfängergruppen pflegen – dabei findet man Konten nach Name und E-Mail-Adresse.{{end}}
+{{define "circulars.permission_send"}}Rundmails senden{{end}}
+{{define "circulars.permission_send_description"}}Rundmails an viele Empfänger senden und zeitlich planen.{{end}}
+
+{{/* ---------- Form ---------- */}}
+
+{{define "circulars.not_found"}}Diese Rundmail gibt es nicht (mehr).{{end}}
+{{define "circulars.subject_required"}}Bitte einen Betreff eingeben.{{end}}
+{{define "circulars.subject_too_long"}}Der Betreff darf höchstens 200 Zeichen lang sein.{{end}}
+{{define "circulars.body_required"}}Bitte einen Text eingeben.{{end}}
+{{/* Hint below the editor; also without media.upload, because everybody can embed images of other sites by address */}}
+{{define "circulars.editor_note"}}Bilder lädt die Mail von der Website – manche Mailprogramme zeigen sie erst auf Nachfrage. Bilder von anderen Websites kommen in der Mail als Link an, auch wenn die Vorschau und die Seiten der Rundmail sie als Bild zeigen.{{end}}
+
+{{/* ---------- Saving and deleting ---------- */}}
+
+{{define "circulars.draft_saved"}}Entwurf gespeichert.{{end}}
+{{/* Data: subject */}}
+{{define "circulars.deleted"}}Rundmail „{{.}}“ gelöscht.{{end}}
+{{define "circulars.not_editable"}}Diese Rundmail ist kein Entwurf mehr und kann nicht mehr geändert werden.{{end}}
+
+{{/* ---------- Test mail ---------- */}}
+
+{{define "circulars.mail_server_off"}}Der Mailserver ist ausgeschaltet oder unvollständig (Admin → E-Mail).{{end}}
+{{define "circulars.public_url_missing"}}Die öffentliche Adresse fehlt (Admin → Darstellung) – ohne sie kann die Mail keine Links enthalten.{{end}}
+{{define "circulars.own_address_unconfirmed"}}Deine E-Mail-Adresse ist noch nicht bestätigt (Mein Konto).{{end}}
+{{define "circulars.not_while_impersonating"}}Während einer Nutzer-Übernahme werden keine Rundmails verschickt.{{end}}
+{{/* Data: address */}}
+{{define "circulars.test_sent"}}Testmail an {{.}} verschickt.{{end}}
+{{/* Data: description of the error */}}
+{{define "circulars.test_failed"}}Testmail nicht verschickt: {{.}}{{end}}
+
+{{/* ---------- Sending ---------- */}}
+
+{{define "circulars.send_title"}}Rundmail senden{{end}}
+{{define "circulars.changed_meanwhile"}}Die Rundmail wurde inzwischen geändert. Bitte prüfe sie noch einmal.{{end}}
+{{define "circulars.sender_not_permitted"}}Du darfst keine Rundmails (mehr) senden.{{end}}
+{{define "circulars.nobody_reachable"}}Niemand ist erreichbar – nichts wurde verschickt.{{end}}
+{{/* Data: highest number of recipients */}}
+{{define "circulars.too_many_recipients"}}Eine Rundmail kann höchstens {{.}} Empfänger haben.{{end}}
+{{define "circulars.timing_invalid"}}Bitte wähle, wann die Rundmail verschickt werden soll.{{end}}
+{{define "circulars.schedule_time_invalid"}}Bitte gib einen Zeitpunkt in der Zukunft an, höchstens ein Jahr entfernt.{{end}}
+{{define "circulars.no_sources"}}Wähle erst Empfänger – eine geplante Rundmail lässt sich nicht mehr ändern.{{end}}
+{{define "circulars.not_scheduled"}}Diese Rundmail ist nicht (mehr) geplant.{{end}}
+{{/* Data: formatted time */}}
+{{define "circulars.scheduled"}}Die Rundmail ist für {{.}} geplant.{{end}}
+{{define "circulars.unscheduled"}}Planung aufgehoben – die Rundmail ist wieder ein Entwurf.{{end}}
+{{define "circulars.scheduled_with_news"}}Die Rundmail ist geplant und geht zusammen mit der News raus.{{end}}
+
+{{/* ---------- From a news post ---------- */}}
+
+{{define "circulars.created_from_news"}}Entwurf aus der News angelegt – wähle jetzt die Empfänger.{{end}}
+{{define "circulars.news_not_found"}}Diese News gibt es nicht (mehr).{{end}}
+{{define "circulars.news_is_draft"}}Aus einem News-Entwurf kann keine Rundmail entstehen. Veröffentliche oder plane die News zuerst.{{end}}
+{{define "circulars.news_unusable"}}Aus dieser News lässt sich keine Rundmail machen – prüfe Titel und Text.{{end}}
+{{define "circulars.news_not_scheduled"}}Die News ist nicht (mehr) geplant. Sende die Rundmail sofort oder plane einen eigenen Zeitpunkt.{{end}}
+{{/* Data: number of queued mails */}}
+{{define "circulars.sending"}}Die Rundmail wird an {{if eq . 1}}1 Konto{{else}}{{.}} Konten{{end}} verschickt.{{end}}
+
+{{/* ---------- Recipient sources ---------- */}}
+
+{{define "circulars.source_not_found"}}Diese Empfängerquelle gibt es nicht (mehr).{{end}}
+{{define "circulars.source_invalid"}}Bitte wähle eine Quelle aus (bei einem Event auch mindestens einen Status).{{end}}
+{{define "circulars.reference_not_found"}}Das Event, die Gruppe oder die Rolle gibt es nicht (mehr).{{end}}
+{{/* Data: highest number of sources */}}
+{{define "circulars.too_many_sources"}}Eine Rundmail kann höchstens {{.}} Empfängerquellen haben.{{end}}
+
+{{/* ---------- Groups ---------- */}}
+
+{{define "circulars.groups_title"}}Empfängergruppen{{end}}
+{{define "circulars.group_not_found"}}Diese Gruppe gibt es nicht (mehr).{{end}}
+{{define "circulars.group_name_required"}}Bitte einen Namen eingeben.{{end}}
+{{define "circulars.group_name_too_long"}}Der Name darf höchstens 100 Zeichen lang sein.{{end}}
+{{define "circulars.group_name_taken"}}Eine Gruppe mit diesem Namen gibt es schon.{{end}}
+{{/* Data: name of the group */}}
+{{define "circulars.group_created"}}Gruppe „{{.}}“ angelegt.{{end}}
+{{/* Data: name of the group */}}
+{{define "circulars.group_deleted"}}Gruppe „{{.}}“ gelöscht.{{end}}
+{{/* Data: highest number of groups */}}
+{{define "circulars.too_many_groups"}}Es kann höchstens {{.}} Gruppen geben.{{end}}
+{{/* Data: highest number of members */}}
+{{define "circulars.group_full"}}Eine Gruppe kann höchstens {{.}} Mitglieder haben.{{end}}
+{{define "circulars.member_not_found"}}Dieses Konto gibt es nicht, es ist gesperrt oder nicht in der Gruppe.{{end}}

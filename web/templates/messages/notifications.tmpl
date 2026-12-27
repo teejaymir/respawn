@@ -1,0 +1,103 @@
+{{/* Messages on Discord (package internal/notifications): tournaments and support tickets. Discord Markdown: **…** is bold.
+     Every name and the note arrive already masked (discord.EscapeMarkdown), dates already formatted;
+     the link is Respawn's own address. Each definition becomes one line (messages.TextWith). */}}
+
+{{/* ---------- Direct message: tournament started (data: notifications.tournamentStartedText) ---------- */}}
+
+{{define "notifications.discord_tournament_started"}}
+{{- if .IsHighscore -}}
+  **{{.Tournament}}** läuft!{{if .SubmissionsEndAt}} Werte einreichen bis {{.SubmissionsEndAt}}{{end}} – {{.Link}}
+{{- else if .Match -}}
+  **{{.Tournament}}** hat begonnen! Dein erstes Spiel: **{{.Match.Team}}** gegen **{{.Match.Opponent}}** ({{.Match.Label}}), ab {{.Match.StartsAt}}.
+  {{- if .Match.Note}} Hinweis der Orga: {{.Match.Note}}{{end}} – {{.Link}}
+{{- else -}}
+  **{{.Tournament}}** hat begonnen! Dein erstes Spiel steht noch nicht fest. – {{.Link}}
+{{- end}}
+{{- end}}
+
+{{/* ---------- Direct message: next match (data: notifications.nextMatchText) ---------- */}}
+
+{{define "notifications.discord_next_match"}}
+  Dein nächstes Spiel in **{{.Tournament}}**: **{{.Match.Team}}** gegen **{{.Match.Opponent}}** ({{.Match.Label}}), ab {{.Match.StartsAt}}.
+  {{- if .Match.Note}} Hinweis der Orga: {{.Match.Note}}{{end}} – {{.Link}}
+{{- end}}
+
+{{/* ---------- Direct messages: changes of a tournament team (data: notifications.teamChangeText) ----------
+     The captain dissolved the team, removed the recipient or made the recipient captain. Tournament
+     and team name arrive masked. */}}
+
+{{define "notifications.discord_team_dissolved"}}
+  Dein Team **{{.Team}}** im Turnier **{{.Tournament}}** wurde vom Kapitän aufgelöst. Deine Tokens sind erstattet – {{.Link}}
+{{- end}}
+
+{{define "notifications.discord_team_member_removed"}}
+  Du wurdest von deinem Kapitän aus dem Team **{{.Team}}** im Turnier **{{.Tournament}}** entfernt. Deine Tokens sind erstattet – {{.Link}}
+{{- end}}
+
+{{define "notifications.discord_team_captain_assigned"}}
+  Du bist jetzt Kapitän von **{{.Team}}** im Turnier **{{.Tournament}}**. Du meldest die Ergebnisse und siehst das Team-Passwort – {{.Link}}
+{{- end}}
+
+{{/* ---------- Announcement channel: tournament started (data: notifications.channelPostText) ---------- */}}
+
+{{define "notifications.discord_channel_tournament_started"}}
+  Turnier **{{.Tournament}}** ({{.Event}}) hat begonnen – {{.TeamCount}}
+  {{- if .IsSinglePlayer}} Teilnehmer{{else if eq .TeamCount 1}} Team{{else}} Teams{{end}}.
+  {{- if .IsHighscore}}{{if .SubmissionsEndAt}} Werte einreichen bis {{.SubmissionsEndAt}}:{{else}} Rangliste:{{end}}
+  {{- else}} Turnierbaum:{{end}} {{.Link}}
+{{- end}}
+
+{{/* ---------- Admin page (GET /admin/settings/discord/messages) ---------- */}}
+
+{{define "notifications.discord_admin_title"}}Discord-Nachrichten{{end}}
+
+{{/* ---------- Admin page (GET /admin/settings/mail/messages) ---------- */}}
+
+{{define "notifications.email_admin_title"}}E-Mail-Nachrichten{{end}}
+
+{{/* ---------- Admin page (GET /admin/settings/push/messages) ---------- */}}
+
+{{define "notifications.push_admin_title"}}Push-Nachrichten{{end}}
+
+{{/* ---------- Support tickets ----------
+     Channel posts never contain the ticket text (the channel may be visible to many); .Mention
+     is the role mention "<@&…>" or empty. Direct messages carry an excerpt of at most 300
+     characters. Subject, names and excerpt arrive masked. */}}
+
+{{/* Ticket channel: new ticket (data: notifications.ticketChannelPostText) */}}
+{{define "notifications.discord_channel_ticket_created"}}
+  {{- with .Mention}}{{.}} {{end -}}
+  Neues Support-Ticket **#{{.Number}} {{.Subject}}** von {{.Author}}
+  {{- with .Category}} · {{.}}{{end}}{{with .Event}} · {{.}}{{end}} – {{.Link}}
+{{- end}}
+
+{{/* News channel: a news post became public (data: notifications.newsChannelPostText). The role
+     mention comes first like in the ticket posts. Messages are one line (whitespace is
+     collapsed), so the excerpt follows the title after a dash; the link ends the post and
+     Discord shows its preview. Title and excerpt arrive masked. */}}
+{{define "notifications.discord_news_channel_post"}}
+  {{- with .Mention}}{{.}} {{end -}}
+  📰 **Neue News:** {{.Title}}{{with .Excerpt}} – {{.}}{{end}} {{.Link}}
+{{- end}}
+
+{{/* Ticket channel: the author answered (data: notifications.ticketChannelPostText) */}}
+{{define "notifications.discord_channel_ticket_user_reply"}}
+  {{- with .Mention}}{{.}} {{end -}}
+  Neue Antwort von {{.Author}} im Support-Ticket **#{{.Number}} {{.Subject}}**
+  {{- with .Category}} · {{.}}{{end}}{{with .Event}} · {{.}}{{end}} – {{.Link}}
+{{- end}}
+
+{{/* Direct message to the new assignee (data: notifications.ticketDirectMessageText; the excerpt is the ticket text) */}}
+{{define "notifications.discord_ticket_assigned"}}
+  Dir wurde das Support-Ticket **#{{.Number}} {{.Subject}}** zugewiesen. „{{.Excerpt}}“ – {{.Link}}
+{{- end}}
+
+{{/* Direct message to the assignee: the author answered (data: notifications.ticketDirectMessageText) */}}
+{{define "notifications.discord_ticket_user_reply"}}
+  {{if .Author}}{{.Author}}{{else}}Der Autor{{end}} hat im Support-Ticket **#{{.Number}} {{.Subject}}** geantwortet: „{{.Excerpt}}“ – {{.Link}}
+{{- end}}
+
+{{/* Direct message to the author: the orga answered (data: notifications.ticketDirectMessageText) */}}
+{{define "notifications.discord_ticket_staff_reply"}}
+  Neue Antwort {{if .Author}}von {{.Author}} {{end}}auf dein Support-Ticket **#{{.Number}} {{.Subject}}**: „{{.Excerpt}}“ – {{.Link}}
+{{- end}}

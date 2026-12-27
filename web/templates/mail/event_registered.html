@@ -1,0 +1,15 @@
+{{/* Notification mail: confirmation of an event registration – own or by the orga
+   (internal/notifications, kind event_registered), HTML part. Data: notifications.EventEmailData. */}}
+{{define "content"}}
+<p style="{{template "mail_style_paragraph_compact"}}">Hallo,</p>
+<p style="{{template "mail_style_paragraph"}}">du bist für das Event <strong>{{.Data.Event}}</strong> angemeldet.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="{{template "mail_style_detail_table"}}">
+<tr><td class="mail-muted" style="{{template "mail_style_detail_label"}}">Wann</td><td>{{.Data.Period}}</td></tr>
+{{- if .Data.Location}}
+<tr><td class="mail-muted" style="{{template "mail_style_detail_label"}}">Wo</td><td>{{.Data.Location}}{{if .Data.Address}}<br>{{.Data.Address}}{{end}}</td></tr>
+{{- end}}
+<tr><td class="mail-muted" style="{{template "mail_style_detail_label"}}">Status</td><td>{{.Data.Status}}</td></tr>
+</table>
+<p style="{{template "mail_style_paragraph"}}"><a class="mail-button" href="{{.Data.Link}}" style="{{template "mail_style_button"}}">Zum Event</a></p>
+<p class="mail-muted" style="{{template "mail_style_paragraph_last"}}{{template "mail_style_muted"}}">Link: <a class="mail-link" href="{{.Data.Link}}" style="{{template "mail_style_link"}}{{template "mail_style_long_url"}}">{{.Data.Link}}</a></p>
+{{end}}

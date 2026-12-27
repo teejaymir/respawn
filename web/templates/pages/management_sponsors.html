@@ -1,0 +1,36 @@
+{{/* GET /management/sponsors – sponsors with filter tabs (Aktiv/Inaktiv/Alle) and
+   search; the search replaces only the table via HTMX. Data: sponsors.sponsorListData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <header class="admin__header">
+      <h1 class="page-title">Sponsoren</h1>
+      <div class="admin__header-actions">
+        <a class="btn" href="/management/sponsor-levels">Stufen verwalten</a>
+        <a class="btn btn--primary" href="/management/sponsors/new">Sponsor anlegen</a>
+      </div>
+    </header>
+
+    <nav class="sponsor-tabs" aria-label="Nach Status filtern">
+      {{range .Tabs}}
+      <a class="sponsor-tabs__tab" href="{{.URL}}"{{if .IsSelected}} aria-current="page"{{end}}>{{.Label}}</a>
+      {{end}}
+    </nav>
+
+        {{/* Status as a hidden field, so that the search stays in the selected tab */}}
+    <form class="toolbar" action="/management/sponsors" method="get" role="search"
+          hx-get="/management/sponsors" hx-trigger="input delay:300ms, submit"
+          hx-target="#sponsor-results" hx-push-url="true">
+      <input type="hidden" name="status" value="{{.Status}}">
+      <input class="toolbar__search" type="search" name="q" value="{{.Query}}"
+             placeholder="Name, Kontaktperson oder Ort …" aria-label="Sponsoren suchen">
+      <noscript><button class="btn" type="submit">Suchen</button></noscript>
+    </form>
+
+    <div id="sponsor-results">{{template "admin_sponsors_results" .}}</div>
+    {{end}}
+  </section>
+</div>
+{{end}}

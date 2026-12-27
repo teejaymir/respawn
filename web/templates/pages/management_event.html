@@ -1,0 +1,77 @@
+{{/* GET /management/events/{id} – event page in the management area: key data (change only
+   via "Bearbeiten"), cards for team planning, tournaments (only with tournaments.manage) and PayPal
+   payments (with an entry fee or any payment),
+   participant list with filter and delete.
+   Data: events.eventPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/management/events">Alle Events</a>
+    <header class="admin__header">
+      <h1 class="page-title">{{.Event.Name}}</h1>
+      <div class="admin__header-actions">
+        <a class="btn btn--ghost" href="/events/{{.Event.ID}}" target="_blank" rel="noopener">Auf der Seite ansehen</a>
+        <a class="btn btn--primary" href="/management/events/{{.Event.ID}}/edit">Bearbeiten</a>
+      </div>
+    </header>
+
+    {{with .Event}}
+    <dl class="card facts event-facts">
+      <div><dt>Zeitraum</dt><dd>{{formatPeriod .StartsAt .EndsAt}}</dd></div>
+      <div><dt>Status</dt><dd>{{template "event_status" .}}</dd></div>
+      <div><dt>Sichtbar für</dt><dd>
+        {{- if not .IsRestricted}}alle
+        {{- else}}<span class="role-list">{{range $.Data.VisibleRoles}}{{template "role_badge" .}}{{end}}</span>
+        <span class="text-muted">{{if $.Data.VisibleRoles}}außerdem{{else}}nur{{end}} Angemeldete und die Event-Verwaltung</span>{{end}}</dd></div>
+      <div><dt>Plätze</dt><dd>{{.PaidCount}} / {{.MaxParticipants}} bezahlt{{if .IsFull}} <span class="tag">ausgebucht</span>{{end}}</dd></div>
+      <div><dt>Eintritt</dt><dd>{{if .EntryFeeCents}}{{formatEuro .EntryFeeCents}}{{else}}frei{{end}}</dd></div>
+      <div><dt>Mindestalter</dt><dd>{{if .MinAge}}{{.MinAge}} Jahre{{else}}keins{{end}}</dd></div>
+      <div><dt>Anmeldung ab</dt><dd>{{with .RegistrationOpensAt}}{{formatDate .}}{{else}}sofort{{end}}</dd></div>
+      <div><dt>Turnier-Tokens</dt><dd>{{.MaxTournamentTokens}} pro Person</dd></div>
+      <div><dt>Orga in Turnieren</dt><dd>{{if .CanOrgaJoinTournaments}}erlaubt{{else}}nicht erlaubt{{end}}</dd></div>
+      <div><dt>Location</dt><dd>
+        {{- if .HasLocation}}<a href="/management/locations/{{.LocationID}}">{{.LocationName}}</a><br>
+        <span class="text-muted">{{.LocationStreet}}, {{.LocationPostalCode}} {{.LocationCity}}</span>
+        {{- with .LocationWebsiteURL}}<br><a class="event-location-link" href="{{.}}" target="_blank" rel="noopener noreferrer">{{.}}</a>{{end}}
+        {{- else}}–{{end}}</dd></div>
+      <div><dt>Sitzplan</dt><dd>
+        {{- if .SeatingPlanID}}<a href="/management/locations/{{.LocationID}}/seating-plans/{{.SeatingPlanID}}">{{.SeatingPlanName}}</a>
+        {{- else}}–{{end}}</dd></div>
+      {{if .SeatingPlanID}}
+      <div><dt>Platzwahl</dt><dd>
+        {{- with .SeatReservationOpensAt}}ab {{formatDate .}}{{else}}aus – nur die Orga vergibt Plätze{{end}}
+        {{- with .SeatReservationClosesAt}}<br><span class="text-muted">bis {{formatDate .}}</span>{{end}}</dd></div>
+      {{end}}
+    </dl>
+    {{end}}
+
+    {{template "admin_teamplan_summary" .Team}}
+
+    {{with .Seats}}{{template "admin_event_seats_summary" .}}{{end}}
+
+    {{with .Tournaments}}{{template "admin_event_tournaments" .}}{{end}}
+
+    {{if or .Event.EntryFeeCents .Payments.TotalCount}}{{template "admin_event_payments_summary" .Payments}}{{end}}
+
+    {{template "admin_event_attendees" .Attendees}}
+
+    <section class="card danger-zone">
+      <h2 class="card__title">Event löschen</h2>
+      <div class="danger-zone__row">
+        {{if .Event.CanDelete}}
+        <p>Entfernt das Event endgültig – alle Anmeldungen gehen dabei verloren.</p>
+        <button class="btn btn--danger" type="button" hx-delete="/management/events/{{.Event.ID}}?from=editor"
+                hx-confirm="Event „{{.Event.Name}}“ mit allen Anmeldungen wirklich löschen?">Löschen</button>
+        {{else if .Event.PaidCount}}
+        <p>Das Event hat bezahlte Teilnehmer und kann nicht gelöscht werden.</p>
+        {{else}}
+        <p>Das Event hat PayPal-Zahlungen, die nicht erstattet sind. Bitte erst erstatten, dann löschen. Was schon direkt in PayPal erstattet ist, lässt sich in der Zahlungsliste mit „In PayPal erstattet“ eintragen.</p>
+        {{end}}
+      </div>
+    </section>
+    {{end}}
+  </section>
+</div>
+{{end}}

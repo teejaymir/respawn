@@ -1,0 +1,66 @@
+{{/* GET /account – "Mein Konto": change profile, email and password, Discord link, notification preferences, colour mode. Data: account.accountData */}}
+{{define "content"}}
+{{with .Data}}
+<header class="page-header">
+  <h1 class="page-title">Mein Konto</h1>
+  <p class="page-lead">
+    Angemeldet als <strong>{{.Owner.Email}}</strong>
+    {{if .Owner.Roles}}<span class="role-list">{{range .Owner.Roles}}{{template "role_badge" .}}{{end}}</span>{{end}}
+  </p>
+</header>
+
+{{/* Accounts created from an external login start without address and birth date. */}}
+{{if not .Owner.IsProfileComplete}}
+<p class="alert alert--info">Einige Angaben fehlen noch. <a href="/account/complete">Jetzt vervollständigen</a></p>
+{{end}}
+
+{{/* Two fixed columns (layout.css .grid-2 and .stack): every box has one place, so nothing jumps to the
+   other column when an HTMX swap changes a height or when a channel is switched on. Left: the account
+   itself (profile, login data, support). Right: appearance and reachability (colour mode,
+   notifications, Discord, push devices). On narrow screens the right column follows below the left
+   one. The right column is left out while it would be empty (colour mode not supported by the theme
+   and no channel switched on): an empty column would still take half of the width. */}}
+{{$isImpersonating := $.User.IsImpersonating}}
+{{template "account_confirm_email_form"}}
+<div class="grid-2">
+  {{/* ---------- Left column: profile, login data and support ---------- */}}
+  <div class="stack">
+    {{template "account_profile_form" .Profile}}
+    {{/* During an impersonation the login data is locked (the server rejects it as well). */}}
+    {{if $isImpersonating}}
+    <section class="card form">
+      <h2 class="form__title">E-Mail ändern</h2>
+      <p class="alert alert--info">Während einer Übernahme gesperrt.</p>
+    </section>
+    <section class="card form">
+      <h2 class="form__title">Passwort ändern</h2>
+      <p class="alert alert--info">Während einer Übernahme gesperrt.</p>
+    </section>
+    {{else}}
+    {{template "account_email_form" .Email}}
+    {{template "account_password_form" .Password}}
+    {{end}}
+    {{/* Support tickets: the list lives under /support (also in the user menu) */}}
+    <section class="card">
+      <h2 class="card__title">Support</h2>
+      <p>Fragen oder Probleme? Schreib dem Support-Team ein Ticket und lies die Antworten.</p>
+      <a class="btn" href="/support">Meine Tickets</a>
+    </section>
+  </div>
+
+  {{/* ---------- Right column: colour mode, notifications, Discord and push devices ---------- */}}
+  {{if or $.Theme.HasColorModes .Notifications .Discord}}
+  <div class="stack">
+    {{/* Colour mode: only while the active theme supports a light and a dark mode */}}
+    {{if $.Theme.HasColorModes}}{{template "account_color_mode" .ColorMode}}{{end}}
+    {{/* Notification preferences: only while a channel exists (Discord, e-mail or push switched on) */}}
+    {{with .Notifications}}{{template "account_notifications" .}}{{end}}
+    {{/* Only when the Discord connection is switched on */}}
+    {{with .Discord}}{{template "discord_account_section" .}}{{end}}
+    {{/* Push devices: only while the push channel is switched on */}}
+    {{with .Notifications}}{{with .Push}}{{template "account_push_devices" .}}{{end}}{{end}}
+  </div>
+  {{end}}
+</div>
+{{end}}
+{{end}}

@@ -1,0 +1,194 @@
+{{/* Fragments of the orga pages of the support area. */}}
+
+{{/* Results of the orga list (support.ticketListData): tabs with counts, table and pages.
+   The tabs are part of the fragment because their counts follow the filters. */}}
+{{define "admin_support_results"}}
+<nav class="support-tabs" aria-label="Ansicht">
+  {{range .Tabs}}
+  <a class="support-tabs__tab" href="{{.URL}}"{{if .IsSelected}} aria-current="page"{{end}}>
+    {{- if eq .View "mine"}}Mir zugewiesen{{else if eq .View "unassigned"}}Nicht zugewiesen{{else if eq .View "open"}}Alle offenen{{else}}Erledigt{{end -}}
+    <span class="support-tabs__count">{{.Count}}</span>
+  </a>
+  {{end}}
+</nav>
+
+{{if .Tickets}}
+<div class="table-wrap">
+  <table class="table support-table">
+    <thead>
+      <tr>
+        <th>Nr.</th>
+        <th>Betreff</th>
+        <th>Von</th>
+        <th>Kategorie / Event</th>
+        <th>Status</th>
+        {{if .HasAssigneeColumn}}<th>Zuständig</th>{{end}}
+        <th>Letzte Aktivität</th>
+        <th><span class="visually-hidden">Aktionen</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Tickets}}
+      <tr class="table__row{{if .IsUnread}} is-unread{{end}}">
+        <td class="support-table__number">#{{.ID}}</td>
+        <td>
+          <a class="table__link" href="/management/support/{{.ID}}">{{.Subject}}</a>
+          {{if .IsUnread}}<span class="badge">Neu</span>{{end}}
+        </td>
+        <td>{{.AuthorNickname}}</td>
+        <td>
+          {{if .CategoryName}}{{.CategoryName}}{{else}}<span class="text-muted">ohne Kategorie</span>{{end}}
+          {{with .EventName}}<span class="table__secondary">{{.}}</span>{{end}}
+        </td>
+        <td>{{template "support_status" .Status}}</td>
+        {{if $.HasAssigneeColumn}}<td>{{if .AssigneeNickname}}{{.AssigneeNickname}}{{else}}<span class="text-muted">niemand</span>{{end}}</td>{{end}}
+        <td>{{formatDate .LastActivityAt}}</td>
+        <td class="table__actions"><a class="btn btn--small" href="/management/support/{{.ID}}">Öffnen</a></td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{template "pagination" .Pagination}}
+{{else}}
+<p class="empty-state">Keine Tickets gefunden.</p>
+{{end}}
+{{end}}
+
+{{/* One entry of the ticket history (support.Event) as a sentence. Empty names mean a
+   deleted account or a value that no longer exists. */}}
+{{define "admin_support_event"}}
+<p class="support-event">
+  <span class="support-event__text">
+    <strong>{{if .ActorNickname}}{{.ActorNickname}}{{else}}Gelöschtes Konto{{end}}</strong>
+    {{if eq .Action "assigned"}}
+      {{- if and .AssigneeNickname (eq .AssigneeNickname .ActorNickname)}} hat das Ticket übernommen.
+      {{- else}} hat das Ticket <strong>{{if .AssigneeNickname}}{{.AssigneeNickname}}{{else}}Gelöschtes Konto{{end}}</strong> zugewiesen.{{end}}
+    {{else if eq .Action "unassigned"}} hat die Zuweisung entfernt.
+    {{else if eq .Action "status_changed"}} hat den Status auf „{{template "support_status_label" .Status}}“ gesetzt.
+    {{else if eq .Action "category_changed"}}
+      {{- if .CategoryName}} hat die Kategorie auf „{{.CategoryName}}“ geändert.{{else}} hat die Kategorie entfernt.{{end}}
+    {{else if eq .Action "event_changed"}}
+      {{- if .EventName}} hat das Event auf „{{.EventName}}“ geändert.{{else}} hat das Event entfernt.{{end}}
+    {{end}}
+  </span>
+  <time class="support-event__time" datetime="{{isoDate .CreatedAt}}">{{formatDate .CreatedAt}}</time>
+</p>
+{{end}}
+
+{{/* Table of the categories in their order (support.categoryPageData). Sortable via drag & drop
+   on the handle (app.js, data-sortable, vertical) or with the arrow buttons; both answer with this
+   fragment again. The arrow buttons are real forms, so they also work without JavaScript (the
+   server then redirects back to the page). A <form> must not span several table cells – so the
+   form of the row stands empty in the actions cell, and the inputs belong to it via form="…"
+   (htmx collects via form.elements, which includes these fields). */}}
+{{define "admin_support_categories_list"}}
+<div id="support-category-list">
+  {{if .Categories}}
+  {{$lastIndex := len .Categories | add -1}}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th class="support-categories__compact-column"><span class="visually-hidden">Reihenfolge</span></th>
+          <th>Name und Beschreibung</th>
+          <th class="support-categories__compact-column">Aktiv</th>
+          <th class="support-categories__compact-column">Tickets</th>
+          <th class="support-categories__compact-column"><span class="visually-hidden">Aktionen</span></th>
+        </tr>
+      </thead>
+      <tbody data-sortable data-sort-axis="vertical" data-sort-url="/management/support-categories/order" data-sort-target="#support-category-list">
+        {{range $i, $category := .Categories}}
+        {{$values := $.ValuesFor .}}{{$formID := printf "support-category-form-%d" .ID}}
+        <tr id="support-category-{{.ID}}" class="table__row" data-sort-id="{{.ID}}">
+          <td>
+            <div class="support-categories__order">
+              <span class="sort-handle" draggable="true" title="Ziehen zum Sortieren" aria-hidden="true">⠿</span>
+              <form method="post" action="/management/support-categories/{{.ID}}/move?direction=up"
+                    hx-post="/management/support-categories/{{.ID}}/move?direction=up" hx-target="#support-category-list" hx-swap="outerHTML">
+                <button class="btn btn--small btn--ghost" type="submit" title="Nach oben" aria-label="„{{.Name}}“ nach oben"{{if eq $i 0}} disabled{{end}}>↑</button>
+              </form>
+              <form method="post" action="/management/support-categories/{{.ID}}/move?direction=down"
+                    hx-post="/management/support-categories/{{.ID}}/move?direction=down" hx-target="#support-category-list" hx-swap="outerHTML">
+                <button class="btn btn--small btn--ghost" type="submit" title="Nach unten" aria-label="„{{.Name}}“ nach unten"{{if eq $i $lastIndex}} disabled{{end}}>↓</button>
+              </form>
+            </div>
+          </td>
+          {{/* Name and description share one cell, one below the other: side by side the
+               small admin area (about 850 px at 1100 px window width) cuts both off */}}
+          <td class="support-categories__text-cell">
+            <div class="field{{if $values.Errors.name}} has-error{{end}}">
+              <label class="visually-hidden" for="support-category-name-{{.ID}}">Name</label>
+              <input id="support-category-name-{{.ID}}" form="{{$formID}}" name="name" type="text" maxlength="60" required
+                     value="{{$values.Name}}">
+              {{with $values.Errors.name}}<p class="field__error">{{.}}</p>{{end}}
+            </div>
+            <div class="field{{if $values.Errors.description}} has-error{{end}}">
+              <label class="visually-hidden" for="support-category-description-{{.ID}}">Beschreibung</label>
+              <input id="support-category-description-{{.ID}}" form="{{$formID}}" name="description" type="text" maxlength="300"
+                     value="{{$values.Description}}">
+              {{with $values.Errors.description}}<p class="field__error">{{.}}</p>{{end}}
+            </div>
+          </td>
+          <td>
+            <label class="checkbox">
+              <input form="{{$formID}}" type="checkbox" name="is_active"{{if $values.IsActive}} checked{{end}}>
+              <span>aktiv</span>
+            </label>
+          </td>
+          {{/* The label is only shown by CSS on narrow screens, where the table header is omitted */}}
+          <td><span class="support-categories__count-label">Tickets: </span>{{.TicketCount}}</td>
+          <td class="table__actions">
+            <form id="{{$formID}}" action="/management/support-categories/{{.ID}}" method="post"
+                  hx-post="/management/support-categories/{{.ID}}" hx-target="#support-categories" hx-swap="outerHTML"
+                  hx-disabled-elt="find button[type=submit]">
+              <button class="btn btn--small" type="submit">Speichern</button>
+            </form>
+            <button class="btn btn--small btn--danger" type="button"
+                    hx-delete="/management/support-categories/{{.ID}}" hx-target="#support-category-{{.ID}}" hx-swap="outerHTML swap:250ms"
+                    hx-confirm="Kategorie „{{.Name}}“ löschen? Ihre Tickets bleiben erhalten, nur ohne Kategorie.">Löschen</button>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="empty-state">Noch keine Kategorien angelegt – Tickets kommen dann ohne Kategorie an.</p>
+  {{end}}
+</div>
+{{end}}
+
+{{/* Category management (support.categoryPageData): table with a form per row and
+   "Kategorie anlegen". Every change replaces the whole fragment, except moving and dragging,
+   which replace only the table (admin_support_categories_list) – so what someone typed into
+   "Kategorie anlegen" stays. */}}
+{{define "admin_support_categories_section"}}
+<div id="support-categories" class="support-categories">
+  {{template "admin_support_categories_list" .}}
+
+  <form class="card form support-categories__new" action="/management/support-categories" method="post"
+        hx-post="/management/support-categories" hx-target="#support-categories" hx-swap="outerHTML"
+        hx-disabled-elt="find button[type=submit]">
+    <h2 class="card__title">Kategorie anlegen</h2>
+    <div class="field{{if .NewCategory.Errors.name}} has-error{{end}}">
+      <label for="support-category-new-name">Name</label>
+      <input id="support-category-new-name" name="name" type="text" maxlength="60" required value="{{.NewCategory.Name}}">
+      {{with .NewCategory.Errors.name}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .NewCategory.Errors.description}} has-error{{end}}">
+      <label for="support-category-new-description">Beschreibung <span class="optional">optional</span></label>
+      <input id="support-category-new-description" name="description" type="text" maxlength="300" value="{{.NewCategory.Description}}">
+      {{with .NewCategory.Errors.description}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <label class="checkbox">
+      <input type="checkbox" name="is_active"{{if .NewCategory.IsActive}} checked{{end}}>
+      <span>Aktiv (wird beim Schreiben eines Tickets angeboten)</span>
+    </label>
+    <p class="field__hint">Die neue Kategorie steht ganz unten; verschieben kannst du sie in der Tabelle.</p>
+    <div class="form__actions">
+      <button class="btn btn--primary" type="submit">Anlegen</button>
+    </div>
+  </form>
+</div>
+{{end}}

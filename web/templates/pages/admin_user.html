@@ -1,0 +1,47 @@
+{{/* GET /admin/users/new and /admin/users/{id} – user form. Data: admin.userFormData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/admin/users">Alle Nutzer</a>
+    <header class="admin__header">
+      <h1 class="page-title">{{if .IsNew}}Nutzer anlegen{{else}}{{.User.Nickname}}{{end}}</h1>
+      {{if .CanImpersonate}}{{template "admin_impersonate_button" .User}}{{end}}
+    </header>
+
+    {{if not .IsNew}}
+    <dl class="facts">
+      <div><dt>Registriert</dt><dd>{{formatDate .User.CreatedAt}}</dd></div>
+      <div><dt>Letzter Login</dt><dd>{{with .User.LastLoginAt}}{{formatDate .}}{{else}}nie{{end}}</dd></div>
+      {{template "admin_user_email_status" .}}
+    </dl>
+    {{end}}
+
+    {{with .InternalNote}}{{template "admin_user_internal_note" .}}{{end}}
+
+    {{template "admin_user_form" .}}
+
+    {{if not .IsNew}}{{template "discord_member_link" .}}{{end}}
+
+    {{if and (not .IsNew) .CanEditProfile}}
+    <section class="card danger-zone">
+      <h2 class="card__title">Sitzungen &amp; Löschen</h2>
+      <div class="danger-zone__row">
+        <p>Beendet alle Sitzungen{{if .IsSelf}} außer der aktuellen{{end}} – der Nutzer muss sich neu anmelden.</p>
+        <button class="btn" type="button" hx-post="/admin/users/{{.User.ID}}/logout" hx-swap="none"
+                hx-confirm="{{.User.Nickname}} auf allen Geräten abmelden?">Überall abmelden</button>
+      </div>
+      {{if .CanDelete}}
+      <div class="danger-zone__row">
+        <p>Löscht das Konto endgültig. Verfasste News bleiben erhalten.{{if .IsLinked}}{{if .IsKeycloakSyncShown}} Das Konto in Keycloak wird deaktiviert und aus allen Gruppen genommen.{{else if .IsDisabledOnDeletion}} Das Konto in Keycloak wird deaktiviert, aber nicht gelöscht.{{else}} Das Konto in Keycloak bleibt bestehen.{{end}}{{end}}</p>
+        <button class="btn btn--danger" type="button" hx-delete="/admin/users/{{.User.ID}}"
+                hx-confirm="{{.User.Nickname}} wirklich endgültig löschen?">Nutzer löschen</button>
+      </div>
+      {{end}}
+    </section>
+    {{end}}
+    {{end}}
+  </section>
+</div>
+{{end}}

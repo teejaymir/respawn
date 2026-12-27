@@ -1,0 +1,261 @@
+{{/* Fragments of the check-in desk (package events, Verwaltung → Check-in): the list, the person
+     panel with its steps, the hits for registering on site and the counts of the top bar. The list
+     and the hits have no buttons: a click opens the person, and every action is taken there. */}}
+
+{{/* ---------- Answers to HTMX ---------- */}}
+
+{{/* Search, filter and paging: the results, and beside them the panel of the person whose LAN
+     card was scanned; a card of nobody registered closes the panel (events.checkInResponse) */}}
+{{define "check_in_search_response"}}
+{{template "check_in_results" .Results}}
+{{if .Person}}<div id="check-in-person" hx-swap-oob="innerHTML">{{template "check_in_person" .Person}}</div>
+{{else if .Results.ClosesPerson}}<div id="check-in-person" hx-swap-oob="innerHTML">{{template "check_in_person_empty"}}</div>{{end}}
+{{end}}
+
+{{/* After checking in or out, paying or registering: list, counts and the panel of the person
+     concerned (empty after checking in, .Person is nil); the hits for registering are cleared */}}
+{{define "check_in_action_response"}}
+{{template "check_in_results" .Results}}
+{{template "check_in_counts" .Counts}}
+<div id="check-in-person" hx-swap-oob="innerHTML">{{template "check_in_person" .Person}}</div>
+<div id="check-in-candidates" hx-swap-oob="innerHTML"></div>
+{{end}}
+
+{{/* After saving the short form: the panel (its target) and the list beside it */}}
+{{define "check_in_profile_response"}}
+{{template "check_in_person" .Person}}
+<div id="check-in-results" hx-swap-oob="innerHTML">{{template "check_in_results" .Results}}</div>
+{{end}}
+
+{{/* ---------- Top bar ---------- */}}
+
+{{/* Reloads every 30 seconds so that several desks see each other's check-ins
+     (events.checkInCountsView); in the answer to an action it is swapped out of band */}}
+{{define "check_in_counts"}}
+<p id="check-in-counts" class="check-in-bar__counts" hx-get="/management/check-in/{{.EventID}}/counts"
+   hx-trigger="every 30s" hx-swap="outerHTML"{{if .IsOutOfBand}} hx-swap-oob="true"{{end}}>
+  <strong>{{.CheckedIn}}</strong> von {{.Expected}} eingecheckt
+</p>
+{{end}}
+
+{{/* ---------- List ---------- */}}
+
+{{/* One page of registrations (events.checkInResults). A search without a hit offers the
+     accounts that are not registered yet. */}}
+{{define "check_in_results"}}
+<p class="results-meta">{{.Total}} {{if or .Query .Filter}}Treffer{{else}}Anmeldungen{{end}}</p>
+{{if .Rows}}
+<div class="table-wrap">
+  <table class="table check-in-table">
+    <thead>
+      <tr>
+        <th>Nickname</th>
+        <th>Vorname</th>
+        <th>Nachname</th>
+        {{if .Event.SeatingPlanID}}<th>Sitzplatz</th>{{end}}
+        <th>Status</th>
+        <th>Check-in</th>
+        <th><span class="visually-hidden">Aktionen</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Rows}}
+      <tr{{if .CheckedInAt}} class="check-in-row--done"{{end}}>
+        <td>
+          <a class="table__link" href="{{.PersonURL}}" hx-get="{{.PersonURL}}" hx-target="#check-in-person">{{.Nickname}}</a>
+          {{if .IsUnderage}}<span class="tag">unter {{.MinAge}}</span>{{end}}
+          {{if not .IsActive}}<span class="tag">gesperrt</span>{{end}}
+        </td>
+        <td>{{.FirstName}}</td>
+        <td>{{.LastName}}</td>
+        {{if $.Event.SeatingPlanID}}<td>{{with .SeatLabel}}{{.}}{{else}}<span class="text-muted">–</span>{{end}}</td>{{end}}
+        <td>
+          <span class="tag">{{.StatusLabel}}</span>
+          {{if .HasPendingPayment}}<span class="table__secondary">PayPal prüft noch</span>{{end}}
+        </td>
+        <td>{{if .CheckedInAt}}<span class="status status--ok check-in-time">{{.CheckedInTime}}</span>{{else}}<span class="text-muted">–</span>{{end}}</td>
+        <td class="table__actions">
+          <a class="btn btn--small" href="{{.PersonURL}}" hx-get="{{.PersonURL}}" hx-target="#check-in-person">Öffnen</a>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{template "pagination" (paginationInto .Pagination "#check-in-results")}}
+{{else if .Candidates}}
+<p class="empty-state">Kein Treffer in der Liste. Diese Konten sind noch nicht angemeldet:</p>
+{{template "check_in_candidate_list" .Candidates}}
+{{else if .IsUnknownCard}}
+<p class="empty-state">Karte unbekannt. Suche die Person über den Namen, öffne sie und trage die LAN-Card ein.</p>
+{{else if or .Query .Filter}}
+<p class="empty-state">Niemand gefunden.</p>
+{{else}}
+<p class="empty-state">Noch niemand angemeldet.</p>
+{{end}}
+{{end}}
+
+{{/* ---------- Person panel ---------- */}}
+
+{{/* The one button of the next step (events.checkInPersonView). autofocus: after a card scan, a
+     click on a row or hit and after registering and paying, Enter takes the step (htmx focuses
+     it). Taking back a check-in never gets the focus. At a full event the question of "Bezahlt"
+     starts with the warning (.FullEventWarning). */}}
+{{define "check_in_steps"}}
+{{if .Step.IsRegister}}
+<form hx-post="{{.RegisterURL}}" hx-target="#check-in-results">
+  <input type="hidden" name="user_id" value="{{.UserID}}">
+  <input type="hidden" name="status" value="registered">
+  <button class="btn btn--primary" type="submit"{{if .IsStepFocused}} autofocus{{end}}>Anmelden</button>
+</form>
+{{else if .Step.IsPay}}
+{{if .Row.HasPendingPayment}}
+<button class="btn" type="button" disabled>Bezahlt</button>
+<p class="field__hint">PayPal prüft noch eine Zahlung – bitte nicht noch einmal kassieren.</p>
+{{else}}
+<button class="btn btn--primary" type="button" hx-post="{{.Row.ActionURL}}/paid?{{.Row.FilterQuery}}"
+        hx-target="#check-in-results" hx-confirm="{{with .FullEventWarning}}{{.}} {{end}}Hat {{.Row.Nickname}} {{formatEuro .EntryFeeCents}} bezahlt?"
+        {{- if .IsStepFocused}} autofocus{{end}}>Bezahlt</button>
+{{end}}
+{{else if .Step.IsCheckIn}}
+<button class="btn btn--primary" type="button" hx-post="{{.Row.ActionURL}}/checked-in?{{.Row.FilterQuery}}"
+        hx-target="#check-in-results"{{if .IsStepFocused}} autofocus{{end}}>Einchecken</button>
+{{else if .Step.IsCheckedIn}}
+<span class="status status--ok check-in-time">{{.Row.CheckedInTime}}</span>
+<button class="btn btn--small btn--ghost" type="button" hx-delete="{{.Row.ActionURL}}/checked-in?{{.Row.FilterQuery}}"
+        hx-target="#check-in-results" hx-confirm="Check-in von {{.Row.Nickname}} zurücknehmen?">Rückgängig</button>
+{{end}}
+{{end}}
+
+{{/* Data of a person, the next step and – for registered people – the short form
+     (events.checkInPersonView); nil = nobody is open */}}
+{{define "check_in_person"}}
+{{if .}}
+<section class="card check-in-person" aria-labelledby="check-in-person-title">
+  <header class="check-in-person__header">
+    <h2 class="card__title" id="check-in-person-title">{{.Row.Nickname}}</h2>
+    <button class="btn btn--small btn--ghost" type="button" data-check-in-close>Schließen</button>
+  </header>
+
+  {{if not .IsRegistered}}<p class="field__hint">Noch nicht für dieses Event angemeldet.</p>{{end}}
+
+  {{/* The orga's note first: it may say not to let somebody in */}}
+  {{if .InternalNote}}
+  <div class="check-in-person__note">
+    <h3 class="check-in-person__note-title">Interne Notiz</h3>
+    <p class="internal-note__text">{{.InternalNote}}</p>
+  </div>
+  {{end}}
+
+  <dl class="facts check-in-person__facts">
+    <div><dt>Name</dt><dd>{{.Row.FirstName}} {{.Row.LastName}}</dd></div>
+    {{if .IsRegistered}}
+    <div><dt>Geburtsdatum</dt><dd>
+      {{- if .Row.HasNoAge}}–{{else}}{{.BirthDate}} ({{.Row.AgeAtStart}} Jahre){{end}}
+      {{- if .Row.IsUnderage}} <span class="tag">unter {{.Row.MinAge}}</span>{{end}}</dd></div>
+    {{else}}
+    <div><dt>Alter</dt><dd>
+      {{- if .Row.HasNoAge}}–{{else}}{{.Row.AgeAtStart}} Jahre{{end}}
+      {{- if .Row.IsUnderage}} <span class="tag">unter {{.Row.MinAge}}</span>{{end}}</dd></div>
+    {{end}}
+    <div><dt>Clan</dt><dd>{{with .Clan}}{{.}}{{else}}–{{end}}</dd></div>
+    {{if .IsRegistered}}
+    <div><dt>E-Mail</dt><dd>{{email .Email}}</dd></div>
+    <div><dt>Status</dt><dd>{{.Row.StatusLabel}}{{if .Row.HasPendingPayment}} · PayPal prüft noch{{end}}{{if not .Row.IsActive}} · gesperrt{{end}}</dd></div>
+    <div><dt>Sitzplatz</dt><dd>{{with .Row.SeatLabel}}{{.}}{{else}}–{{end}}</dd></div>
+    {{end}}
+    <div><dt>LAN-Card</dt><dd>{{with .LANCardID}}{{.}}{{else}}–{{end}}</dd></div>
+    {{if .IsRegistered}}
+    <div><dt>Eingecheckt</dt><dd>{{if .Row.CheckedInAt}}{{.Row.CheckedInTime}}{{with .Row.CheckedInByNickname}} von {{.}}{{end}}{{else}}noch nicht{{end}}</dd></div>
+    {{end}}
+  </dl>
+
+  {{/* All places are paid: right above the button that registers or takes the money */}}
+  {{with .FullEventWarning}}<p class="alert alert--warning">{{.}}</p>{{end}}
+
+  <div class="check-in-person__actions">{{template "check_in_steps" .}}</div>
+
+  {{if .ReadOnlyReason}}
+  <p class="field__hint">{{.ReadOnlyReason}}</p>
+  {{else if .IsRegistered}}
+  <form class="check-in-person__form" method="post" action="{{.ProfileURL}}" hx-post="{{.ProfileURL}}" hx-target="#check-in-person">
+    <h3 class="check-in-person__form-title">Angaben korrigieren</h3>
+    <div class="field{{if .Errors.first_name}} has-error{{end}}">
+      <label for="check-in-first-name">Vorname</label>
+      <input id="check-in-first-name" name="first_name" type="text" value="{{.Values.FirstName}}" maxlength="100" required autocomplete="off"{{if eq .FocusField "first_name"}} autofocus{{end}}>
+      {{with .Errors.first_name}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.last_name}} has-error{{end}}">
+      <label for="check-in-last-name">Nachname</label>
+      <input id="check-in-last-name" name="last_name" type="text" value="{{.Values.LastName}}" maxlength="100" required autocomplete="off"{{if eq .FocusField "last_name"}} autofocus{{end}}>
+      {{with .Errors.last_name}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.birth_date}} has-error{{end}}">
+      <label for="check-in-birth-date">Geburtsdatum</label>
+      <input id="check-in-birth-date" name="birth_date" type="date" value="{{.Values.BirthDate}}" required{{if eq .FocusField "birth_date"}} autofocus{{end}}>
+      {{with .Errors.birth_date}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.lan_card_id}} has-error{{end}}">
+      <label for="check-in-lan-card">LAN-Card <span class="optional">optional</span></label>
+      {{/* Scan the card into this field; the reader's Enter saves */}}
+      <input id="check-in-lan-card" name="lan_card_id" type="text" value="{{.Values.LANCardID}}" maxlength="64" autocomplete="off" spellcheck="false" data-select-on-focus{{if eq .FocusField "lan_card_id"}} autofocus{{end}}>
+      {{with .Errors.lan_card_id}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="form__actions">
+      <button class="btn btn--primary" type="submit">Speichern</button>
+    </div>
+  </form>
+  {{end}}
+
+  {{/* A form of its own: saving the note never touches the account details */}}
+  {{if .InternalNoteURL}}
+  <form class="check-in-person__form" method="post" action="{{.InternalNoteURL}}" hx-post="{{.InternalNoteURL}}" hx-target="#check-in-person">
+    <div class="field{{if .Errors.internal_note}} has-error{{end}}">
+      <label for="check-in-internal-note">{{if .InternalNote}}Interne Notiz ändern{{else}}Interne Notiz{{end}}</label>
+      <textarea id="check-in-internal-note" name="internal_note" rows="3" maxlength="2000"{{if eq .FocusField "internal_note"}} autofocus{{end}}>{{.InternalNoteValue}}</textarea>
+      <p class="field__hint">Nur für die Orga. {{.Row.Nickname}} sieht sie nicht.</p>
+      {{with .Errors.internal_note}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="form__actions">
+      <button class="btn" type="submit">Notiz speichern</button>
+    </div>
+  </form>
+  {{end}}
+
+  {{with .AccountURL}}<p><a href="{{.}}">In Admin → Nutzer öffnen</a></p>{{end}}
+</section>
+{{else}}
+{{template "check_in_person_empty"}}
+{{end}}
+{{end}}
+
+{{define "check_in_person_empty"}}
+<p class="empty-state check-in-person__empty">Zeile anklicken oder LAN-Card scannen.</p>
+{{end}}
+
+{{/* ---------- Registering on site ---------- */}}
+
+{{/* Hits of the search "Vor Ort anmelden" (events.checkInCandidates) */}}
+{{define "check_in_candidates"}}
+{{if .Rows}}
+{{template "check_in_candidate_list" .Rows}}
+{{else if .Query}}
+<p class="empty-state">Niemand gefunden, der noch nicht angemeldet ist.</p>
+{{end}}
+{{end}}
+
+{{/* Accounts that are not registered ([]events.checkInCandidateRow), also below a search of the
+     list without a hit. The whole hit opens the person with "Anmelden" (stretched link). */}}
+{{define "check_in_candidate_list"}}
+<ul class="search-hits">
+  {{range .}}
+  <li class="search-hits__item">
+    <span class="search-hits__name">
+      <a class="search-hits__link" href="{{.PersonURL}}" hx-get="{{.PersonURL}}" hx-target="#check-in-person">{{.Nickname}}</a>
+      {{- if .IsUnderage}} <span class="tag">unter {{.MinAge}}</span>{{end}}
+      <span class="table__secondary">{{.FirstName}} {{.LastName}}</span>
+    </span>
+  </li>
+  {{end}}
+</ul>
+{{end}}

@@ -1,0 +1,13 @@
+{{/* Fragments of the management area (/management): events, tournament templates, locations,
+     support and sponsors. The pages reuse the page layout classes of the admin area (.admin,
+     .admin__main …, see css/pages/admin.css). */}}
+
+{{/* Side navigation in the management area (expects PageData). One group without a heading, so the
+     links keep the spacing of a group in admin_nav. The links come filtered from the server
+     (.SideMenu, internal/server/menus.go): each shows only with its feature permission, the routes
+     check the same permissions. */}}
+{{define "management_nav"}}
+<nav class="area-nav" aria-label="Verwaltung">
+  {{template "side_menu_groups" .SideMenu}}
+</nav>
+{{end}}

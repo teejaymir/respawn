@@ -1,0 +1,65 @@
+{{/* GET /management/check-in/{id} – the check-in desk, full screen (PageData.IsFullScreen: no
+   banner, header or footer, and no side menu). Data: events.checkInDesk. app.js moves the focus
+   (autofocus marks come from the server), catches a card scan outside the search field, closes
+   the person panel, switches full screen and asks the hx-confirm questions in the dialog below –
+   the browser's own dialog would leave full screen. */}}
+{{define "content"}}
+{{with .Data}}
+<div class="check-in-desk" data-check-in-desk>
+  <header class="check-in-bar">
+    <h1 class="check-in-bar__title">Check-in: {{.Event.Name}}</h1>
+    {{template "check_in_counts" .Counts}}
+    <div class="check-in-bar__actions">
+      <button class="btn btn--small check-in-bar__full-screen" type="button" data-full-screen-toggle aria-pressed="false">Vollbild</button>
+      <a class="btn btn--small btn--ghost" href="{{.ExitURL}}">Beenden</a>
+    </div>
+  </header>
+
+  {{/* Search while typing; Enter (also sent by card readers) submits at once */}}
+  <form class="toolbar check-in-search" action="/management/check-in/{{.Event.ID}}" method="get" role="search"
+        hx-get="/management/check-in/{{.Event.ID}}" hx-trigger="input changed delay:300ms, submit"
+        hx-target="#check-in-results" hx-sync="this:replace">
+    <input class="toolbar__search" id="check-in-query" type="search" name="q" value="{{.Results.Query}}" maxlength="100"
+           placeholder="Name, Nickname, Clan oder LAN-Card scannen …" aria-label="Person suchen oder LAN-Card scannen"
+           autocomplete="off" spellcheck="false" autofocus data-check-in-query>
+    <select name="filter" aria-label="Nach Check-in filtern">
+      <option value="">Alle</option>
+      <option value="missing"{{if eq .Results.Filter "missing"}} selected{{end}}>Noch nicht da</option>
+      <option value="checked-in"{{if eq .Results.Filter "checked-in"}} selected{{end}}>Eingecheckt</option>
+    </select>
+    <noscript><button class="btn" type="submit">Suchen</button></noscript>
+  </form>
+
+  <div class="check-in-layout">
+    <div class="check-in-layout__list">
+      <div id="check-in-results">{{template "check_in_results" .Results}}</div>
+
+      <div class="search-add">
+        <h2 class="search-add__title">Vor Ort anmelden</h2>
+        <input type="search" name="q" maxlength="100" placeholder="Nickname, Name oder E-Mail …"
+               aria-label="Konto zum Anmelden suchen" autocomplete="off"
+               hx-get="/management/check-in/{{.Event.ID}}/candidates" hx-trigger="input changed delay:300ms, search"
+               hx-target="#check-in-candidates" hx-sync="this:replace">
+        <div id="check-in-candidates"></div>
+      </div>
+    </div>
+
+    <div class="check-in-layout__person" id="check-in-person">{{template "check_in_person" .Person}}</div>
+  </div>
+
+  {{/* What "Schließen" puts back into the panel */}}
+  <template data-check-in-empty>{{template "check_in_person_empty"}}</template>
+
+  <dialog class="check-in-confirm" data-confirm-dialog aria-labelledby="check-in-confirm-question">
+    <form method="dialog">
+      <p id="check-in-confirm-question" data-confirm-question></p>
+      <div class="form__actions">
+        {{/* Focused first: an Enter that was not meant for the question (a card scan) cancels */}}
+        <button class="btn btn--ghost" type="submit" value="cancel" autofocus>Abbrechen</button>
+        <button class="btn btn--primary" type="submit" value="confirm">Bestätigen</button>
+      </div>
+    </form>
+  </dialog>
+</div>
+{{end}}
+{{end}}

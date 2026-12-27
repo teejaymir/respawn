@@ -1,0 +1,22 @@
+{{/* GET /management/events/{id}/tournaments/{tid}/matches/{matchID} – match of a
+   tournament in the management area: header with round, round start, teams, status and result,
+   the orga tools (enter/correct result, award a walkover,
+   reset, note) and the log of the match. Everything below the
+   heading is the fragment admin_tournament_match_tools, which reloads the forms
+   via HTMX. Fragments in partials/tournaments_admin.html.
+   Data: tournaments.matchPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="{{.BackURL}}">{{.Tournament.Name}}</a>
+    <header class="admin__header">
+      <h1 class="page-title">{{.MatchLabel}}</h1>
+    </header>
+
+    {{template "admin_tournament_match_tools" .Tools}}
+    {{end}}
+  </section>
+</div>
+{{end}}

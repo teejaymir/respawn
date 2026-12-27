@@ -1,0 +1,8 @@
+{{/* Notification mail: the captain removed the recipient from the team (internal/notifications, kind tournament_member_removed),
+   subject and plain text. Data: notifications.TeamChangeEmailData. */}}
+{{define "subject"}}Du wurdest aus dem Team entfernt: {{.Data.Team}}{{end}}
+{{define "content"}}Hallo,
+
+du wurdest von deinem Kapitän aus dem Team „{{.Data.Team}}“ im Turnier „{{.Data.Tournament}}“ entfernt. Deine Tokens sind erstattet.
+
+Zum Turnier: {{.Data.Link}}{{end}}

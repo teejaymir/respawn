@@ -1,0 +1,182 @@
+{{/* Fragments shared by the admin pages "Discord-Nachrichten", "E-Mail-Nachrichten" and
+   "Push-Nachrichten" (pages/admin_discord_messages.html, pages/admin_mail_messages.html,
+   pages/admin_push_messages.html; handler notifications.MessagesPageHandler). The words for kinds and
+   reasons differ per channel (push uses the kinds of the mails); the
+   table picks the fragments of its channel by .Data.Channel. They all live here because
+   html/template needs every fragment a template may call, also in the branch of the other
+   channel. */}}
+
+{{/* ---------- Counters ---------- */}}
+
+{{/* Counters on top of the page; expects notifications.MessageCounters */}}
+{{define "notification_message_counters"}}
+    <section class="card" aria-label="Zähler">
+      <dl class="facts">
+        <div><dt>Wartend</dt><dd>{{.Waiting}}</dd></div>
+        <div><dt>Gesendet (24 Std.)</dt><dd>{{.SentRecent}}</dd></div>
+        <div><dt>Verworfen (24 Std.)</dt><dd>{{.DroppedRecent}}</dd></div>
+      </dl>
+    </section>
+{{end}}
+
+{{/* ---------- Table ---------- */}}
+
+{{/* Table of the newest rows, or the empty state; expects the whole web.PageData
+   with a notifications.messagesPageData in .Data. Discord rows never carry an
+   event or a circular mail and e-mail rows never are channel posts, so those branches only apply
+   to some of the pages. */}}
+{{define "notification_messages_table"}}
+    {{$channel := .Data.Channel}}
+    {{if .Data.Rows}}
+    <div class="table-wrap">
+      {{/* No clickable rows: recipient and subject are two links, each with its own permission */}}
+      <table class="table table--without-row-link">
+        <thead>
+          <tr>
+            <th>Zeit</th>
+            <th>Art</th>
+            <th>Empfänger</th>
+            <th>Betrifft</th>
+            <th>Stand</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Data.Rows}}
+          <tr id="{{$channel}}-message-{{.ID}}" class="table__row">
+            <td>
+              {{formatDate .CreatedAt}}
+              {{with .SentAt}}<span class="table__secondary">gesendet {{formatDate .}}</span>{{end}}
+            </td>
+            <td>{{if eq $channel "discord"}}{{template "discord_message_kind" .Kind}}{{else}}{{template "email_message_kind" .Kind}}{{end}}</td>
+            <td>
+              {{if .IsChannelPost}}Kanal
+              {{else}}<a class="table__link" href="/admin/users/{{.RecipientUserID}}">{{.RecipientNickname}}</a>{{end}}
+            </td>
+            {{/* Without the permission of the linked page .Subject is empty (notifications.Service.LoadMessagesPage):
+               the column then only says what kind of thing the message is about */}}
+            <td>{{template "notification_message_subject" .}}</td>
+            <td>
+              {{if .IsSent}}<span class="status status--ok">gesendet</span>
+              {{else if .IsDropped}}<span class="status status--off">verworfen</span>
+                <span class="table__secondary">{{if eq $channel "discord"}}{{template "discord_message_dropped_reason" .}}{{else if eq $channel "push"}}{{template "push_message_dropped_reason" .}}{{else}}{{template "email_message_dropped_reason" .}}{{end}}</span>
+              {{else}}<span class="status status--scheduled">wartet</span>
+                <span class="table__secondary">{{.AttemptCount}} {{if eq .AttemptCount 1}}Versuch{{else}}Versuche{{end}}, nächster {{formatDate .NextAttemptAt}}</span>
+              {{end}}
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="empty-state">Noch keine Nachrichten.</p>
+    {{end}}
+{{end}}
+
+{{/* What a message is about, linked; expects a notifications.MessageRow */}}
+{{define "notification_message_subject"}}
+{{- if .Subject.URL -}}
+  <a class="table__link" href="{{.Subject.URL}}">
+  {{- if .IsTicket}}Ticket #{{.Subject.TicketID}} „{{.Subject.Name}}“
+  {{- else if .IsCircularMail}}Rundmail „{{.Subject.Name}}“
+  {{- else if .IsNews}}News „{{.Subject.Name}}“
+  {{- else}}{{.Subject.Name}}{{end -}}
+  </a>{{if .Subject.TeamName}} · Team „{{.Subject.TeamName}}“{{end}}
+{{- else if .IsTicket}}Ticket
+{{- else if .IsCircularMail}}Rundmail
+{{- else if .IsNews}}News
+{{- else if .IsAboutEvent}}Event
+{{- else}}Turnier{{end -}}
+{{end}}
+
+{{/* ---------- Words for Discord ---------- */}}
+
+{{/* Kind of a message (notification_messages.kind) */}}
+{{define "discord_message_kind"}}
+{{- if eq . "tournament_started"}}Turnierstart
+{{- else if eq . "next_match"}}Nächstes Spiel
+{{- else if eq . "tournament_team_dissolved"}}Team aufgelöst
+{{- else if eq . "tournament_member_removed"}}Aus Team entfernt
+{{- else if eq . "tournament_captain_assigned"}}Neuer Kapitän
+{{- else if eq . "channel_tournament_started"}}Turnierstart im Kanal
+{{- else if eq . "channel_ticket_created"}}Neues Ticket im Kanal
+{{- else if eq . "channel_ticket_user_reply"}}Antwort des Users im Kanal
+{{- else if eq . "channel_news_published"}}Neue News im Kanal
+{{- else if eq . "ticket_assigned"}}Ticket zugewiesen
+{{- else if eq . "ticket_user_reply"}}Antwort des Users
+{{- else if eq . "ticket_staff_reply"}}Antwort des Teams
+{{- else}}{{.}}{{end -}}
+{{end}}
+
+{{/* Reason why a message was dropped (constants DropReason… in internal/notifications);
+     expects a notifications.MessageRow, because the words differ between tournament and ticket
+     messages. An unknown code shows as it is. */}}
+{{define "discord_message_dropped_reason"}}
+{{- $reason := .DroppedReason}}
+{{- if eq $reason "expired"}}zu alt (nicht innerhalb von {{.LifetimeHours}} Stunden versendet)
+{{- else if eq $reason "outdated"}}{{if .IsTicket}}überholt (Ticket anders zugewiesen, Beitrag gelöscht oder nicht mehr im Support-Team){{else if .IsTeamChange}}überholt (Team inzwischen wieder geändert){{else if .IsNews}}überholt (News nicht mehr öffentlich oder Ankündigung ausgeschaltet){{else}}überholt (Spiel gespielt, Paarung geändert oder Turnier beendet){{end}}
+{{- else if eq $reason "not_linked"}}Konto nicht mehr verknüpft oder gesperrt
+{{- else if eq $reason "notifications_off"}}{{if .IsTicket}}Support-Benachrichtigungen{{else}}Turnier-Benachrichtigungen{{end}} über Discord vom Empfänger ausgeschaltet
+{{- else if eq $reason "not_in_guild"}}nicht auf dem Discord-Server
+{{- else if eq $reason "direct_messages_blocked"}}Direktnachrichten blockiert
+{{- else if eq $reason "channel_missing"}}{{if .IsTicket}}Ticket-Kanal{{else if .IsNews}}News-Kanal{{else}}Ankündigungskanal{{end}} fehlt
+{{- else if eq $reason "switched_off"}}Nachrichtenart ausgeschaltet
+{{- else if eq $reason "rejected"}}von Discord abgelehnt
+{{- else}}{{$reason}}{{end -}}
+{{end}}
+
+{{/* ---------- Words for e-mail ---------- */}}
+
+{{/* Kind of a mail (notification_messages.kind) */}}
+{{define "email_message_kind"}}
+{{- if eq . "tournament_started"}}Turnierstart
+{{- else if eq . "next_match"}}Nächstes Spiel
+{{- else if eq . "tournament_team_dissolved"}}Team aufgelöst
+{{- else if eq . "tournament_member_removed"}}Aus Team entfernt
+{{- else if eq . "tournament_captain_assigned"}}Neuer Kapitän
+{{- else if eq . "ticket_assigned"}}Ticket zugewiesen
+{{- else if eq . "ticket_user_reply"}}Antwort des Users
+{{- else if eq . "ticket_staff_reply"}}Antwort des Teams
+{{- else if eq . "support_team_ticket_created"}}Neues Ticket (Support-Team)
+{{- else if eq . "event_registered"}}Event-Anmeldung
+{{- else if eq . "event_payment_completed"}}Zahlung eingegangen
+{{- else if eq . "event_payment_refunded"}}Zahlung erstattet
+{{- else if eq . "event_payment_received"}}Eintritt bezahlt (von anderem)
+{{- else if eq . "event_payment_refunded_to_payer"}}Erstattung an Zahler
+{{- else if eq . "event_seat_selection_opened"}}Platzwahl geöffnet
+{{- else if eq . "event_seat_changed"}}Platz geändert
+{{- else if eq . "circular_mail"}}Rundmail
+{{- else if eq . "news_published"}}Neue News
+{{- else}}{{.}}{{end -}}
+{{end}}
+
+{{/* Reason why a mail was dropped (constants DropReason… in internal/notifications); expects a
+     notifications.MessageRow. An unknown code shows as it is. */}}
+{{define "email_message_dropped_reason"}}
+{{- $reason := .DroppedReason}}
+{{- if eq $reason "expired"}}zu alt (nicht innerhalb von {{.LifetimeHours}} Stunden versendet)
+{{- else if eq $reason "outdated"}}{{if .IsTicket}}überholt (Ticket anders zugewiesen, Beitrag gelöscht oder nicht mehr im Support-Team){{else if .IsEventPayment}}überholt (Zahlung inzwischen geändert){{else if .IsAboutEvent}}überholt (nicht mehr angemeldet){{else if .IsTeamChange}}überholt (Team inzwischen wieder geändert){{else if .IsNews}}überholt (News nicht mehr öffentlich oder Ankündigung ausgeschaltet){{else}}überholt (Spiel gespielt, Paarung geändert oder Turnier beendet){{end}}
+{{- else if eq $reason "account_inactive"}}Konto gesperrt oder gelöscht
+{{- else if eq $reason "email_unconfirmed"}}E-Mail-Adresse nicht bestätigt
+{{- else if eq $reason "notifications_off"}}Thema per E-Mail vom Empfänger ausgeschaltet
+{{- else if eq $reason "switched_off"}}Nachrichtenart ausgeschaltet
+{{- else if eq $reason "rejected"}}vom Mailserver abgelehnt
+{{- else}}{{$reason}}{{end -}}
+{{end}}
+
+{{/* ---------- Words for push ---------- */}}
+
+{{/* Reason why a push message was dropped (constants DropReason… in internal/notifications); expects a
+     notifications.MessageRow. The kinds are those of the mails (email_message_kind). An unknown
+     code shows as it is. */}}
+{{define "push_message_dropped_reason"}}
+{{- $reason := .DroppedReason}}
+{{- if eq $reason "expired"}}zu alt (nicht innerhalb von {{.LifetimeHours}} Stunden versendet)
+{{- else if eq $reason "outdated"}}{{if .IsTicket}}überholt (Ticket anders zugewiesen, Beitrag gelöscht oder nicht mehr im Support-Team){{else if .IsEventPayment}}überholt (Zahlung inzwischen geändert){{else if .IsAboutEvent}}überholt (nicht mehr angemeldet){{else if .IsTeamChange}}überholt (Team inzwischen wieder geändert){{else if .IsNews}}überholt (News nicht mehr öffentlich oder Ankündigung ausgeschaltet){{else}}überholt (Spiel gespielt, Paarung geändert oder Turnier beendet){{end}}
+{{- else if eq $reason "account_inactive"}}Konto gesperrt oder gelöscht
+{{- else if eq $reason "notifications_off"}}Thema per Push vom Empfänger ausgeschaltet
+{{- else if eq $reason "not_subscribed"}}kein Gerät (mehr) hinzugefügt
+{{- else if eq $reason "switched_off"}}Nachrichtenart ausgeschaltet
+{{- else if eq $reason "rejected"}}vom Push-Dienst abgelehnt
+{{- else}}{{$reason}}{{end -}}
+{{end}}

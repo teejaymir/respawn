@@ -1,0 +1,9 @@
+{{/* Notification mail: the author answered a ticket assigned to the recipient (internal/notifications, kind ticket_user_reply), HTML part.
+   Data: notifications.TicketEmailData; the excerpt is at most 300 characters, never an internal note. */}}
+{{define "content"}}
+<p style="{{template "mail_style_paragraph_compact"}}">Hallo,</p>
+<p style="{{template "mail_style_paragraph"}}">{{if .Data.Author}}{{.Data.Author}}{{else}}Der Autor{{end}} hat im Support-Ticket <strong>#{{.Data.Number}} {{.Data.Subject}}</strong> geantwortet:</p>
+<p class="mail-quote" style="{{template "mail_style_quote"}}">{{.Data.Excerpt}}</p>
+<p style="{{template "mail_style_paragraph"}}"><a class="mail-button" href="{{.Data.Link}}" style="{{template "mail_style_button"}}">Zum Ticket</a></p>
+<p class="mail-muted" style="{{template "mail_style_paragraph_last"}}{{template "mail_style_muted"}}">Link: <a class="mail-link" href="{{.Data.Link}}" style="{{template "mail_style_link"}}{{template "mail_style_long_url"}}">{{.Data.Link}}</a></p>
+{{end}}

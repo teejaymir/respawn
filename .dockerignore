@@ -1,0 +1,15 @@
+.git
+.gitignore
+.env
+.env.*
+tmp
+bin
+data
+*.md
+compose*.yaml
+Dockerfile
+.dockerignore
+.air.toml
+Makefile
+deploy
+.gitea

@@ -1,0 +1,8 @@
+{{/* Notification mail: the captain dissolved the recipient's team (internal/notifications, kind tournament_team_dissolved),
+   subject and plain text. Data: notifications.TeamChangeEmailData. */}}
+{{define "subject"}}Dein Team wurde aufgelöst: {{.Data.Team}}{{end}}
+{{define "content"}}Hallo,
+
+dein Team „{{.Data.Team}}“ im Turnier „{{.Data.Tournament}}“ wurde vom Kapitän aufgelöst. Deine Tokens sind erstattet.
+
+Zum Turnier: {{.Data.Link}}{{end}}

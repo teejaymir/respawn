@@ -1,0 +1,1377 @@
+/* ---------- Card ---------- */
+/* Cards lie flat: a line and a surface, no shadow. Radii follow the rank of a thing – the event
+   ticket is the roundest (--radius-lg), cards are in between (--radius-md), controls the sharpest. */
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
+}
+
+.card__title {
+  font-size: var(--text-lg);
+  margin-block-end: var(--space-4);
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--control-padding-block) 0.85rem;
+  border: 1px solid var(--color-border);
+  font-size: var(--text-ui);
+  line-height: 1.4;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-weight: var(--control-weight);
+  font-stretch: var(--control-stretch);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease),
+    box-shadow var(--duration-fast) var(--ease);
+}
+
+.btn:hover {
+  border-color: var(--color-focus);
+  color: var(--color-heading);
+}
+
+/* The brand violet is dark: at night a lighter edge keeps the button's outline visible on the
+   near-black page */
+.btn--primary {
+  background: var(--color-accent);
+  border-color: color-mix(in srgb, var(--color-link) 45%, var(--color-accent));
+  color: var(--color-accent-contrast);
+}
+
+.btn--primary:hover {
+  background: var(--color-accent-hover);
+  border-color: var(--color-focus);
+  color: var(--color-accent-contrast);
+  box-shadow: var(--glow-accent);
+}
+
+.btn--ghost {
+  background: transparent;
+}
+
+.btn--danger:hover {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.btn--small {
+  padding: 0.2rem 0.55rem;
+  font-size: var(--text-sm);
+}
+
+/* In the account capsule of the header (layout.css, from 60rem) the buttons are pills like the capsule.
+   The rule has to be here: the layer "components" comes after "layout", so .btn above would win. */
+@media (width >= 60rem) {
+  .user-menu .btn {
+    border-radius: var(--radius-pill);
+  }
+}
+
+.btn--block {
+  width: 100%;
+}
+
+/* Loading state: HTMX sets .htmx-request on the triggering element */
+.btn.htmx-request,
+form.htmx-request .btn[type="submit"] {
+  pointer-events: none;
+  opacity: 0.6;
+}
+
+.btn.htmx-request::after,
+form.htmx-request .btn[type="submit"]::after {
+  content: "";
+  width: 0.9em;
+  height: 0.9em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* ---------- Badges & tags ---------- */
+.badge {
+  display: inline-block;
+  padding: var(--pill-padding);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-accent-2) 15%, transparent);
+  color: var(--color-accent-2);
+  font-size: var(--text-xs);
+  font-weight: var(--control-weight);
+  font-stretch: var(--control-stretch);
+}
+
+/* Role color comes from the database via style="--role-color: …" */
+.role-badge {
+  --role-color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  padding: var(--pill-padding);
+  border: 1px solid color-mix(in srgb, var(--role-color) 50%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--role-color) 15%, transparent);
+  /* Towards the heading colour: lighter at night, darker by day */
+  color: color-mix(in srgb, var(--role-color) var(--role-badge-color-share), var(--color-heading));
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.role-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  vertical-align: middle;
+}
+
+.role-dot {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-inline-end: var(--space-2);
+  border-radius: 50%;
+  background: var(--role-color, var(--color-text-muted));
+}
+
+.tag {
+  display: inline-block;
+  padding: var(--tag-padding);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+/* The dot sits in front of the first line, also when a narrow table cell wraps the text:
+   align-items: center would put it between the lines, so it is aligned to the top and moved
+   down by half the difference between line height and dot. */
+.status {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.status::before {
+  content: "";
+  flex-shrink: 0;
+  width: 0.5em;
+  height: 0.5em;
+  margin-block-start: calc((1lh - 0.5em) / 2);
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status--ok {
+  color: var(--color-success);
+}
+
+.status--off {
+  color: var(--color-danger);
+}
+
+.status--draft {
+  color: var(--color-text-muted);
+}
+
+.status--scheduled {
+  color: var(--color-warning);
+}
+
+.status__time {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+/* Badge in a muted color, e.g. "Entwurf" */
+.badge--muted {
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+}
+
+/* Badge in the warning color, e.g. an account without any password */
+.badge--warning {
+  background: color-mix(in srgb, var(--color-danger) 15%, transparent);
+  color: var(--color-danger);
+}
+
+/* ---------- Meta line ---------- */
+.meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.meta__author {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+/* ---------- Body text (rendered Markdown) ---------- */
+/* Use overflow-wrap: anywhere instead of break-word: long words and URLs may wrap in that case too,
+   while the width is still being calculated – otherwise a long address makes the text wider than the
+   smartphone screen. */
+.prose {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.prose > * + * {
+  margin-block-start: var(--space-4);
+}
+
+/* Headings in the text stay below the page title (h1) */
+.prose :is(h1, h2) {
+  font-size: var(--text-xl);
+  margin-block-start: var(--space-6);
+}
+
+.prose h3 {
+  font-size: var(--text-lg);
+  margin-block-start: var(--space-5);
+}
+
+.prose :is(h4, h5, h6) {
+  font-size: var(--text-base);
+  margin-block-start: var(--space-5);
+}
+
+.prose :is(h1, h2, h3, h4, h5, h6):first-child {
+  margin-block-start: 0;
+}
+
+.prose :is(h1, h2) {
+  padding-block-end: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.prose :is(ul, ol) {
+  padding-inline-start: var(--space-5);
+}
+
+.prose li + li {
+  margin-block-start: var(--space-1);
+}
+
+.prose li::marker {
+  color: var(--color-accent-line);
+}
+
+.prose blockquote {
+  padding: var(--space-2) var(--space-4);
+  border-left: 3px solid var(--color-accent-line);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  color: var(--color-text-muted);
+}
+
+.prose code {
+  padding: 0.1em 0.35em;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-accent-2);
+}
+
+.prose pre {
+  padding: var(--space-3) var(--space-4);
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+}
+
+.prose pre code {
+  padding: 0;
+  background: none;
+  color: var(--color-text);
+}
+
+.prose hr {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.prose img {
+  display: block;
+  height: auto;
+  margin-inline: auto;
+  border-radius: var(--radius-md);
+}
+
+.prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+/* Do not break words in tables ("Team-s") – tables that are too wide scroll
+   instead (.prose table is a scroll area). */
+.prose :is(th, td) {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  overflow-wrap: normal;
+}
+
+.prose th {
+  background: var(--color-surface-raised);
+}
+
+/* The same tint as in the tables of the application (.table tbody tr) */
+.prose tbody tr:nth-child(even) {
+  background: var(--color-row-stripe);
+}
+
+.prose input[type="checkbox"] {
+  margin-inline-end: var(--space-2);
+  vertical-align: middle;
+}
+
+/* ---------- Markdown editor ---------- */
+.markdown-editor {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.markdown-editor__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.markdown-editor__group {
+  display: flex;
+  gap: 2px;
+}
+
+.markdown-editor__group + .markdown-editor__group {
+  padding-inline-start: var(--space-2);
+  border-left: 1px solid var(--color-border);
+}
+
+.markdown-editor__toolbar button {
+  min-width: 2.25rem;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.markdown-editor__toolbar button:hover {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-heading);
+}
+
+.markdown-editor__panes {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+
+.markdown-editor__pane {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.markdown-editor__label {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.markdown-editor__input {
+  min-height: 24rem;
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  tab-size: 2;
+}
+
+.markdown-editor__preview {
+  min-height: 24rem;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.markdown-editor__empty {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+/* ---------- Segment switch (radio buttons) ---------- */
+.segmented {
+  display: flex;
+  flex-wrap: wrap; /* prefer wrapping over running past the edge */
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+}
+
+.segmented label {
+  flex: 1 1 auto;
+  cursor: pointer;
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segmented span {
+  display: block;
+  padding: var(--space-2);
+  white-space: nowrap;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+  transition:
+    background var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+
+.segmented input:checked + span {
+  background: var(--color-segment-selected);
+  color: var(--color-heading);
+  box-shadow: inset 0 0 0 1px var(--color-segment-selected-line);
+}
+
+/* The two states with a colour of their own keep the neutral edge. Set as a token, not as a
+   box-shadow, so that a theme which draws no edge on the chosen option stays without one. */
+.segmented input[value="published"]:checked + span {
+  background: color-mix(in srgb, var(--color-success) 18%, transparent);
+  color: var(--color-success);
+  --color-segment-selected-line: var(--color-border);
+}
+
+.segmented input[value="scheduled"]:checked + span {
+  background: color-mix(in srgb, var(--color-warning) 18%, transparent);
+  color: var(--color-warning);
+  --color-segment-selected-line: var(--color-border);
+}
+
+.segmented input:focus-visible + span {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+/* ---------- Forms ---------- */
+/* One column with minmax(0, 1fr): fields with a large minimum width (e.g.
+   datetime-local) would otherwise widen the form on the smartphone. */
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.form__title {
+  font-size: var(--text-lg);
+}
+
+.form__grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+.form__trap {
+  /* Honeypot of the registration: hidden for people and screen readers; bots fill it in. */
+  display: none;
+}
+
+.form__section {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.form__section + .form__section {
+  padding-block-start: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.form__section legend {
+  float: left; /* keeps the legend in the grid flow */
+  width: 100%;
+  font-family: var(--font-heading);
+  font-weight: var(--control-weight);
+  font-stretch: var(--control-stretch);
+  color: var(--color-heading);
+}
+
+/* Personal details (fragment profile_fields): postal code narrow, city wide */
+.profile-address {
+  display: grid;
+  grid-template-columns: minmax(0, 8rem) minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* LAN card (Admin → Nutzer): card numbers are short and in monospace
+   easier to read */
+.lan-card-field input {
+  max-width: 20rem;
+  font-family: var(--font-mono);
+}
+
+/* Do not stretch the date field across the full width – a date is short */
+.profile-birth-date {
+  max-width: 12rem;
+}
+
+.form__actions {
+  display: flex;
+  flex-wrap: wrap; /* several buttons one below the other if there is not enough space */
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+}
+
+.field label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.field textarea {
+  resize: vertical;
+  min-height: 8rem;
+}
+
+.field.has-error :is(input, textarea, select) {
+  border-color: var(--color-danger);
+}
+
+.field__error {
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+}
+
+.field__hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.optional {
+  font-weight: 400;
+  font-size: var(--text-xs);
+  opacity: 0.7;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+/* Selection cards (roles, permissions): the whole card is clickable */
+.option-grid {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease),
+    background var(--duration-fast) var(--ease);
+}
+
+.option:hover {
+  border-color: color-mix(in srgb, var(--role-color, var(--color-accent-line)) 60%, var(--color-border));
+}
+
+.option:has(input:checked) {
+  border-color: var(--role-color, var(--color-accent-line));
+  background: color-mix(in srgb, var(--role-color, var(--color-accent-line)) 10%, var(--color-background));
+}
+
+.option input {
+  margin-block-start: 0.2em;
+  accent-color: var(--role-color, var(--color-accent-line));
+}
+
+.option.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.option__body {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.option__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  color: var(--color-heading);
+}
+
+.option__description {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.option__key {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
+/* Form actions distributed left and right (e.g. status + save) */
+.form__actions--between {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Read-only field with a copy button (data-copy-target, app.js) */
+.copy-field {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.copy-field input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+/* The button needs JavaScript; without it the field still selects its text on focus */
+html:not(.js) .copy-field__button {
+  display: none;
+}
+
+/* ---------- Notices ---------- */
+.alert {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid currentColor;
+  font-size: var(--text-sm);
+}
+
+.alert--error {
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+}
+
+.alert--warning {
+  color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+}
+
+.alert--info {
+  color: var(--color-accent-2);
+  background: color-mix(in srgb, var(--color-accent-2) 10%, transparent);
+}
+
+/* ---------- Internal note ---------- */
+
+/* The orga's note on an account is plain text: pre-wrap keeps line breaks and indentation as
+   entered; long words must not widen the page. */
+.internal-note__text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Toasts ---------- */
+.toasts {
+  position: fixed;
+  inset-inline-end: var(--space-4);
+  inset-block-end: var(--space-4);
+  z-index: 100;
+  display: grid;
+  gap: var(--space-2);
+  max-width: min(24rem, calc(100vw - 2 * var(--space-4)));
+}
+
+.toast {
+  --toast-color: var(--color-accent-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--toast-color) 50%, var(--color-border));
+  border-left: 4px solid var(--toast-color);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-card);
+  animation:
+    toast-in var(--duration-base) var(--ease),
+    toast-out 0.4s var(--ease) 4.5s forwards;
+}
+
+.toast--success {
+  --toast-color: var(--color-success);
+}
+
+.toast--error {
+  --toast-color: var(--color-danger);
+  animation-delay: 0s, 8s; /* keep errors visible longer */
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: 0 0.75rem;
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    translate: 1rem 0;
+  }
+}
+
+/* ---------- Tables ---------- */
+/* position: relative makes the frame the reference point for absolutely positioned
+   children (e.g. .visually-hidden in column headers). Otherwise they attach to the
+   page instead of the table and extend it to the right on the smartphone. */
+.table-wrap {
+  position: relative;
+  overflow-x: auto;
+  scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track); /* in the page's colours instead of the system bar */
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.table th {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  background: var(--color-surface-raised);
+}
+
+.table tbody tr {
+  border-top: 1px solid var(--color-border);
+}
+
+/* Every second row is tinted a little, so that the eye keeps the row from the first to the last column
+   of a wide table. It is the same tint in every table, with or without a row link; the highlight of a
+   clickable row (below) is more specific and stronger, so it also shows on a tinted row. A sortable table
+   (data-sortable) counts again from the top after a drag, which is fine: the order changed anyway. */
+.table tbody tr:nth-child(even) {
+  background: var(--color-row-stripe);
+}
+
+/* On the row, not on its cells: opacity on a cell gives it its own stacking context, and the
+   cells after the link would then cover its stretched layer (see below) */
+.table tr.is-inactive {
+  opacity: 0.55;
+}
+
+.table__link {
+  font-weight: 600;
+  color: var(--color-heading);
+  text-decoration: none;
+}
+
+/* Only a link that is not stretched over its row changes colour itself. In a clickable row the whole
+   row is the target (see below): the link's layer covers the row, so :hover on the link would match
+   anywhere in it and colour the text of one cell only, which looks as if only that text was hovered. */
+.table--without-row-link .table__link:hover {
+  color: var(--color-accent-hover);
+}
+
+/* ---------- Clickable rows (stretched link) ---------- */
+
+/* The text of the link alone is a small target on a tablet or phone, so the row's primary link is
+   stretched over the whole row. The click still lands on the real <a>: Ctrl/Cmd and middle click,
+   hx-get and keyboard focus work as on the text, without JavaScript. Only rows with such a link
+   get the highlight and the pointer. A table with several links per row, or whose link is not the
+   object of the row, opts out with .table--without-row-link. Accepted trade-off: text in a
+   clickable row cannot be selected by dragging over it.
+   A search hit that opens something (.search-hits__link, e.g. at the check-in desk) works the
+   same way. */
+.table:not(.table--without-row-link) tbody tr:has(a.table__link),
+.search-hits__item:has(a.search-hits__link) {
+  position: relative; /* containing block: the layer stays inside its row */
+  isolation: isolate; /* keeps the z-indexes below inside the row */
+  cursor: pointer;
+}
+
+/* The highlight is the row, not its link text: tint under the pointer or, for the keyboard, under the
+   focused link (in addition to the focus ring of the link). The bar at the left edge stays visible
+   where the tint is faint; it is an inset shadow on the first cell, because a shadow on a <tr> is not
+   painted by every browser (the cell is the row's left edge). */
+.table:not(.table--without-row-link) tbody tr:has(a.table__link):is(:hover, :has(a.table__link:focus-visible)),
+.search-hits__item:has(a.search-hits__link):is(:hover, :has(a.search-hits__link:focus-visible)) {
+  background: var(--color-row-highlight);
+}
+
+.table:not(.table--without-row-link) tbody tr:has(a.table__link):is(:hover, :has(a.table__link:focus-visible)) > :first-child,
+.search-hits__item:has(a.search-hits__link):is(:hover, :has(a.search-hits__link:focus-visible)) {
+  box-shadow: inset var(--row-highlight-line-width) 0 0 var(--color-accent-line);
+}
+
+.table:not(.table--without-row-link) tbody a.table__link::after,
+a.search-hits__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1; /* above positioned content of later cells, which would otherwise be dead spots */
+}
+
+/* A busy button takes no pointer events (.htmx-request above), so a second click on it, e.g. on a
+   sort arrow, would fall through to the row link: the link rests while the row is busy */
+.table:not(.table--without-row-link) tbody tr:has(.htmx-request) a.table__link::after {
+  pointer-events: none;
+}
+
+/* Controls and other links of the row stay above the layer and never trigger the row link */
+.table:not(.table--without-row-link) tbody tr:has(a.table__link)
+  :is(a:not(.table__link), button, input, select, textarea, label, summary, .sort-handle) {
+  position: relative;
+  z-index: 2;
+}
+
+/* Second line in a cell (e.g. the real name under the nickname) – saves
+   a column, so tables also fit at 1100 px window width. */
+.table__secondary {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+/* Written as ".table :is(…)" (two classes) on purpose: ".table td { text-align: start }" above has
+   the same weight as a single class and comes first, so a plain ".table__actions" lost and every
+   button sat at the left edge of its cell instead of the right edge of the table. */
+.table :is(.table__flags, .table__actions) {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.table__actions .btn + .btn {
+  margin-inline-start: var(--space-1);
+}
+
+/* The form of "Übernehmen" in the user list sits in the line of the other buttons, not under them */
+.table__actions .impersonate-form {
+  display: inline;
+}
+
+/* An action cell with four buttons (the events list) may break into two lines: at 1100 px a table that
+   keeps them in one line scrolls. Two classes like the rule above, so the later rule wins. */
+.table .table__actions--wrap {
+  white-space: normal;
+}
+
+.table__actions--wrap .btn {
+  margin-block: calc(var(--space-1) / 2);
+}
+
+/* Hide deleted rows (HTMX swap delay) */
+.table__row.htmx-swapping {
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease);
+}
+
+/* Small preview image in table rows */
+.table__thumbnail {
+  width: 4.5rem;
+}
+
+.table__thumbnail img {
+  width: 4rem;
+  height: 3rem;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+
+/* ---------- Sort handle (drag & drop in table rows) ---------- */
+
+/* The handle of a sortable table row (app.js, data-sortable). Only the handle is
+   draggable, so links and text in the rest of the row stay selectable. Shared by
+   the article and team lists, hence in components and not in a page file. */
+.sort-handle {
+  cursor: grab;
+  color: var(--color-text-muted);
+  padding-inline: var(--space-1);
+  user-select: none;
+}
+
+.sort-handle:active {
+  cursor: grabbing;
+}
+
+/* The row being dragged (app.js sets .is-dragging) */
+.table tr.is-dragging {
+  opacity: 0.4;
+  outline: 1px dashed var(--color-accent-line);
+}
+
+/* ---------- Toolbar & pagination ---------- */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-end: var(--space-3);
+}
+
+.toolbar__search {
+  flex: 1 1 16rem;
+}
+
+.toolbar select {
+  flex: 0 1 14rem;
+}
+
+/* Check box inside a toolbar: as wide as its label, small text like the filters */
+.toolbar__check {
+  flex: 0 0 auto;
+  font-size: var(--text-sm);
+}
+
+.results-meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  margin-block-end: var(--space-2);
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-block-start: var(--space-4);
+}
+
+.pagination__info {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Image selection ---------- */
+/* Heading above an image selection from the media library (appearance, gallery, team) */
+.picker-title {
+  font-size: var(--text-base);
+  margin-block-start: var(--space-2);
+}
+
+/* Single-image picker (fragment media_single_picker) for team photos and sponsor
+   logos: square preview images as on the team page. The banner uses .banner-picker
+   (admin.css) with wide previews. */
+.photo-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photo-picker__item {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.photo-picker__item.is-current {
+  border-color: var(--color-accent-line);
+}
+
+.photo-picker__item img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+
+/* ---------- Search and add ---------- */
+/* A search field whose hits can be added one by one (register attendees, add group members),
+   below a list and set off by a line */
+.search-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin-block-start: var(--space-5);
+  padding-block-start: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.search-add__title {
+  font-size: var(--text-base);
+}
+
+.search-hits {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Name on the left, the form that adds on the right; one below the other on narrow screens */
+.search-hits__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.search-hits__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A hit that opens something: the link is stretched over the hit ("Clickable rows" above) */
+.search-hits__link {
+  font-weight: 600;
+  color: var(--color-heading);
+  text-decoration: none;
+}
+
+.search-hits__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.search-hits__form select {
+  width: auto;
+}
+
+/* ---------- Empty state ---------- */
+.empty-state {
+  padding: var(--space-6);
+  text-align: center;
+  color: var(--color-text-muted);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+/* ---------- Back link ---------- */
+.back-link {
+  display: inline-block;
+  margin-block-end: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.back-link::before {
+  content: "← ";
+}
+
+/* ---------- Error page ---------- */
+.error-page {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  max-width: 32rem;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.error-page__code {
+  font-size: 4rem;
+  font-weight: 800;
+  line-height: 1;
+  background: linear-gradient(90deg, var(--color-accent), var(--color-accent-2));
+  background-clip: text;
+  color: transparent;
+}
+
+/* Drag & drop of images into the editor */
+.markdown-editor.is-dragover .markdown-editor__input {
+  border-color: var(--color-accent-2);
+  border-style: dashed;
+  background: color-mix(in srgb, var(--color-accent-2) 8%, var(--color-background));
+}
+
+/* ---------- Media tags ---------- */
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.media-tag {
+  display: inline-block;
+  padding: 0.05em 0.55em;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  text-decoration: none;
+}
+
+.media-tag:hover {
+  border-color: var(--color-accent-line);
+  color: var(--color-heading);
+}
+
+/* Automatic tags: dashed + symbol */
+.media-tag--auto {
+  border-style: dashed;
+  color: var(--color-accent-2);
+}
+
+.media-tag--auto::before {
+  content: "⚡ ";
+}
+
+.field__label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+/* ---------- Dropzone (file upload by click or drag & drop) ---------- */
+.dropzone {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-6) var(--space-4);
+  border: 2px dashed var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  text-align: center;
+  transition:
+    border-color var(--duration-fast) var(--ease),
+    background var(--duration-fast) var(--ease);
+}
+
+/* The real file field lies invisibly over the whole area */
+.dropzone input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.dropzone:hover,
+.dropzone:focus-within {
+  border-color: var(--color-accent-2);
+  background: color-mix(in srgb, var(--color-accent-2) 6%, var(--color-surface));
+}
+
+.dropzone.htmx-request {
+  border-color: var(--color-accent-line);
+  pointer-events: none;
+}
+
+.dropzone.htmx-request .dropzone__text::after {
+  content: var(--upload-pending-text, ""); /* text comes from the template via app.js */
+}
+
+.dropzone__hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+/* Smaller dropzone next to a current image (logo, photo, banner, favicon) */
+.dropzone--compact {
+  padding-block: var(--space-4);
+}
+
+/* ---------- Key facts (label above value, side by side) ---------- */
+/* A <dl class="facts"> on detail pages and cards; areas adjust the spacing in their own file
+   (e.g. .event-facts), the stacked variant lists the facts one below the other. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  margin-block: calc(-1 * var(--space-2)) 0;
+  font-size: var(--text-sm);
+}
+
+.facts dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.facts--stacked {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+/* ---------- Danger zone (delete, reset …) ---------- */
+/* A card with a reddish border; one row per action with explanation and button. Must stay
+   after .card, whose border it recolors (same layer and specificity). */
+.danger-zone {
+  border-color: color-mix(in srgb, var(--color-danger) 35%, var(--color-border));
+}
+
+.danger-zone__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+}
+
+.danger-zone__row + .danger-zone__row {
+  border-top: 1px solid var(--color-border);
+}
+
+.danger-zone__row p {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  flex: 1 1 18rem;
+}
+
+/* ---------- Area navigation (side menu of the admin and management areas) ---------- */
+/* Desktop: a sticky column of link groups with headings. Narrow screens: one row for
+   swiping sideways instead of a block of several rows – the groups dissolve
+   (display: contents) and the headings are hidden. */
+.area-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.area-nav__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.area-nav__heading {
+  margin: 0;
+  padding: var(--space-2) var(--space-3) 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  font-stretch: var(--heading-stretch);
+  letter-spacing: 0.02em;
+}
+
+@media (min-width: 56rem) {
+  .area-nav {
+    position: sticky;
+    top: calc(var(--header-height) + var(--space-5));
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+}
+
+@media (width < 56rem) {
+  .area-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
+  }
+
+  .area-nav__group {
+    display: contents;
+  }
+
+  .area-nav__heading {
+    display: none;
+  }
+
+  .area-nav a {
+    flex: none;
+  }
+}
+
+.area-nav a {
+  padding: 0.35rem var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-ui);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.area-nav a:hover {
+  color: var(--color-heading);
+  background: var(--color-surface-raised);
+}
+
+.area-nav a[aria-current="page"] {
+  color: var(--color-heading);
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+  box-shadow: inset 3px 0 0 var(--color-accent-line);
+}

@@ -1,0 +1,48 @@
+{{/* Messages of the sponsor area (package sponsors). */}}
+
+{{/* ---------- Permission ---------- */}}
+
+{{define "sponsors.permission_group"}}Sponsoren{{end}}
+{{define "sponsors.permission_manage_label"}}Sponsoren verwalten{{end}}
+{{define "sponsors.permission_manage_description"}}Sponsoren und Sponsoring-Stufen anlegen, bearbeiten und löschen; sieht Kontaktdaten und interne Notizen.{{end}}
+
+{{/* ---------- Page titles and tabs ---------- */}}
+
+{{define "sponsors.admin_title"}}Sponsoren verwalten{{end}}
+{{define "sponsors.new_title"}}Sponsor anlegen{{end}}
+{{define "sponsors.levels_title"}}Sponsoring-Stufen{{end}}
+{{define "sponsors.tab_active"}}Aktiv{{end}}
+{{define "sponsors.tab_inactive"}}Inaktiv{{end}}
+{{define "sponsors.tab_all"}}Alle{{end}}
+
+{{/* ---------- Sponsors ---------- */}}
+
+{{define "sponsors.not_found"}}Diesen Sponsor gibt es nicht (mehr).{{end}}
+{{define "sponsors.name_taken"}}Diesen Sponsor gibt es schon.{{end}}
+{{/* Data: sponsor name */}}
+{{define "sponsors.created"}}Sponsor „{{.}}“ angelegt.{{end}}
+{{/* Data: sponsor name */}}
+{{define "sponsors.deleted"}}Sponsor „{{.}}“ gelöscht.{{end}}
+{{define "sponsors.logo_uploaded"}}Logo hochgeladen.{{end}}
+{{define "sponsors.logo_changed"}}Logo geändert.{{end}}
+{{define "sponsors.logo_removed"}}Logo entfernt.{{end}}
+
+{{/* ---------- Sponsorship levels ---------- */}}
+
+{{define "sponsors.level_not_found"}}Diese Stufe gibt es nicht (mehr).{{end}}
+{{define "sponsors.level_name_taken"}}Diese Stufe gibt es schon.{{end}}
+{{/* Data: level name */}}
+{{define "sponsors.level_created"}}Stufe „{{.}}“ angelegt.{{end}}
+{{/* Data: level name */}}
+{{define "sponsors.level_saved"}}Stufe „{{.}}“ gespeichert.{{end}}
+{{/* Data: level name */}}
+{{define "sponsors.level_deleted"}}Stufe „{{.}}“ gelöscht.{{end}}
+{{/* Data: highest allowed position */}}
+{{define "sponsors.level_position_invalid"}}Bitte eine ganze Zahl von 0 bis {{.}} angeben.{{end}}
+
+{{/* ---------- Form field errors ---------- */}}
+
+{{define "sponsors.name_required"}}Bitte einen Namen angeben.{{end}}
+{{/* Data: maximum number of characters */}}
+{{define "sponsors.too_long"}}Höchstens {{.}} Zeichen.{{end}}
+{{define "sponsors.phone_invalid"}}Nur Ziffern, Leerzeichen und + - / ( ) erlaubt.{{end}}

@@ -1,0 +1,10 @@
+{{/* GET /offline – the page the service worker (web/static/js/service-worker.js) shows when the
+   server cannot be reached. It reads no data, so it is the same for everybody: the worker fetches it
+   without cookies and keeps it. Without data on purpose – nothing personal may end up in the cache. */}}
+{{define "content"}}
+<section class="card error-page">
+  <h1 class="card__title">Keine Verbindung</h1>
+  <p>Der Server ist gerade nicht erreichbar. Prüfe dein WLAN oder die Mobilfunkverbindung und versuche es noch einmal. Eine bestehende Anmeldung bleibt dabei erhalten, auch wenn das Menü hier „Anmelden“ zeigt.</p>
+  <a class="btn btn--primary" href="/dashboard">Erneut versuchen</a>
+</section>
+{{end}}

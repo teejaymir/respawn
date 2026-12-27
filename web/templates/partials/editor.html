@@ -1,0 +1,64 @@
+{{/* Shared fragments for editors (news, articles …). */}}
+
+{{/* State of the record a form was loaded with (data: web.FormatFormVersion(updatedAt)). The server
+   refuses to save when the record has changed since then (web.ReadFormVersion, web.ErrFormOutdated).
+   The form around it needs autocomplete="off": on a reload Firefox otherwise puts the typed text back
+   next to the fresh state, and the next save overwrites the change of somebody else. */}}
+{{define "form_version"}}<input type="hidden" name="form_version" value="{{.}}">{{end}}
+
+{{/* Markdown editor with toolbar and live preview (web.MarkdownEditor).
+   Toolbar, keyboard shortcuts and image upload are controlled by app.js via data-markdown-*.
+   hx-disabled-elt="unset": the text field would inherit the lock of the submit button from the form,
+   find no button inside itself and log an htmx error with every preview. */}}
+{{define "markdown_editor"}}
+<div class="markdown-editor" data-markdown-editor{{with .UploadURL}} data-upload-url="{{.}}" data-max-upload-bytes="{{maxUploadBytes}}"{{end}}>
+  <div class="markdown-editor__toolbar" role="toolbar" aria-label="Formatierung" aria-controls="{{.ID}}">
+    <div class="markdown-editor__group">
+      <button type="button" data-markdown-action="h2" title="Überschrift">H2</button>
+      <button type="button" data-markdown-action="h3" title="Unterüberschrift">H3</button>
+    </div>
+    <div class="markdown-editor__group">
+      <button type="button" data-markdown-action="bold" title="Fett (Strg+B)"><b>B</b></button>
+      <button type="button" data-markdown-action="italic" title="Kursiv (Strg+I)"><i>I</i></button>
+      <button type="button" data-markdown-action="strike" title="Durchgestrichen"><s>S</s></button>
+      <button type="button" data-markdown-action="code" title="Code">&lt;/&gt;</button>
+    </div>
+    <div class="markdown-editor__group">
+      <button type="button" data-markdown-action="ul" title="Aufzählung">• Liste</button>
+      <button type="button" data-markdown-action="ol" title="Nummerierte Liste">1. Liste</button>
+      <button type="button" data-markdown-action="quote" title="Zitat">❝ Zitat</button>
+    </div>
+    <div class="markdown-editor__group">
+      <button type="button" data-markdown-action="link" title="Link (Strg+K)">Link</button>
+      {{if .UploadURL}}
+      <button type="button" data-markdown-action="image" title="Bild hochladen (oder per Drag &amp; Drop / Strg+V einfügen)">Bild</button>
+      <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden data-markdown-upload>
+      {{end}}
+      <button type="button" data-markdown-action="hr" title="Trennlinie">―</button>
+    </div>
+  </div>
+
+  <div class="markdown-editor__panes">
+    <div class="markdown-editor__pane">
+      <span class="markdown-editor__label">Markdown</span>
+      <textarea id="{{.ID}}" name="{{.FieldName}}" class="markdown-editor__input" rows="18"{{if .IsRequired}} required{{end}}
+                hx-post="{{.PreviewURL}}" hx-trigger="input changed delay:300ms"
+                hx-target="#{{.PreviewID}}" hx-swap="innerHTML" hx-sync="this:replace"
+                hx-disabled-elt="unset">{{.Value}}</textarea>
+    </div>
+    <div class="markdown-editor__pane">
+      <span class="markdown-editor__label">Vorschau</span>
+      <div id="{{.PreviewID}}" class="markdown-editor__preview prose" aria-live="polite">
+        {{with .Preview}}{{.}}{{else}}<p class="markdown-editor__empty">Die Vorschau erscheint hier, sobald du schreibst.</p>{{end}}
+      </div>
+    </div>
+  </div>
+
+  <p class="field__hint">
+    Markdown: <code>## Überschrift</code>, <code>**fett**</code>, <code>_kursiv_</code>,
+    <code>- Liste</code>, <code>[Text](https://…)</code> · Leerzeile = neuer Absatz.
+    {{if .UploadURL}}Bilder (JPEG, PNG, GIF, WebP, max. {{maxUploadMegabytes}} MB) per Button, Drag &amp; Drop oder Strg+V.{{end}}
+    {{.Note}}
+  </p>
+</div>
+{{end}}

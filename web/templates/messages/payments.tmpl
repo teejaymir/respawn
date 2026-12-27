@@ -1,0 +1,112 @@
+{{/* Messages of the payments of entry fees (package internal/payments): the permission,
+   starting a payment from the event card, the flash after the return from PayPal and after
+   cancelling, the admin list and refunding. */}}
+
+{{/* ---------- Permission ---------- */}}
+
+{{define "payments.permission_group"}}Events{{end}}
+{{define "payments.permission_refund_label"}}PayPal-Zahlungen erstatten{{end}}
+{{define "payments.permission_refund_description"}}Eintritte, die per PayPal bezahlt wurden, zurückzahlen und eintragen, was direkt in PayPal erstattet wurde (zusammen mit „Events verwalten“).{{end}}
+
+{{/* ---------- Starting (POST /events/{id}/payment) ---------- */}}
+
+{{define "payments.impersonating"}}Während du ein Konto übernommen hast, kannst du nicht bezahlen.{{end}}
+{{define "payments.unavailable"}}Online-Zahlung ist gerade nicht möglich.{{end}}
+{{define "payments.no_entry_fee"}}Für dieses Event ist kein Eintritt zu zahlen.{{end}}
+{{define "payments.event_ended"}}Das Event ist vorbei – Bezahlen ist nicht mehr möglich.{{end}}
+{{define "payments.event_full"}}Das Event ist ausgebucht. Bezahlen geht erst wieder, wenn ein Platz frei wird.{{end}}
+{{define "payments.not_registered"}}Melde dich zuerst zum Event an.{{end}}
+{{define "payments.already_paid"}}Du hast den Eintritt schon bezahlt.{{end}}
+{{define "payments.orga_pays_nothing"}}Als Orga zahlst du keinen Eintritt.{{end}}
+{{define "payments.payment_pending"}}PayPal prüft deine Zahlung noch – bitte warte, bis sie eingegangen ist.{{end}}
+{{define "payments.too_many_attempts"}}Zu viele Zahlungsversuche in der letzten Stunde. Bitte versuche es später noch einmal.{{end}}
+{{/* Data: how many people the payment is for */}}
+{{define "payments.event_full_people"}}Für alle {{.}} Personen sind nicht genug Plätze frei. Es wurde nichts abgebucht.{{end}}
+{{/* Data: the nicknames the payer typed that cannot be paid for, comma separated (text only) */}}
+{{define "payments.recipients_unavailable"}}Für diese Personen kann nicht bezahlt werden – nicht angemeldet oder schon bezahlt: {{.}}. Es wurde nichts abgebucht.{{end}}
+{{/* Data: the most people in one payment */}}
+{{define "payments.too_many_people"}}Du kannst höchstens für {{.}} Personen in einer Zahlung bezahlen.{{end}}
+{{define "payments.no_people"}}Wähle mindestens eine Person, für die du bezahlen möchtest.{{end}}
+{{define "payments.too_many_lookups"}}Du hast zu viele Namen eingegeben, für die nicht bezahlt werden kann. Bitte versuche es später noch einmal.{{end}}
+{{/* ---------- Page "Clan-Anmeldung" (/events/{id}/payment/others) ---------- */}}
+
+{{define "payments.others_title"}}Clan-Anmeldung{{end}}
+{{/* The same text for every reason (unknown, not registered, already paid, orga, waiting for PayPal): it must not reveal anything about the account */}}
+{{define "payments.others_not_payable"}}Für diesen Namen kann nicht bezahlt werden – nicht angemeldet oder schon bezahlt.{{end}}
+{{define "payments.others_is_self"}}Das bist du selbst. Setze dafür das Häkchen „Meinen eigenen Eintritt mitbezahlen“.{{end}}
+{{define "payments.others_already_listed"}}Diese Person steht schon in der Liste.{{end}}
+{{define "payments.others_check_failed"}}Der Name konnte gerade nicht geprüft werden. Bitte versuche es noch einmal.{{end}}
+
+{{/* Data: the name of the event and the number of people. PayPal shows this text at the checkout. */}}
+{{define "payments.order_description_people"}}{{.Event}} – Eintritt für {{.People}} Personen{{end}}
+{{define "payments.paypal_failed"}}PayPal ist gerade nicht erreichbar. Es wurde nichts abgebucht – bitte versuche es gleich noch einmal.{{end}}
+
+{{/* ---------- Return from PayPal (GET /events/{id}/payment/return) ---------- */}}
+
+{{/* Data: the amount, already formatted ("25,00 €") */}}
+{{define "payments.completed"}}Danke! Deine Zahlung über {{.}} ist eingegangen – du bist als bezahlt eingetragen.{{end}}
+{{/* Data for the ..._people messages: People (number), Amount (formatted) and Nicknames (comma separated, may be empty) */}}
+{{define "payments.completed_people"}}Danke! Deine Zahlung über {{.Amount}} für {{if eq .People 1}}1 Person{{else}}{{.People}} Personen{{end}} ist eingegangen – alle sind als bezahlt eingetragen.{{end}}
+{{define "payments.pending_people"}}PayPal prüft deine Zahlung noch. Sobald sie eingegangen ist, sind alle als bezahlt eingetragen.{{end}}
+{{define "payments.not_captured_event_full_people"}}Nicht genug freie Plätze für {{if eq .People 1}}die Person{{else}}alle {{.People}} Personen{{end}}. Es wurde nichts abgebucht.{{end}}
+{{define "payments.not_captured_people_blocked"}}{{if .Nicknames}}Für {{.Nicknames}} konnte nicht bezahlt werden{{else}}Für mindestens eine Person konnte nicht bezahlt werden{{end}} (nicht mehr angemeldet oder schon bezahlt). Es wurde nichts abgebucht.{{end}}
+{{define "payments.pending"}}PayPal prüft deine Zahlung noch. Sobald sie eingegangen ist, bist du als bezahlt eingetragen.{{end}}
+{{define "payments.declined"}}PayPal hat die Zahlung abgelehnt. Es wurde nichts abgebucht.{{end}}
+{{define "payments.refunded"}}Diese Zahlung wurde erstattet.{{end}}
+{{/* Given up without a capture ID. It must not say that nothing was charged: PayPal may have taken the money without showing it to Respawn */}}
+{{define "payments.expired"}}Diese Zahlung ist abgelaufen. Eine Abbuchung ist uns nicht bekannt. Sieh bitte trotzdem bei PayPal nach, bevor du neu bezahlst: Steht dort eine, melde dich bei der Orga.{{end}}
+{{define "payments.expired_captured"}}PayPal hat das Geld eingezogen, obwohl die Zahlung nicht mehr angenommen werden konnte. Bitte melde dich bei der Orga, sie erstattet es.{{end}}
+{{define "payments.not_approved"}}Die Zahlung ist bei PayPal noch nicht bestätigt. Es wurde nichts abgebucht.{{end}}
+{{define "payments.not_captured_event_full"}}Leider ist das Event inzwischen ausgebucht. Es wurde nichts abgebucht.{{end}}
+{{define "payments.not_captured_event_ended"}}Das Event ist inzwischen vorbei. Es wurde nichts abgebucht.{{end}}
+{{define "payments.not_captured_not_registered"}}Du bist nicht mehr zum Event angemeldet. Es wurde nichts abgebucht.{{end}}
+{{define "payments.not_captured_already_paid"}}Du bist schon als bezahlt eingetragen. Es wurde nichts abgebucht.{{end}}
+{{define "payments.return_paypal_failed"}}PayPal ist gerade nicht erreichbar. Wir prüfen deine Zahlung automatisch noch einmal – es wird höchstens einmal abgebucht.{{end}}
+
+{{/* ---------- Cancelled at PayPal (GET /events/{id}/payment/cancel) ---------- */}}
+
+{{define "payments.cancelled"}}Zahlung abgebrochen, es wurde nichts abgebucht.{{end}}
+
+{{/* ---------- Admin list (GET /management/events/{id}/payments) ---------- */}}
+
+{{/* Data: the name of the event */}}
+{{define "payments.admin_title"}}PayPal-Zahlungen – {{.}}{{end}}
+
+{{/* Data: the amount, formatted */}}
+{{define "payments.share_refunded"}}{{.}} an den Zahler erstattet.{{end}}
+{{define "payments.share_not_found"}}Diese Zahlung gibt es nicht.{{end}}
+
+{{/* ---------- Refund (participant list in the admin) ---------- */}}
+
+{{define "payments.nothing_to_refund"}}Für diese Anmeldung gibt es keine abgeschlossene PayPal-Zahlung zum Erstatten.{{end}}
+{{define "payments.refund_unavailable"}}PayPal ist nicht eingerichtet – Erstatten geht gerade nicht.{{end}}
+{{define "payments.refund_refused"}}PayPal hat die Erstattung abgelehnt. Es wurde nichts geändert – bitte prüfe die Zahlung bei PayPal.{{end}}
+{{define "payments.refund_other_mode"}}Diese Zahlung lief über den anderen PayPal-Modus (Sandbox oder Live). Stelle unter Admin → PayPal auf ihren Modus um, um sie zu erstatten. Es wurde nichts geändert.{{end}}
+{{define "payments.refund_paypal_failed"}}PayPal ist gerade nicht erreichbar. In Respawn wurde nichts geändert – bitte versuche es gleich noch einmal.{{end}}
+{{/* Data: what went back at PayPal and nobody accounts for, formatted */}}
+{{define "payments.refund_unassigned"}}Es wurde nichts überwiesen: In PayPal gingen von dieser Zahlung schon {{.}} zurück, die noch keiner Person zugeordnet sind. Trage sie zuerst in der Zahlungsliste mit „In PayPal erstattet“ ein. War das Geld für niemanden, der erstattet werden soll (z. B. ein Rabatt), erstatte diese Person direkt in PayPal und trage sie dann ein.{{end}}
+{{define "payments.refund_amount_unknown"}}Es wurde nichts überwiesen: PayPal meldet, dass von dieser Zahlung schon ein Teil erstattet wurde, nennt aber keinen Betrag. Versuche es später noch einmal. Bleibt es dabei, erstatte die Zahlung in PayPal ganz und trage sie in der Zahlungsliste mit „In PayPal erstattet“ ein.{{end}}
+{{define "payments.refund_repeated_note"}}Achtung: Dabei floss kein neues Geld. PayPal hatte diese Erstattung schon früher gemacht, nur die Antwort kam nicht an. Sieh in der Zahlungsliste nach, ob das Geld vorher für jemand anderen eingetragen wurde. Wenn ja: Will die andere Person ihr Geld auch zurück, erstatte es direkt in PayPal. Kommt sie, setz sie wieder auf bezahlt.{{end}}
+
+{{/* ---------- Page "In PayPal erstattet" (/management/events/{id}/payments/{paymentID}/paypal-refund) ---------- */}}
+
+{{define "payments.record_title"}}In PayPal erstattet{{end}}
+{{define "payments.nothing_to_record"}}Hier gibt es nichts einzutragen: Diese Zahlung ist nicht bezahlt oder schon erstattet.{{end}}
+{{define "payments.record_unavailable"}}PayPal ist nicht eingerichtet oder ausgeschaltet. Respawn kann dort nicht nachsehen, was erstattet wurde, und trägt nichts ein.{{end}}
+{{define "payments.record_other_mode"}}Diese Zahlung lief über den anderen PayPal-Modus (Sandbox oder Live). Stelle unter Admin → PayPal auf ihren Modus um, damit Respawn dort nachsehen kann. Es wurde nichts eingetragen.{{end}}
+{{define "payments.record_capture_not_shown"}}PayPal kennt diese Zahlung nicht. Vielleicht lief sie über ein anderes PayPal-Konto. Es wurde nichts eingetragen.{{end}}
+{{define "payments.record_paypal_failed"}}PayPal ist gerade nicht erreichbar. Es wurde nichts eingetragen – bitte versuche es gleich noch einmal.{{end}}
+{{define "payments.refunds_changed"}}Der Stand in PayPal hat sich inzwischen geändert. Es wurde nichts eingetragen – unten steht der neue Stand.{{end}}
+{{define "payments.recorded_amount_invalid"}}Gib einen Betrag über 0 € an, z. B. 20,00.{{end}}
+{{/* Data: the entry fee of the person, formatted */}}
+{{define "payments.recorded_amount_above_share"}}Höchstens {{.}} – mehr hat die Person nicht bezahlt.{{end}}
+{{/* Data: what went back at PayPal and nobody accounts for, formatted */}}
+{{define "payments.recorded_amount_above_unassigned"}}Der Betrag ist zu hoch. In PayPal gingen nur {{.}} zurück, die noch keiner Person zugeordnet sind.{{end}}
+{{/* Data: IsDeclined, Amount (formatted), PeopleCount, Nickname ("" = several people or a deleted account) */}}
+{{define "payments.refund_recorded"}}
+{{- if .IsDeclined}}Zahlung als abgelehnt eingetragen – es floss kein Geld.
+{{- else if eq .PeopleCount 1}}{{.Amount}} für {{if .Nickname}}{{.Nickname}}{{else}}ein gelöschtes Konto{{end}} als erstattet eingetragen.
+{{- else}}{{.Amount}} für {{.PeopleCount}} Personen als erstattet eingetragen.{{end -}}
+{{end}}
+{{/* Data: how many people lost their seat */}}
+{{define "payments.seats_released_note"}}{{if eq . 1}}Ein Platz ist wieder frei.{{else}}{{.}} Plätze sind wieder frei.{{end}}{{end}}

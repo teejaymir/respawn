@@ -1,0 +1,397 @@
+/*
+ * Design tokens: the complete look is controlled here.
+ * Components use only these variables.
+ *
+ * Color scheme: "the LAN hall", at night and by day. Violet is the colour of the hall lights and of
+ * everything you can do (buttons, links, the active menu item, focus), green the link LED on the
+ * switch and only for states (running, online, registered, paid, success). That fixed meaning keeps
+ * the two colours readable instead of decorative, and it holds in both modes. At night the ground is
+ * near-black and text uses a lightened violet (the brand violet on black: contrast < 2:1); by day
+ * the ground is a pale violet grey and the brand violet itself carries text. The banner with the
+ * wordmark stays dark in both. Dimensions are designed for Full HD – compact, but easy to read.
+ *
+ * Four rules, in this order:
+ *   1. :root           everything that is the same in both modes, and tokens that only point at others
+ *   2. :root           the colours by day (the default)
+ *   3. dark, chosen    data-color-mode="dark" on <html> (Mein Konto -> Farbschema, internal/theme)
+ *   4. dark, system    prefers-color-scheme without a choice for light
+ * Rules 3 and 4 hold the same values; a colour added to rule 2 belongs in both (web/tokens_test.go
+ * checks this and the contrast). The attribute selectors sit in :where(), so that every rule counts
+ * like a plain :root: the theme.css of a theme folder, loaded later in the same layer, still wins.
+ */
+
+/* ---------- 1. Both modes ---------- */
+:root {
+  /* Brand colors */
+  --brand-primary: #4706b0; /* violet: fills (buttons, active menu item, selection) */
+  --brand-secondary: #048749; /* green: fills of states (stamps, LEDs); white on it 4.6:1 */
+
+  /* Colors that point at colours of the mode (var() is resolved after the cascade, so they follow it) */
+  --color-accent: var(--brand-primary);
+  /* Lines that mark a state (selected card, active tab, quote bar, checked box): the second violet, as
+     at night the brand violet barely shows as a 1–3 px line on black. Fills and the lines of the header
+     keep --color-accent. */
+  --color-accent-line: var(--color-accent-2);
+  --color-focus: var(--color-accent-2);
+  /* Version comparison: background of added or removed lines */
+  --color-diff-added: color-mix(in srgb, var(--color-success) 16%, transparent);
+  --color-diff-removed: color-mix(in srgb, var(--color-danger) 16%, transparent);
+  /* Focus and hover glow: a thin ring in the focus colour, the brand violet as the light around it
+     (follows a changed --brand-primary) */
+  --glow-accent: 0 0 0 1px var(--color-focus), 0 0 14px var(--color-accent-glow);
+  /* Highlighted row of a list (hover or keyboard focus on a clickable row, components.css): the tint is
+     --color-row-highlight of the mode, at the left edge a bar in the state-line colour of this width */
+  --row-highlight-line-width: 3px;
+  /* Scroll frames (tables, attendance grid, tabs, seat map): the groove is the raised surface of the
+     mode; the thumb is --color-scrollbar-thumb of the mode, a control that has to be found */
+  --color-scrollbar-track: var(--color-surface-raised);
+
+  /* Banner above the page, dark in both modes: wordmark and violet light in the placeholder */
+  --color-brand-text: #f4efff;
+  --color-banner-glow: color-mix(in srgb, var(--brand-primary) 60%, transparent);
+
+  /* Typography: body text 16 px, controls more compact */
+  --font-body: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-heading: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "Fira Code", monospace;
+
+  /* One family for everything (css/fonts.css, built into the binary), the width tells the roles
+     apart: headings, menu and buttons wide and heavy like a tournament broadcast, text normal.
+     Archivo is a variable font with a width axis from 62 % to 125 %; a font without that axis
+     (a different choice in a theme folder) simply ignores the width. */
+  --heading-weight: 800;
+  --heading-stretch: 125%;
+  --control-weight: 700;
+  --control-stretch: 112%;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-ui: 0.9375rem; /* buttons, input fields, menus */
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: clamp(1.5rem, 1.1rem + 0.9vw, 1.875rem);
+
+  /* Spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.75rem;
+  --space-7: 2.5rem;
+
+  /* Controls */
+  --control-padding-block: 0.4rem;
+  --control-padding-inline: 0.65rem;
+
+  /* Shapes & effects */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  /* Pills: fully rounded ends; text pills (badges, role badges) and count pills
+     (number in a small bubble, e.g. tab counters, album positions) */
+  --radius-pill: 999px;
+  --pill-padding: 0.1em 0.6em;
+  --pill-count-padding: 0 0.4em;
+  --pill-count-min-width: 1.6em;
+  /* Tags: small rounded labels (.tag and counters that look like one) */
+  --tag-padding: 0.05em 0.5em;
+  /* Event card as an admission ticket (pages/events.css): width of the tear-off part with the
+     seat, radius of the two half-round notches at the perforation */
+  --ticket-stub-width: 16rem;
+  --ticket-notch-radius: 0.6rem;
+
+  /* Layout: wide content for Full HD */
+  --container-width: 96rem;
+  --sidebar-width: 15rem; /* sponsor sidebar to the right of the content (from 1100 px) */
+  /* Height of what sticks to the top of the window: from 60rem the floating capsules (2.5 rem high,
+     0.5 rem from the top, a little air below), below it the bar. The sticky side navigation of the
+     admin area (.area-nav) starts below it. */
+  --header-height: 3.75rem;
+  --header-line: 3px; /* violet line under the banner (from 60rem) or under the header bar (narrower) */
+  --banner-height: 13.75rem; /* at most 220 px – e.g. 1100×250 fits completely */
+  --banner-placeholder-height: 8.5rem;
+
+  /* Discord server card: Discord's own brand colours (they are Discord's, not the house colours).
+     White on the blurple button has a contrast of 4.6:1. */
+  --color-discord-blurple: #5865f2;
+  --color-discord-blurple-hover: #4752c4;
+  --color-discord-surface: #2b2d31;
+  --color-discord-surface-dark: #1e1f22; /* card border */
+  --color-discord-text: #f2f3f5;
+  --color-discord-text-muted: #b5bac1;
+  --color-discord-online: #23a55a;
+  --color-discord-offline: #80848e;
+  --color-discord-button-text: #ffffff;
+
+  /* Motion */
+  --duration-fast: 150ms;
+  --duration-base: 250ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* ---------- 2. By day (the default) ---------- */
+:root {
+  color-scheme: light;
+
+  /* Colors – base surfaces, tinted slightly violet so they belong to the brand colour */
+  --color-background: #f6f5f9;
+  --color-background-glow: #e6dcfb; /* violet light at the top of the page */
+  --color-surface: #ffffff;
+  --color-surface-raised: #efedf4;
+  --color-border: #d9d5e3;
+  /* Thumb of a scrollbar: 3:1 against the groove and every surface (web/tokens_test.go) */
+  --color-scrollbar-thumb: #7d778b;
+
+  /* Colors – text */
+  --color-text: #1c1925;
+  --color-text-muted: #5c5769;
+  --color-heading: #0e0c14;
+
+  /* Colors – accents. By day the brand violet carries links itself (10:1 on the page). */
+  --color-accent-hover: #5a14cc;
+  --color-accent-contrast: #ffffff;
+  --color-link: #4706b0;
+  --color-accent-2: #5b21c9; /* info, badges, focus */
+  --color-danger: #c3262b;
+  --color-success: #0a7a43; /* the LED green, deep enough for text */
+  --color-warning: #8a5300;
+  /* Podium of the tournament placement: rank 1 to 3 */
+  --color-rank-1: #7d6200;
+  --color-rank-2: #5a6472;
+  --color-rank-3: #99542a;
+  --color-impersonation: #c62828; /* bar and border during an impersonation */
+  /* Share of the role colour (from the database) in the text of a role badge, the rest is the
+     heading colour: light role colours need more of it by day */
+  --role-badge-color-share: 50%;
+  /* The chosen option of a switch (.segmented): by day a grey step barely shows, so it is violet */
+  --color-segment-selected: color-mix(in srgb, var(--brand-primary) 14%, var(--color-surface));
+  --color-segment-selected-line: var(--color-accent-line);
+  /* Highlighted row of a list: a tint of the state-line colour on the surface of the table. Text keeps
+     4.5:1 on it (web/tokens_test.go) – that is why it is not stronger. */
+  --color-row-highlight: color-mix(in srgb, var(--color-accent-line) 10%, var(--color-surface));
+  /* Every second row of a table (components.css): a faint step of the text colour on the surface, weaker
+     than the highlight, so that the highlight still stands out on both kinds of rows */
+  --color-row-stripe: color-mix(in srgb, var(--color-text) 4%, var(--color-surface));
+
+  /* Image areas: border around images that do not fill their area completely, and
+     semi-transparent overlays on images (badges, page arrows) */
+  --color-image-backdrop: #ebe9f0;
+  /* Tile behind the logos of the sponsor sidebar: many logos are dark on transparent */
+  --color-logo-backdrop: #ffffff;
+  --color-overlay: rgb(255 255 255 / 0.86);
+  --color-overlay-soft: rgb(255 255 255 / 0.6);
+  /* Header: light glass, the content shows through slightly below it when scrolling */
+  --color-header-background: rgb(255 255 255 / 0.85);
+  /* The banner stays black by day; the part after the hyphen in the bright LED green */
+  --color-banner-background: #000000;
+  --color-brand-text-rest: #3fcf86;
+  /* Only things that float above the page (menus, toasts, lightbox) cast a shadow; cards lie flat */
+  --shadow-card: 0 10px 28px rgb(28 20 48 / 0.16);
+  --color-accent-glow: color-mix(in srgb, var(--brand-primary) 35%, transparent);
+
+  /* Seating plan (editor and seat map): light floor, dark walls, seats green; symbols colored by
+     meaning */
+  --color-seating-floor: #f1eff6;
+  --color-seating-grid-line: #dfdbe8;
+  --color-seating-wall: #2b2735;
+  --color-seating-window: #1d6fb8;
+  --color-seating-door: #9a6a00;
+  --color-seating-table: #c6c1d4;
+  --color-seating-seat: #35a852;
+  --color-seating-label: #0e0c14;
+  --color-seating-exit: #2fbf5f;
+  --color-seating-symbol: #2f6fb0;
+  --color-seating-catering: #c2620c;
+  --color-seating-device: #5c6470;
+  --color-seating-selection: rgb(71 6 176 / 0.2);
+  --color-seating-number: #0b0b0c; /* seat number on the green and on the own seat */
+  /* Seat map (internal/seats): free seats stay green, taken ones grey, the own seat violet,
+     blocked ones dark with a stripe */
+  --color-seat-taken: #6b667a;
+  --color-seat-own: #9d72f5; /* light enough for the dark number */
+  --color-seat-blocked: #3a3646;
+  --color-seat-blocked-stripe: #a29db0;
+  --color-seat-number-light: #ffffff; /* number on taken and blocked seats */
+  /* Seat groups: border around the seat; easy to tell apart on a light floor.
+     Group at position i uses color (i % 8) + 1. */
+  --color-seating-group-1: #c62828;
+  --color-seating-group-2: #8a6700;
+  --color-seating-group-3: #0267a8;
+  --color-seating-group-4: #7b1fa2;
+  --color-seating-group-5: #c24a00;
+  --color-seating-group-6: #00695c;
+  --color-seating-group-7: #ad1457;
+  --color-seating-group-8: #303f9f;
+}
+
+/* ---------- 3. At night, chosen by the account ---------- */
+:root:where([data-color-mode="dark"]) {
+  color-scheme: dark;
+
+  /* Colors – base surfaces, tinted slightly violet so they belong to the brand colour */
+  --color-background: #101010;
+  --color-background-glow: #240c55; /* violet light at the top of the page */
+  --color-surface: #17151c;
+  --color-surface-raised: #211d29;
+  --color-border: #2f2a3a;
+  --color-scrollbar-thumb: #7a738a;
+
+  /* Colors – text */
+  --color-text: #ecebf1;
+  --color-text-muted: #a09cab;
+  --color-heading: #ffffff;
+
+  /* Colors – accents. The brand violet is a fill (white on it 10.9:1) but as a line or text on black
+     it hardly shows, therefore there is a lighter variant for text, links and focus (7.3:1). */
+  --color-accent-hover: #5a14cc;
+  --color-accent-contrast: #ffffff;
+  --color-link: #b08cff;
+  --color-accent-2: #b08cff; /* info, badges, focus: the light violet again */
+  --color-danger: #ff5c5c;
+  --color-success: #3fcf86; /* the LED green as text and dot (9:1 on the surfaces) */
+  --color-warning: #ffb02e;
+  --color-rank-1: #e6c25a;
+  --color-rank-2: #b8c0cc;
+  --color-rank-3: #c98a5a;
+  --color-impersonation: #e53935;
+  --role-badge-color-share: 75%;
+  --color-segment-selected: var(--color-surface-raised);
+  --color-segment-selected-line: var(--color-border);
+  /* Highlighted row of a list: on the dark surface the tint needs a little more of the light violet */
+  --color-row-highlight: color-mix(in srgb, var(--color-accent-line) 14%, var(--color-surface));
+  /* Every second row of a table: on the dark surface the same faint step needs a little more of the text colour */
+  --color-row-stripe: color-mix(in srgb, var(--color-text) 5%, var(--color-surface));
+
+  /* Image areas: black border and semi-transparent black overlays */
+  --color-image-backdrop: #000000;
+  --color-logo-backdrop: #ffffff;
+  --color-overlay: rgb(0 0 0 / 0.7);
+  --color-overlay-soft: rgb(0 0 0 / 0.5);
+  /* Header: almost black */
+  --color-header-background: rgb(0 0 0 / 0.85);
+  /* At night the banner follows the image areas and the success green, so a dark theme.css that
+     changes those recolours the banner with them */
+  --color-banner-background: var(--color-image-backdrop);
+  --color-brand-text-rest: var(--color-success);
+  --shadow-card: 0 10px 28px rgb(0 0 0 / 0.65);
+  --color-accent-glow: color-mix(in srgb, var(--brand-primary) 80%, transparent);
+
+  /* Seating plan: dark floor, light walls */
+  --color-seating-floor: #121316;
+  --color-seating-grid-line: #1f2024;
+  --color-seating-wall: #e6e6e6;
+  --color-seating-window: #6fb6ff;
+  --color-seating-door: #d9a441;
+  --color-seating-table: #3a4150;
+  --color-seating-seat: #3fbf5f;
+  --color-seating-label: #ffffff;
+  --color-seating-exit: #1fa64a;
+  --color-seating-symbol: #4a90d9;
+  --color-seating-catering: #f2994a;
+  --color-seating-device: #8b949e;
+  --color-seating-selection: rgb(255 255 255 / 0.25);
+  --color-seating-number: #0b0b0c;
+  /* Seat map: the own seat in the light violet */
+  --color-seat-taken: #5d636d;
+  --color-seat-own: var(--color-accent-2);
+  --color-seat-blocked: #2b2e34;
+  --color-seat-blocked-stripe: #8b949e;
+  --color-seat-number-light: #e6e6e6;
+  /* Seat groups, easy to tell apart on a dark background */
+  --color-seating-group-1: #ff6b6b;
+  --color-seating-group-2: #ffd93d;
+  --color-seating-group-3: #6bcbff;
+  --color-seating-group-4: #c77dff;
+  --color-seating-group-5: #ff9f43;
+  --color-seating-group-6: #4dd4ac;
+  --color-seating-group-7: #f78fb3;
+  --color-seating-group-8: #a0a0ff;
+}
+
+/* ---------- 4. At night, following the system (same values as rule 3) ---------- */
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-color-mode="light"])) {
+    color-scheme: dark;
+
+    /* Colors – base surfaces, tinted slightly violet so they belong to the brand colour */
+    --color-background: #101010;
+    --color-background-glow: #240c55; /* violet light at the top of the page */
+    --color-surface: #17151c;
+    --color-surface-raised: #211d29;
+    --color-border: #2f2a3a;
+    --color-scrollbar-thumb: #7a738a;
+
+    /* Colors – text */
+    --color-text: #ecebf1;
+    --color-text-muted: #a09cab;
+    --color-heading: #ffffff;
+
+    /* Colors – accents. The brand violet is a fill (white on it 10.9:1) but as a line or text on black
+       it hardly shows, therefore there is a lighter variant for text, links and focus (7.3:1). */
+    --color-accent-hover: #5a14cc;
+    --color-accent-contrast: #ffffff;
+    --color-link: #b08cff;
+    --color-accent-2: #b08cff; /* info, badges, focus: the light violet again */
+    --color-danger: #ff5c5c;
+    --color-success: #3fcf86; /* the LED green as text and dot (9:1 on the surfaces) */
+    --color-warning: #ffb02e;
+    --color-rank-1: #e6c25a;
+    --color-rank-2: #b8c0cc;
+    --color-rank-3: #c98a5a;
+    --color-impersonation: #e53935;
+    --role-badge-color-share: 75%;
+    --color-segment-selected: var(--color-surface-raised);
+    --color-segment-selected-line: var(--color-border);
+    /* Highlighted row of a list: on the dark surface the tint needs a little more of the light violet */
+    --color-row-highlight: color-mix(in srgb, var(--color-accent-line) 14%, var(--color-surface));
+    /* Every second row of a table: on the dark surface the same faint step needs a little more of the text colour */
+    --color-row-stripe: color-mix(in srgb, var(--color-text) 5%, var(--color-surface));
+
+    /* Image areas: black border and semi-transparent black overlays */
+    --color-image-backdrop: #000000;
+    --color-logo-backdrop: #ffffff;
+    --color-overlay: rgb(0 0 0 / 0.7);
+    --color-overlay-soft: rgb(0 0 0 / 0.5);
+    /* Header: almost black */
+    --color-header-background: rgb(0 0 0 / 0.85);
+    /* At night the banner follows the image areas and the success green, so a dark theme.css that
+       changes those recolours the banner with them */
+    --color-banner-background: var(--color-image-backdrop);
+    --color-brand-text-rest: var(--color-success);
+    --shadow-card: 0 10px 28px rgb(0 0 0 / 0.65);
+    --color-accent-glow: color-mix(in srgb, var(--brand-primary) 80%, transparent);
+
+    /* Seating plan: dark floor, light walls */
+    --color-seating-floor: #121316;
+    --color-seating-grid-line: #1f2024;
+    --color-seating-wall: #e6e6e6;
+    --color-seating-window: #6fb6ff;
+    --color-seating-door: #d9a441;
+    --color-seating-table: #3a4150;
+    --color-seating-seat: #3fbf5f;
+    --color-seating-label: #ffffff;
+    --color-seating-exit: #1fa64a;
+    --color-seating-symbol: #4a90d9;
+    --color-seating-catering: #f2994a;
+    --color-seating-device: #8b949e;
+    --color-seating-selection: rgb(255 255 255 / 0.25);
+    --color-seating-number: #0b0b0c;
+    /* Seat map: the own seat in the light violet */
+    --color-seat-taken: #5d636d;
+    --color-seat-own: var(--color-accent-2);
+    --color-seat-blocked: #2b2e34;
+    --color-seat-blocked-stripe: #8b949e;
+    --color-seat-number-light: #e6e6e6;
+    /* Seat groups, easy to tell apart on a dark background */
+    --color-seating-group-1: #ff6b6b;
+    --color-seating-group-2: #ffd93d;
+    --color-seating-group-3: #6bcbff;
+    --color-seating-group-4: #c77dff;
+    --color-seating-group-5: #ff9f43;
+    --color-seating-group-6: #4dd4ac;
+    --color-seating-group-7: #f78fb3;
+    --color-seating-group-8: #a0a0ff;
+  }
+}

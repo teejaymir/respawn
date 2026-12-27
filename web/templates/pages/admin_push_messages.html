@@ -1,0 +1,30 @@
+{{/* GET /admin/settings/push/messages – the queue of the push messages: counters and the newest 50 rows.
+     Data: notifications.messagesPageData; counters and table come from
+     partials/notifications_admin.html, like the words for the kinds and reasons (codes in
+     notification_messages.kind and .dropped_reason). */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/admin/settings/push">Web-Push</a>
+    <header class="admin__header">
+      <h1 class="page-title">Push-Nachrichten</h1>
+    </header>
+
+    <p>Benachrichtigungen als Push-Nachricht auf den Geräten der Mitglieder: Turnierstart und nächstes Spiel,
+      Support-Tickets, neue Tickets an das Support-Team, Event-Anmeldung, Zahlungen und Plätze. Sie gehen nur an
+      Konten mit mindestens einem Gerät und nur, wenn der Empfänger das Thema unter Mein Konto eingeschaltet hat.
+      Eine Nachricht zählt als gesendet, sobald der Push-Dienst sie von mindestens einem Gerät des Empfängers
+      angenommen hat.</p>
+    {{if not .IsEnabled}}
+    <p class="alert alert--info" role="status">Web-Push ist ausgeschaltet – es werden keine Push-Nachrichten versendet.</p>
+    {{end}}
+
+    {{template "notification_message_counters" .Counters}}
+
+    {{template "notification_messages_table" $}}
+    {{end}}
+  </section>
+</div>
+{{end}}

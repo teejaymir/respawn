@@ -1,0 +1,10 @@
+{{/* Confirmation of the address after a self-registration (internal/emailconfirm), plain-text
+   part and subject. Data: emailconfirm.mailData (ConfirmURL, Email, ValidHours). */}}
+{{define "subject"}}Bitte bestätige deine E-Mail-Adresse für {{.SiteTitle}}{{end}}
+{{define "content"}}Hallo,
+
+du hast dich bei {{.SiteTitle}} mit der Adresse {{.Data.Email}} registriert. Bitte bestätige sie über diesen Link – erst dann kannst du dich anmelden:
+
+{{.Data.ConfirmURL}}
+
+Der Link ist {{.Data.ValidHours}} Stunden gültig. Wenn du dich nicht registriert hast, kannst du diese Mail einfach ignorieren.{{end}}

@@ -1,0 +1,13 @@
+{{/* Notification mail: the orga assigned, moved or released the recipient's seat
+   (internal/notifications, kind event_seat_changed), subject and plain text. Seat is the seat
+   now; empty = the seat was released. Reason is the optional explanation of the orga. Data:
+   notifications.SeatEmailData. */}}
+{{define "subject"}}{{if .Data.Seat}}Dein Platz: {{.Data.Seat}} – {{.Data.Event}}{{else}}Platz freigegeben: {{.Data.Event}}{{end}}{{end}}
+{{define "content"}}Hallo,
+
+{{if .Data.Seat}}die Orga hat dir für das Event „{{.Data.Event}}“ einen Platz gegeben: Du sitzt auf Platz {{.Data.Seat}}.{{else}}die Orga hat deinen Platz beim Event „{{.Data.Event}}“ freigegeben. Du hast dort gerade keinen Platz.{{end}}
+
+Wann: {{.Data.Period}}{{with .Data.Reason}}
+Grund: {{.}}{{end}}
+
+Zum Sitzplan: {{.Data.Link}}{{end}}

@@ -1,0 +1,23 @@
+{{/* GET /gallery/{id}/{n} – single view of an image with previous/next.
+   Arrow keys and Esc control the links with data-nav-* (app.js). Data: gallery.photoPageData */}}
+{{define "content"}}
+{{with .Data}}
+<section class="photo-view" aria-label="Bild {{.Number}} von {{.Total}}">
+  <header class="photo-view__bar">
+    <a class="back-link" href="{{.AlbumURL}}" data-nav-up>{{.Album.Title}}</a>
+    <span class="photo-view__count">{{.Number}} / {{.Total}}</span>
+    <a class="btn btn--small btn--ghost" href="{{.Item.OriginalURL}}" target="_blank" rel="noopener">Original</a>
+  </header>
+
+  <figure class="photo-view__stage">
+    <img src="{{.Item.URL}}" alt="{{.Item.AltText}}">
+    {{with .Item.Caption}}<figcaption class="photo-view__caption">{{.}}</figcaption>{{end}}
+  </figure>
+
+  <nav class="photo-view__nav" aria-label="Bilder blättern">
+    {{if .PreviousURL}}<a class="photo-view__previous" href="{{.PreviousURL}}" data-nav-previous rel="prev" aria-label="Vorheriges Bild">‹</a>{{end}}
+    {{if .NextURL}}<a class="photo-view__next" href="{{.NextURL}}" data-nav-next rel="next" aria-label="Nächstes Bild">›</a>{{end}}
+  </nav>
+</section>
+{{end}}
+{{end}}

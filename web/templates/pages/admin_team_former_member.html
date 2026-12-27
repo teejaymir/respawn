@@ -1,0 +1,29 @@
+{{/* GET /admin/team/{id} for somebody who left the team and still has a photo: only removing it.
+   Data: team.FormerMember */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/admin/team">Alle Teammitglieder</a>
+    <header class="admin__header">
+      <h1 class="page-title">{{.Nickname}}</h1>
+    </header>
+
+    <section class="card team-photo">
+      <h2 class="card__title">Foto</h2>
+      <p class="field__hint">
+        {{.Nickname}} gehört nicht mehr zum Team und steht nicht auf der Teamseite. Das Foto ist für eine Rückkehr
+        aufgehoben und lässt sich deshalb in der Mediathek nicht löschen. Wird es nicht mehr gebraucht, entferne es hier.
+      </p>
+      <div class="team-photo__current">
+        <img class="team-avatar team-avatar--large" src="{{.PhotoURL}}" alt="">
+        <a href="/admin/media/{{.PhotoMediaID}}">in der Mediathek</a>
+        <button class="btn btn--danger" type="button" hx-delete="/admin/team/{{.UserID}}/photo"
+                hx-confirm="Foto entfernen? Das Bild bleibt in der Mediathek.">Foto entfernen</button>
+      </div>
+    </section>
+    {{end}}
+  </section>
+</div>
+{{end}}

@@ -1,0 +1,71 @@
+{{/* Messages of the media library (package internal/media). */}}
+
+{{/* ---------- Usages ---------- */}}
+
+{{/* Where an image is used, as the library lists it (media.Usage). Data: .SourceType, .Title (empty for
+     sources without a name and for people who may not see the title: then only the kind is shown) */}}
+{{define "media.usage_label"}}
+  {{- if eq .SourceType "news"}}News
+  {{- else if eq .SourceType "article"}}Artikel
+  {{- else if eq .SourceType "circulars"}}Rundmail
+  {{- else if eq .SourceType "gallery"}}Album
+  {{- else if eq .SourceType "sponsors"}}Sponsor
+  {{- else if eq .SourceType "team"}}{{if .Title}}Team{{else}}Teamfoto{{end}}
+  {{- else if eq .SourceType "banner"}}Seitenbanner
+  {{- else if eq .SourceType "favicon"}}Favicon
+  {{- else if eq .SourceType "tournaments"}}Turniervorlage
+  {{- else}}{{.SourceType}}{{end -}}
+  {{with .Title}}: {{.}}{{end -}}
+{{end}}
+
+{{/* ---------- Permissions ---------- */}}
+
+{{define "media.permission_group"}}Medien{{end}}
+{{define "media.permission_view"}}Mediathek ansehen{{end}}
+{{define "media.permission_view_description"}}Die Mediathek im Admin-Bereich öffnen und durchsuchen.{{end}}
+{{define "media.permission_upload"}}Bilder hochladen{{end}}
+{{define "media.permission_upload_description"}}Bilder in der Mediathek und im News-Editor hochladen.{{end}}
+{{define "media.permission_manage"}}Medien verwalten{{end}}
+{{define "media.permission_manage_description"}}Tags bearbeiten und ungenutzte Bilder löschen.{{end}}
+
+{{/* ---------- Page titles ---------- */}}
+
+{{define "media.admin_title"}}Medien{{end}}
+
+{{/* ---------- Image versions and texts ---------- */}}
+
+{{define "media.version_favicon"}}Favicon{{end}}
+{{define "media.version_original"}}Original{{end}}
+{{define "media.version_web"}}Webansicht{{end}}
+{{define "media.version_thumbnail"}}Thumbnail{{end}}
+{{/* Alternative text when the file name gives nothing usable */}}
+{{define "media.default_alt_text"}}Bild{{end}}
+{{/* Data: number of images */}}
+{{define "media.image_count"}}{{if eq . 1}}1 Bild{{else}}{{.}} Bilder{{end}}{{end}}
+
+{{/* ---------- Upload and image processing ---------- */}}
+
+{{define "media.file_too_large"}}Das Bild ist zu groß (höchstens {{.}} MB).{{end}}
+{{define "media.no_file"}}Keine Datei empfangen.{{end}}
+{{define "media.too_many_files"}}Höchstens 10 Dateien auf einmal.{{end}}
+{{define "media.request_too_large"}}Zu viele oder zu große Dateien auf einmal (insgesamt max. 500 MB).{{end}}
+{{define "media.upload_failed"}}Upload fehlgeschlagen.{{end}}
+{{define "media.type_unsupported"}}Nur JPEG, PNG, GIF und WebP sind erlaubt.{{end}}
+{{define "media.image_unreadable"}}Das Bild konnte nicht gelesen werden.{{end}}
+{{define "media.too_many_pixels"}}Das Bild hat zu viele Pixel (höchstens 60 Megapixel und 65.535 Pixel je Seite).{{end}}
+{{/* Data: image count as text, e.g. "3 Bilder" */}}
+{{define "media.uploaded"}}{{.}} hochgeladen.{{end}}
+{{/* Data: .Count (image count as text), .Rejected (rejected files, joined) */}}
+{{define "media.uploaded_with_rejected"}}{{.Count}} hochgeladen, abgelehnt: {{.Rejected}}{{end}}
+
+{{/* ---------- Library ---------- */}}
+
+{{define "media.not_found"}}Dieses Bild gibt es nicht (mehr).{{end}}
+{{define "media.tags_saved"}}Tags gespeichert.{{end}}
+{{/* Data: file name */}}
+{{define "media.in_use"}}„{{.}}“ wird noch verwendet und kann nicht gelöscht werden.{{end}}
+{{/* Data: file name */}}
+{{define "media.deleted"}}„{{.}}“ gelöscht.{{end}}
+{{/* Data: the invalid tag */}}
+{{define "media.tag_invalid"}}„{{.}}“ ist kein gültiger Tag (max. 32 Zeichen: Buchstaben, Ziffern, Leerzeichen, - _ .).{{end}}
+{{define "media.tags_too_many"}}Höchstens 20 Tags pro Bild.{{end}}

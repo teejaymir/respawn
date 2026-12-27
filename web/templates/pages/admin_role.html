@@ -1,0 +1,30 @@
+{{/* GET /admin/roles/new and /admin/roles/{id} – role form. Data: admin.roleFormData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/admin/roles">Alle Rollen</a>
+    <header class="admin__header">
+      <h1 class="page-title">{{if .IsNew}}Rolle anlegen{{else}}{{template "role_badge" .Role}}{{end}}</h1>
+      {{if and (not .IsNew) ($.User.Can "users.view")}}
+      <a class="btn" href="/admin/users?role={{.Role.ID}}">{{.Role.UserCount}} Nutzer anzeigen</a>
+      {{end}}
+    </header>
+
+    {{template "admin_role_form" .}}
+
+    {{if .CanDelete}}
+    <section class="card danger-zone">
+      <h2 class="card__title">Rolle löschen</h2>
+      <div class="danger-zone__row">
+        <p>Die Rolle wird allen {{.Role.UserCount}} Nutzern entzogen.</p>
+        <button class="btn btn--danger" type="button" hx-delete="/admin/roles/{{.Role.ID}}"
+                hx-confirm="Rolle „{{.Role.Name}}“ wirklich löschen?">Rolle löschen</button>
+      </div>
+    </section>
+    {{end}}
+    {{end}}
+  </section>
+</div>
+{{end}}

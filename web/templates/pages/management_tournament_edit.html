@@ -1,0 +1,21 @@
+{{/* GET /management/events/{id}/tournaments/new and …/{tid}/edit – form of a
+   tournament in the event. Data: tournaments.tournamentEditPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    {{if .Form.IsNew}}
+    <a class="back-link" href="{{.Form.BackURL}}">{{.Form.BackLabel}}</a>
+    {{else}}
+    <a class="back-link" href="/management/events/{{.Form.Event.ID}}/tournaments/{{.Form.Tournament.ID}}">Zurück zum Turnier</a>
+    {{end}}
+    <header class="admin__header">
+      <h1 class="page-title">{{if .Form.IsNew}}Turnier anlegen{{else}}Turnier bearbeiten{{end}}</h1>
+    </header>
+
+    {{template "admin_tournament_form" .Form}}
+    {{end}}
+  </section>
+</div>
+{{end}}

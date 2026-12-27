@@ -1,0 +1,20 @@
+{{/* Beispiel-Theme der Integrationstests (Bereich Theme-Ordner): ein eigenes Layout mit den
+   gefilterten Menüs und den Pflicht-Blöcken (<html>-Tag mit dem Farbschema, Kopf mit CSS und
+   Skripten, Leiste für Übernahmen, Inhaltsbereich). Abmelden kommt aus dem eingebauten Block user_menu – Formulare darf ein Theme
+   nicht selbst schreiben. */}}
+{{define "base"}}<!doctype html>
+{{template "html_start" .}}
+<head>
+  <meta charset="utf-8">
+  <title>{{if .Title}}{{.Title}} · {{end}}{{siteTitle}}</title>
+  {{template "head_assets" .}}
+</head>
+<body>
+  {{template "impersonation_bar" .}}
+  <nav class="theme-menu">{{range .MainMenu}}<a href="{{.URL}}">{{.Label}}</a>{{end}}{{range .AreaMenu}}<a href="{{.URL}}">{{.Label}}</a>{{end}}</nav>
+  {{template "user_menu" .}}
+  {{template "site_main" .}}
+  <footer>Theme-Fußzeile</footer>
+</body>
+</html>
+{{end}}

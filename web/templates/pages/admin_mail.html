@@ -1,0 +1,30 @@
+{{/* GET /admin/settings/mail – mail server: settings, last error and test mail. Data: mail.pageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <header class="admin__header">
+      <h1 class="page-title">E-Mail</h1>
+    </header>
+
+    {{if not .HasSecretKey}}
+    <p class="alert alert--info" role="status">
+      Die Umgebungsvariable <code>APP_SECRET_KEY</code> ist nicht gesetzt. Ohne sie lässt sich nur ein Mailserver
+      ohne Passwort speichern. Für einen Server mit Anmeldung zuerst in der <code>.env</code> eintragen
+      (<code>openssl rand -hex 32</code>) und die App neu starten.
+    </p>
+    {{end}}
+    {{if and .IsSecretUnreadable .CanChangeSettings}}{{template "secret_unreadable_alert" "Das gespeicherte Passwort"}}
+    {{else if .IsSecretUnreadable}}{{template "secret_unreadable_notice" "Das gespeicherte Passwort"}}{{end}}
+
+    <p>Über diesen Mailserver verschickt Respawn Benachrichtigungen und Bestätigungsmails. Ist er ausgeschaltet,
+      geht keine Mail hinaus. Was verschickt wurde und was nicht, zeigt die Seite
+      <a href="/admin/settings/mail/messages">E-Mail-Nachrichten</a>.</p>
+
+    {{template "mail_settings_form" .}}
+    {{template "mail_test_card" .}}
+    {{end}}
+  </section>
+</div>
+{{end}}

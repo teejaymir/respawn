@@ -1,0 +1,62 @@
+{{/* Messages of the admin area: dashboard, users, roles (package internal/admin). */}}
+
+{{/* ---------- Page titles ---------- */}}
+
+{{define "admin.dashboard_title"}}Admin{{end}}
+{{define "admin.not_found"}}Nicht gefunden.{{end}}
+{{define "admin.roles_title"}}Rollen & Rechte{{end}}
+{{define "admin.role_new_title"}}Rolle anlegen{{end}}
+{{define "admin.users_title"}}Nutzer{{end}}
+{{define "admin.user_new_title"}}Nutzer anlegen{{end}}
+
+{{/* ---------- Roles ---------- */}}
+
+{{define "admin.role_name_taken"}}Eine Rolle mit diesem Namen gibt es bereits.{{end}}
+{{define "admin.role_name_reserved"}}Diesen Namen darf nur ein Administrator vergeben: Andere Apps geben einer Gruppe, die so heißt, oft volle Rechte.{{end}}
+{{define "admin.role_name_slash"}}Der Name darf keinen Schrägstrich enthalten.{{end}}
+{{/* Data: name of the role */}}
+{{define "admin.role_created"}}Rolle „{{.}}“ angelegt.{{end}}
+{{define "admin.role_admin_only"}}Nur Administratoren dürfen diese Rolle ändern.{{end}}
+{{define "admin.role_update_forbidden"}}Du darfst nur Rollen ändern, deren Rechte du selbst besitzt.{{end}}
+{{define "admin.role_saved"}}Rolle gespeichert.{{end}}
+{{define "admin.role_delete_forbidden"}}Du darfst nur Rollen löschen, deren Rechte du selbst besitzt.{{end}}
+{{define "admin.role_system_undeletable"}}Systemrollen können nicht gelöscht werden.{{end}}
+{{/* Data: name of the role */}}
+{{define "admin.role_deleted"}}Rolle „{{.}}“ gelöscht.{{end}}
+
+{{/* ---------- Users ---------- */}}
+
+{{define "admin.email_taken"}}Diese E-Mail-Adresse wird bereits verwendet.{{end}}
+{{define "admin.password_rejected"}}Dieses Passwort wird von Keycloak abgelehnt. Bitte ein anderes wählen.{{end}}
+{{define "admin.name_refused"}}Keycloak nimmt diesen Namen nicht an, zum Beispiel wegen einer Klammer.{{end}}
+{{/* Any value but the password and a typed name; also for a new account */}}
+{{define "admin.keycloak_refused"}}Keycloak nimmt diese Angaben nicht an (Details im Log). Es wurde nichts gespeichert. Bei einem bestehenden Konto steht dort oft ein Name mit einer Klammer, der in Keycloak zu berichtigen ist.{{end}}
+{{define "admin.keycloak_unavailable"}}Keycloak ist gerade nicht erreichbar. In Respawn wurde nichts gespeichert, in Keycloak vielleicht schon.{{end}}
+{{define "admin.last_admin_required"}}Es muss mindestens ein aktiver Administrator bestehen bleiben.{{end}}
+{{/* Data: nickname of the new user */}}
+{{define "admin.user_created"}}Nutzer „{{.}}“ angelegt.{{end}}
+{{define "admin.user_edit_forbidden"}}Du darfst dieses Konto nicht bearbeiten.{{end}}
+{{define "admin.user_manage_forbidden"}}Du darfst dieses Konto nicht verwalten.{{end}}
+{{define "admin.user_internal_note_saved"}}Interne Notiz zu „{{.}}“ gespeichert.{{end}}
+{{/* Data: nickname of the account */}}
+{{define "admin.user_email_marked_confirmed"}}Die E-Mail-Adresse von {{.}} ist als bestätigt markiert.{{end}}
+{{/* Data: nickname – confirmed locally, but the Keycloak account could not be enabled yet */}}
+{{define "admin.user_email_marked_confirmed_login_pending"}}Die E-Mail-Adresse von {{.}} ist als bestätigt markiert. Keycloak war nicht erreichbar und weiß noch nichts davon. Mit eingeschaltetem Keycloak-Abgleich holt Respawn das nach, sonst beim nächsten Login der Person. Ist der Nutzer in Keycloak deaktiviert, obwohl er hier aktiv ist, dort aktivieren und „Email verified“ setzen.{{end}}
+{{/* Data: nickname of the user */}}
+{{define "admin.user_signed_out_everywhere"}}{{.}} wurde auf allen Geräten abgemeldet.{{end}}
+{{define "admin.user_delete_forbidden"}}Du darfst dieses Konto nicht löschen.{{end}}
+{{define "admin.last_admin_undeletable"}}Der letzte aktive Administrator kann nicht gelöscht werden.{{end}}
+{{define "admin.first_admin_undeletable"}}Der erste Administrator kann nicht gelöscht werden.{{end}}
+{{define "admin.first_admin_protected"}}Der erste Administrator kann weder gesperrt noch herabgestuft werden.{{end}}
+{{/* Data: nickname of the user */}}
+{{define "admin.user_deleted"}}Nutzer „{{.}}“ gelöscht.{{end}}
+
+{{/* ---------- Impersonation ---------- */}}
+
+{{define "admin.locked_during_impersonation"}}Während einer Übernahme kannst du keine Konten anlegen oder bearbeiten.{{end}}
+{{define "admin.impersonation_running"}}Beende zuerst die laufende Übernahme.{{end}}
+{{define "admin.impersonate_self"}}Du kannst dich nicht selbst übernehmen.{{end}}
+{{define "admin.impersonate_inactive"}}Gesperrte Konten lassen sich nicht übernehmen.{{end}}
+{{define "admin.impersonate_more_rights"}}Dieses Konto hat Rechte, die du selbst nicht besitzt.{{end}}
+{{/* Data: nickname of the impersonated user */}}
+{{define "admin.impersonation_started"}}Du siehst die Website jetzt als „{{.}}“.{{end}}

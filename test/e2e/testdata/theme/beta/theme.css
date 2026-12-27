@@ -1,0 +1,4 @@
+/* Zweites Beispiel-Theme der Integrationstests, ohne Selektoren für das Farbschema */
+:root {
+  --brand-primary: #040506;
+}

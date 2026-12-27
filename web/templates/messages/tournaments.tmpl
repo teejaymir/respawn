@@ -1,0 +1,266 @@
+{{/* Messages of the tournaments (package tournaments): page titles, form errors, conflicts,
+   toasts and flash messages. Names and labels of rounds, matches, formats and statuses are in
+   tournaments_labels.tmpl, the sentences of the tournament log in tournaments_log.tmpl. */}}
+
+
+{{/* ---------- Page titles and navigation ---------- */}}
+
+{{define "tournaments.admin_title"}}Turniere{{end}}
+{{define "tournaments.admin_menu_title"}}Turniere verwalten{{end}}
+{{define "tournaments.admin_description"}}Turniervorlagen und Turniere anlegen, ändern, löschen, starten und Ergebnisse bestätigen.{{end}}
+{{define "tournaments.templates_title"}}Turniervorlagen{{end}}
+{{define "tournaments.template_create_title"}}Turniervorlage anlegen{{end}}
+{{/* Page title of one template version: template name and version number. */}}
+{{define "tournaments.template_version_page_title"}}{{.Name}} – Version {{.Version}}{{end}}
+{{define "tournaments.tournament_create_title"}}Turnier anlegen{{end}}
+
+{{/* ---------- Not found ---------- */}}
+
+{{define "tournaments.tournament_not_found"}}Dieses Turnier gibt es nicht (mehr).{{end}}
+{{define "tournaments.team_not_found"}}Dieses Team gibt es nicht (mehr).{{end}}
+{{define "tournaments.entry_not_found"}}Diese Person ist in diesem Turnier nicht (mehr) eingetragen.{{end}}
+{{define "tournaments.match_not_found"}}Dieses Spiel gibt es nicht.{{end}}
+{{define "tournaments.template_not_found"}}Diese Turniervorlage gibt es nicht (mehr).{{end}}
+{{define "tournaments.template_version_not_found"}}Diese Version der Vorlage gibt es nicht.{{end}}
+{{define "tournaments.template_version_not_found_anymore"}}Diese Version der Vorlage gibt es nicht (mehr).{{end}}
+{{define "tournaments.highscore_entry_not_found"}}Diese Einreichung gibt es nicht (mehr).{{end}}
+
+{{/* ---------- Conflicts and rule violations (translateError) ---------- */}}
+
+{{define "tournaments.no_newer_version"}}Das Turnier benutzt schon die neueste Version der Vorlage.{{end}}
+{{define "tournaments.template_in_use"}}Die Vorlage wird von Turnieren benutzt und kann nicht gelöscht werden.{{end}}
+{{define "tournaments.template_name_taken"}}Eine Vorlage mit diesem Namen gibt es schon.{{end}}
+{{define "tournaments.start_outside_event"}}Der Start muss im Zeitraum des Events liegen.{{end}}
+{{define "tournaments.team_size_locked"}}Eine Version mit anderer Teamgröße geht nur, solange es keine Anmeldungen gibt.{{end}}
+{{define "tournaments.format_locked"}}Eine Version mit anderem Modus geht nur, solange es keine Anmeldungen gibt.{{end}}
+{{define "tournaments.max_teams_below_team_count"}}Es sind schon mehr Teams angemeldet – „Max. Teams“ darf nicht darunter liegen.{{end}}
+{{define "tournaments.token_cost_locked"}}Die Token-Kosten lassen sich nur ändern, solange es keine Anmeldungen gibt.{{end}}
+{{define "tournaments.already_started"}}Das Turnier ist schon ausgelost oder gestartet – das geht nur in der Anmeldephase.{{end}}
+{{define "tournaments.draw_not_available"}}Highscore-Turniere haben keine Paarungen – sie werden direkt gestartet.{{end}}
+{{define "tournaments.not_enough_teams"}}Zum Starten braucht es mindestens 2 vollständige Teams.{{end}}
+{{define "tournaments.not_enough_teams_double_elimination"}}Double Elimination braucht mindestens 3 vollständige Teams.{{end}}
+{{define "tournaments.not_enough_teams_groups"}}Für den Gruppenmodus reichen die vollständigen Teams nicht: Insgesamt müssen mindestens 2 Teams weiterkommen, und jede Gruppe braucht mehr Teams, als weiterkommen.{{end}}
+{{define "tournaments.not_enough_teams_swiss"}}Das Schweizer System braucht mindestens 4 vollständige Teams.{{end}}
+{{define "tournaments.not_enough_teams_playoff"}}Die Vorlage sieht mehr Teams in der K.-o.-Runde vor, als vollständige Teams angemeldet sind – Vorlage anpassen oder mehr Teams anmelden.{{end}}
+{{define "tournaments.seeding_not_available"}}Im Highscore-Modus gibt es keine Setzliste – alle reichen ihre Werte selbst ein.{{end}}
+{{define "tournaments.seeding_saved"}}Setzliste gespeichert.{{end}}
+{{/* Seeded team in the preview of the start. Data: .Rank (place at the start), .Label (name) */}}
+{{define "tournaments.preview_seeded_team"}}#{{.Rank}} {{.Label}}{{end}}
+{{/* Place in the preview that the draw at the start fills */}}
+{{define "tournaments.preview_drawn_team"}}gelost{{end}}
+{{define "tournaments.no_more_rounds"}}Alle Schweizer Runden sind schon ausgelost.{{end}}
+{{define "tournaments.no_swiss_rounds"}}Dieses Turnier spielt nicht im Schweizer System.{{end}}
+{{define "tournaments.group_stage_not_finished"}}Die K.-o.-Runde startet erst, wenn alle Gruppenspiele entschieden sind.{{end}}
+{{define "tournaments.playoff_already_started"}}Die K.-o.-Runde ist schon gestartet.{{end}}
+{{define "tournaments.no_playoff_stage"}}Dieses Turnier hat keine K.-o.-Runde, die man eigens startet.{{end}}
+{{define "tournaments.start_outside_event_stored"}}Die Startzeit liegt nicht (mehr) im Zeitraum des Events – bitte zuerst das Turnier bearbeiten.{{end}}
+{{define "tournaments.submissions_end_outside_event_stored"}}Das Einreichen würde erst nach dem Ende des Events enden – bitte zuerst das Turnier bearbeiten.{{end}}
+{{define "tournaments.match_closed"}}Für dieses Spiel lässt sich (noch) kein Ergebnis eintragen.{{end}}
+{{define "tournaments.no_report"}}Es gibt keine Meldung zum Bestätigen – das Ergebnis bitte auf der Seite des Spiels eintragen.{{end}}
+{{define "tournaments.tournament_cancelled"}}Das Turnier ist abgebrochen – daran lässt sich nichts mehr ändern.{{end}}
+{{define "tournaments.team_disqualified_cannot_win"}}Ein disqualifiziertes Team kann kein Spiel gewinnen und kein Ergebnis melden.{{end}}
+{{define "tournaments.report_changed"}}Die Meldung hat sich inzwischen geändert – bitte die Seite neu laden und noch einmal prüfen.{{end}}
+{{define "tournaments.team_not_in_match"}}Das gewählte Team spielt nicht in diesem Spiel.{{end}}
+{{define "tournaments.swap_not_allowed"}}Diese Teams lassen sich nicht tauschen – beide müssen in noch nicht gespielten Spielen der ersten Runde stehen, nicht im selben (im Gruppenmodus: in verschiedenen Gruppen, ohne entschiedenes Gruppenspiel).{{end}}
+{{define "tournaments.already_disqualified"}}Das Team ist schon disqualifiziert.{{end}}
+{{define "tournaments.not_disqualified"}}Das Team ist nicht disqualifiziert.{{end}}
+{{define "tournaments.not_started"}}Das Turnier läuft noch nicht – das geht erst nach dem Start (in der Anmeldephase entfernt man Teams bzw. löscht das Turnier).{{end}}
+{{define "tournaments.time_slot_not_found"}}Diese Runde gibt es in diesem Turnier nicht.{{end}}
+{{define "tournaments.registration_closed"}}Die Anmeldung zu diesem Turnier ist geschlossen.{{end}}
+{{define "tournaments.wrong_team_size"}}Das passt nicht zur Teamgröße dieses Turniers.{{end}}
+{{define "tournaments.not_eligible"}}Teilnehmen dürfen nur Teilnehmer mit Status bezahlt – Orga nur, wenn das Event es erlaubt.{{end}}
+{{define "tournaments.already_entered"}}Du bist in diesem Turnier schon angemeldet.{{end}}
+{{define "tournaments.not_enough_tokens"}}Deine freien Tokens reichen für dieses Turnier nicht.{{end}}
+{{define "tournaments.tournament_full"}}Das Turnier ist voll – es gibt keinen Platz für weitere Teams.{{end}}
+{{define "tournaments.team_full"}}Das Team ist schon vollständig.{{end}}
+{{define "tournaments.not_captain"}}Das darf nur der Kapitän des Teams.{{end}}
+{{define "tournaments.wrong_team_password"}}Falsches Team-Passwort.{{end}}
+{{define "tournaments.captain_meanwhile"}}Du bist inzwischen Kapitän dieses Teams, deshalb hast du es nicht verlassen. Lade die Seite neu: Dort machst du jemand anderen zum Kapitän oder löst das Team auf.{{end}}
+{{define "tournaments.too_many_team_changes"}}Das waren zu viele Team-Änderungen in kurzer Zeit. Spätestens in einer Stunde kannst du wieder Teams gründen, Teams beitreten, Mitglieder entfernen und das Kapitänsamt übergeben. Dein Team verlassen oder auflösen kannst du weiterhin.{{end}}
+{{define "tournaments.cannot_remove_self"}}Als Kapitän verlässt du das Team über „Team auflösen“ – oder gib vorher das Kapitänsamt an jemand anderen weiter.{{end}}
+{{define "tournaments.not_in_match"}}Ergebnisse meldet nur der Kapitän eines der beiden Teams.{{end}}
+{{define "tournaments.not_highscore"}}Dieses Turnier hat keine Bestenliste – Werte gibt es nur im Modus Highscore.{{end}}
+{{define "tournaments.submissions_closed"}}Einreichen geht nur, solange das Turnier läuft und die Endzeit nicht erreicht ist.{{end}}
+{{define "tournaments.submissions_end_in_past_stored"}}Das neue Ende des Einreichens muss in der Zukunft liegen.{{end}}
+{{define "tournaments.highscore_not_submitted"}}Diese Einreichung ist schon geprüft – bestätigen lassen sich nur eingereichte Werte.{{end}}
+{{define "tournaments.highscore_already_rejected"}}Diese Einreichung ist schon abgelehnt.{{end}}
+{{define "tournaments.submissions_end_outside_event_form"}}Das Einreichen würde erst nach dem Ende des Events enden – bitte früher starten.{{end}}
+
+{{/* ---------- Form fields ---------- */}}
+
+{{define "tournaments.team_name_invalid"}}Bitte einen Teamnamen mit 1 bis 40 Zeichen angeben.{{end}}
+{{define "tournaments.team_name_taken"}}Ein Team mit diesem Namen gibt es in diesem Turnier schon.{{end}}
+{{define "tournaments.team_required"}}Bitte ein Team wählen.{{end}}
+{{define "tournaments.teams_must_differ"}}Bitte zwei verschiedene Teams wählen.{{end}}
+{{define "tournaments.winner_required"}}Bitte den Sieger wählen.{{end}}
+{{define "tournaments.captain_required"}}Bitte ein Mitglied des Teams wählen.{{end}}
+{{define "tournaments.replacement_required"}}Bitte die Person wählen, die ins Team kommt.{{end}}
+{{/* The person the orga chose (enter, team, member, replacement) */}}
+{{define "tournaments.candidate_not_eligible"}}Diese Person darf nicht teilnehmen – nur Status bezahlt, Orga nur, wenn das Event es erlaubt.{{end}}
+{{define "tournaments.candidate_already_entered"}}Diese Person ist in diesem Turnier schon eingetragen.{{end}}
+{{define "tournaments.candidate_not_enough_tokens"}}Die freien Tokens dieser Person reichen für dieses Turnier nicht.{{end}}
+{{define "tournaments.note_too_long"}}Der Hinweis darf höchstens 300 Zeichen lang sein.{{end}}
+{{define "tournaments.reason_too_long"}}Die Begründung darf höchstens 300 Zeichen lang sein.{{end}}
+{{define "tournaments.schedule_time_slot_not_found"}}Diese Runde gibt es nicht.{{end}}
+{{define "tournaments.schedule_outside_event"}}Die Runden müssen im Zeitraum des Events liegen.{{end}}
+{{define "tournaments.schedule_order_reversed"}}So früh geht es nicht: Die Runde muss nach der Runde davor beginnen.{{end}}
+{{define "tournaments.submissions_end_outside_event"}}Das Einreichen muss spätestens mit dem Event enden.{{end}}
+{{define "tournaments.submissions_end_in_past"}}Das neue Ende muss in der Zukunft liegen.{{end}}
+{{define "tournaments.swiss_round_not_finished"}}Die nächste Runde wird erst ausgelost, wenn alle Spiele der bisherigen Runden entschieden sind.{{end}}
+{{define "tournaments.playoff_needs_swiss_rounds"}}Die K.-o.-Runde startet erst, wenn alle Schweizer Runden ausgelost und entschieden sind.{{end}}
+
+{{/* ---------- Toasts and flash messages (admin) ---------- */}}
+
+{{define "tournaments.submissions_end_shifted"}}Ende des Einreichens verschoben.{{end}}
+{{define "tournaments.schedule_shifted"}}Zeitplan verschoben.{{end}}
+{{define "tournaments.pairings_swapped"}}Paarungen getauscht.{{end}}
+{{define "tournaments.swiss_round_drawn"}}Nächste Schweizer Runde ausgelost.{{end}}
+{{define "tournaments.playoff_started"}}K.-o.-Runde gestartet.{{end}}
+{{define "tournaments.reset_done"}}Turnier zurückgesetzt – die Anmeldephase läuft wieder.{{end}}
+{{define "tournaments.cancelled"}}Turnier abgebrochen.{{end}}
+{{define "tournaments.cancelled_refunded"}}Turnier abgebrochen (Tokens erstattet).{{end}}
+{{define "tournaments.highscore_entered"}}Wert eingetragen.{{end}}
+{{define "tournaments.highscore_confirmed"}}Wert bestätigt.{{end}}
+{{define "tournaments.highscore_rejected"}}Einreichung abgelehnt.{{end}}
+{{define "tournaments.highscore_withdrawn"}}Bestätigten Wert zurückgenommen.{{end}}
+{{define "tournaments.score_reset"}}Ergebnis zurückgesetzt.{{end}}
+{{define "tournaments.note_saved"}}Hinweis gespeichert.{{end}}
+{{define "tournaments.note_deleted"}}Hinweis gelöscht.{{end}}
+{{define "tournaments.team_name_saved"}}Teamname gespeichert.{{end}}
+{{define "tournaments.captain_saved"}}Kapitän gespeichert.{{end}}
+{{define "tournaments.member_replaced"}}Mitglied getauscht.{{end}}
+{{define "tournaments.member_added"}}Mitglied hinzugefügt.{{end}}
+{{define "tournaments.participant_entered"}}Teilnehmer eingetragen.{{end}}
+{{/* Data: name of the new team */}}
+{{define "tournaments.team_created"}}Team „{{.}}“ angelegt – jetzt die weiteren Mitglieder hinzufügen.{{end}}
+{{define "tournaments.disqualification_lifted"}}Disqualifikation aufgehoben.{{end}}
+{{define "tournaments.team_removed_refunded"}}Team entfernt (Tokens erstattet).{{end}}
+{{define "tournaments.participant_removed_refunded"}}Teilnehmer entfernt (Tokens erstattet).{{end}}
+{{define "tournaments.member_removed_refunded"}}Mitglied entfernt (Tokens erstattet).{{end}}
+
+{{/* ---------- Form fields (template and tournament forms) ---------- */}}
+
+{{define "tournaments.rules_required"}}Bitte die Regeln angeben.{{end}}
+{{define "tournaments.team_size_range"}}Die Teamgröße muss zwischen 1 und 10 liegen.{{end}}
+{{define "tournaments.round_minutes_range"}}Die Rundenzeit muss zwischen 5 und 600 Minuten liegen.{{end}}
+{{define "tournaments.group_size_range"}}Eine Gruppe muss 3 bis 8 Teams haben.{{end}}
+{{define "tournaments.advancing_per_group_range"}}Es kommen 1 bis 4 Teams je Gruppe weiter, weniger als die Gruppe Teams hat.{{end}}
+{{define "tournaments.swiss_round_count_range"}}Die Zahl der Runden muss zwischen 0 (automatisch) und 10 liegen.{{end}}
+{{define "tournaments.playoff_team_count_range"}}Die K.-o.-Runde braucht 2 bis 64 Teams (0 = keine).{{end}}
+{{define "tournaments.score_kind_required"}}Bitte die Wertung wählen: Punkte oder Zeit.{{end}}
+{{define "tournaments.submission_minutes_range"}}Die Dauer muss zwischen 5 und 4320 Minuten (3 Tage) liegen.{{end}}
+{{define "tournaments.format_required"}}Bitte einen Modus wählen.{{end}}
+{{define "tournaments.template_version_required"}}Bitte eine Vorlage wählen.{{end}}
+{{define "tournaments.starts_at_required"}}Bitte Datum und Uhrzeit des Starts angeben.{{end}}
+{{define "tournaments.max_teams_range"}}Die maximale Zahl an Teams muss zwischen 2 und 256 liegen.{{end}}
+{{define "tournaments.token_cost_range"}}Die Kosten müssen zwischen 0 und 100 Tokens liegen.{{end}}
+{{define "tournaments.name_required"}}Bitte einen Namen angeben.{{end}}
+{{define "tournaments.name_too_long"}}Der Name darf höchstens 100 Zeichen lang sein.{{end}}
+{{define "tournaments.score_range"}}Bitte Punkte zwischen 0 und 999 angeben.{{end}}
+{{define "tournaments.no_draw_allowed"}}Unentschieden gibt es nicht.{{end}}
+{{define "tournaments.time_slot_required"}}Bitte eine Runde wählen.{{end}}
+{{define "tournaments.shift_minutes_range"}}Bitte eine Verschiebung zwischen −600 und 600 Minuten angeben (nicht 0).{{end}}
+{{define "tournaments.score_missing"}}Bitte einen Wert angeben.{{end}}
+{{/* Data for the score hints: web.NumberSeparators (.Decimal, .Thousands) */}}
+{{define "tournaments.score_time_format"}}Bitte die Zeit als Sekunden (45{{.Decimal}}120), Minuten:Sekunden (1:23{{.Decimal}}456) oder Stunden:Minuten:Sekunden (1:02:03{{.Decimal}}400) angeben.{{end}}
+{{define "tournaments.score_time_colon_parts"}}Minuten und Sekunden nach einem Doppelpunkt bitte zweistellig und unter 60 angeben (z. B. 1:05{{.Decimal}}000).{{end}}
+{{define "tournaments.score_time_too_long"}}Die Zeit ist zu lang.{{end}}
+{{define "tournaments.score_points_format"}}Bitte die Punkte als ganze Zahl angeben (z. B. 1250 oder 1{{.Thousands}}250).{{end}}
+{{define "tournaments.score_points_too_high"}}Die Punkte dürfen höchstens 999.999.999 betragen.{{end}}
+
+{{/* ---------- Reasons next to a missing registration button ---------- */}}
+
+{{define "tournaments.reason_registration_closed"}}Anmeldung geschlossen{{end}}
+{{define "tournaments.reason_not_paid"}}Nur für Teilnehmer mit Status bezahlt{{end}}
+{{define "tournaments.reason_orga_not_allowed"}}Orga darf nicht teilnehmen{{end}}
+{{define "tournaments.reason_not_enough_tokens"}}Nicht genug Tokens{{end}}
+
+{{/* ---------- Public tournament page ---------- */}}
+
+
+{{/* ---------- Public tournament page ---------- */}}
+
+{{define "tournaments.participation_left"}}Du bist abgemeldet (Tokens erstattet).{{end}}
+{{define "tournaments.team_joined"}}Du bist dem Team beigetreten.{{end}}
+{{define "tournaments.captain_handed_over"}}Kapitänsamt übergeben.{{end}}
+{{define "tournaments.team_password_renewed"}}Neues Team-Passwort erzeugt.{{end}}
+{{define "tournaments.team_left"}}Du hast das Team verlassen (Tokens erstattet).{{end}}
+{{define "tournaments.team_left_dissolved"}}Du hast das Team verlassen – es ist aufgelöst, alle Tokens sind erstattet.{{end}}
+{{define "tournaments.too_many_report_changes"}}Du hast die Meldung für dieses Spiel schon {{.}}-mal geändert. Stimmt sie noch nicht, sprich bitte die Orga an.{{end}}
+{{define "tournaments.score_reported"}}Ergebnis gemeldet – die Orga bestätigt es.{{end}}
+{{define "tournaments.highscore_submitted"}}Wert eingereicht – die Orga bestätigt ihn.{{end}}
+{{define "tournaments.highscore_submit_not_entered"}}Werte reicht nur ein, wer im Turnier eingetragen ist.{{end}}
+{{/* Data: maximum number of unconfirmed submissions per team */}}
+{{define "tournaments.highscore_too_many_open"}}Dein Team hat schon {{.}} Einträge, die noch nicht bestätigt wurden. Sobald die Orga einen bestätigt oder abgelehnt hat, kannst du den nächsten einreichen.{{end}}
+{{define "tournaments.highscore_submit_captain_only"}}Werte für das Team reicht der Kapitän ein.{{end}}
+
+{{/* ---------- Messages with data ---------- */}}
+
+{{/* Entry of the schedule selection. Data: .Name of the round, .Starts (start time, formatted) */}}
+{{define "tournaments.time_slot_option"}}{{.Name}} – {{.Starts}}{{end}}
+{{/* Title of a match or team page. Data: .Name (match or team), .Tournament (name) */}}
+{{define "tournaments.page_title_with_tournament"}}{{.Name}} – {{.Tournament}}{{end}}
+
+{{/* Result confirmed. Data: whether this finished the tournament */}}
+{{define "tournaments.score_confirmed"}}Ergebnis bestätigt{{if .}} – das Turnier ist beendet{{end}}.{{end}}
+{{/* Result entered or corrected by the orga. Data: whether this finished the tournament */}}
+{{define "tournaments.score_saved"}}Ergebnis gespeichert{{if .}} – das Turnier ist beendet{{end}}.{{end}}
+{{/* Match awarded as walkover. Data: whether this finished the tournament */}}
+{{define "tournaments.walkover_saved"}}Spiel kampflos gewertet{{if .}} – das Turnier ist beendet{{end}}.{{end}}
+{{/* Team disqualified. Data: .AreTokensRefunded, .IsTournamentFinished */}}
+{{define "tournaments.team_disqualified"}}Team disqualifiziert{{if .AreTokensRefunded}} (Tokens erstattet){{end}}{{if .IsTournamentFinished}} – das Turnier ist beendet{{end}}.{{end}}
+
+{{/* Data of the next five: name of the template or tournament */}}
+{{define "tournaments.template_created"}}Turniervorlage „{{.}}“ angelegt.{{end}}
+{{define "tournaments.template_deleted"}}Turniervorlage „{{.}}“ gelöscht.{{end}}
+{{define "tournaments.tournament_created"}}Turnier „{{.}}“ angelegt.{{end}}
+{{define "tournaments.tournament_deleted"}}Turnier „{{.}}“ gelöscht.{{end}}
+{{define "tournaments.tournament_started"}}Turnier „{{.}}“ gestartet.{{end}}
+{{define "tournaments.tournament_drawn"}}Turnier „{{.}}“ ausgelost – es startet erst mit „Turnier starten“.{{end}}
+{{define "tournaments.draw_withdrawn"}}Auslosung zurückgenommen – die Anmeldephase läuft wieder.{{end}}
+{{/* Data: number of the new template version */}}
+{{define "tournaments.template_version_saved"}}Version {{.}} gespeichert.{{end}}
+{{define "tournaments.template_unchanged"}}Keine Änderung – es wurde keine neue Version angelegt.{{end}}
+{{/* Tournament switched to a newer template version. Data: version number */}}
+{{define "tournaments.version_upgraded"}}Auf Version {{.}} der Vorlage umgestellt.{{end}}
+{{/* Data: name of the tournament */}}
+{{define "tournaments.participation_registered"}}Du bist für „{{.}}“ angemeldet.{{end}}
+{{/* Data: name of the new team */}}
+{{define "tournaments.team_founded"}}Team „{{.}}“ gegründet – du bist Kapitän.{{end}}
+
+{{/* Prompt before starting. Data: .Name (tournament), .Format, .IncompleteTeams (names, already
+   joined by tournaments.team_list; empty = none), .SeededCount (seeded teams that take part) */}}
+{{define "tournaments.start_confirm"}}
+  Turnier „{{.Name}}“ jetzt starten? Die Anmeldung schließt,
+  {{if .SeededCount}}die gesetzten {{if eq .Format "groups"}}Teams kommen in ihre Gruppen{{else}}Teams kommen auf ihre Plätze{{end}} aus der Vorschau, der Rest wird ausgelost
+  {{- else if eq .Format "groups"}}die Gruppen werden zufällig ausgelost
+  {{- else if eq .Format "swiss"}}die erste Runde wird zufällig ausgelost
+  {{- else}}der Baum wird zufällig gesetzt{{end -}}.
+  {{- if .IncompleteTeams}} Unvollständige Teams werden entfernt (Tokens erstattet): {{.IncompleteTeams}}.{{end}}
+{{end}}
+
+{{/* Prompt before drawing. Data as tournaments.start_confirm */}}
+{{define "tournaments.draw_confirm"}}
+  Turnier „{{.Name}}“ jetzt auslosen? Die Anmeldung schließt,
+  {{if .SeededCount}}die gesetzten {{if eq .Format "groups"}}Teams kommen in ihre Gruppen{{else}}Teams kommen auf ihre Plätze{{end}} aus der Vorschau, der Rest wird ausgelost
+  {{- else if eq .Format "groups"}}die Gruppen werden zufällig ausgelost
+  {{- else if eq .Format "swiss"}}die erste Runde wird zufällig ausgelost
+  {{- else}}der Baum wird zufällig gesetzt{{end -}}.
+  Das Turnier startet erst mit „Turnier starten“; bis dahin sieht nur die Orga den Baum.
+  {{- if .IncompleteTeams}} Unvollständige Teams werden entfernt (Tokens erstattet): {{.IncompleteTeams}}.{{end}}
+{{end}}
+
+{{/* Prompt before starting a drawn tournament. Data: name of the tournament */}}
+{{define "tournaments.start_drawn_confirm"}}Turnier „{{.}}“ jetzt starten? Der Baum wird für alle sichtbar, Ergebnisse können gemeldet werden.{{end}}
+
+{{/* Names of several teams, e.g. „A“, „B“ und „C“. Data: .Leading (all but the last), .Last */}}
+{{define "tournaments.team_list"}}
+  {{- range $index, $label := .Leading}}{{if $index}}, {{end}}„{{$label}}“{{end}}
+  {{- if .Leading}} und {{end}}„{{.Last}}“
+{{- end}}
+
+{{/* Team of a swap selection. Data: .Team, .Group (letter) */}}
+{{define "tournaments.swappable_team_in_group"}}{{.Team}} (Gruppe {{.Group}}){{end}}
+{{/* Data: .Team, .Match (name of the match) */}}
+{{define "tournaments.swappable_team_in_match"}}{{.Team}} ({{.Match}}){{end}}
+

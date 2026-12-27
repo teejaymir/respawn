@@ -1,0 +1,635 @@
+{{/* Fragments of the Discord admin page (package internal/discord). Every step is a card with its own
+   form; on validation errors HTMX replaces just that card, after saving the page is reloaded.
+   Secrets are never rendered, not even masked – the page only says whether one is stored. Names from
+   Discord (bot, server, channel) are inputs and only appear through html/template. */}}
+
+{{/* ---------- Checklist ---------- */}}
+
+{{/* Checklist (discord.checksData). The wrapper keeps its id, so the intent button can replace it. */}}
+{{define "discord_checks"}}
+<div id="discord-checks">
+  <ul class="discord-checks">
+    {{range .Checks}}
+    <li class="discord-check discord-check--{{.State}}">
+      <span class="discord-check__symbol" aria-hidden="true">{{if eq .State "ok"}}✓{{else if eq .State "failed"}}✗{{else if eq .State "unknown"}}?{{else if eq .State "warning"}}!{{else}}–{{end}}</span>
+      <div class="discord-check__body">
+        <p class="discord-check__title">
+          {{template "discord_check_title" .Key}}
+          <span class="visually-hidden">: {{if eq .State "ok"}}in Ordnung{{else if eq .State "failed"}}Problem{{else if eq .State "unknown"}}nicht prüfbar{{else if eq .State "warning"}}Hinweis{{else}}noch nicht dran{{end}}</span>
+        </p>
+        <p class="discord-check__hint">{{template "discord_check_hint" .}}</p>
+        {{if .CanEnableIntent}}
+        <form class="discord-check__action" action="/admin/settings/discord/intent" method="post"
+              hx-post="/admin/settings/discord/intent" hx-target="#discord-checks" hx-swap="outerHTML">
+          <button class="btn btn--small btn--primary" type="submit">Einschalten</button>
+        </form>
+        {{end}}
+      </div>
+    </li>
+    {{end}}
+  </ul>
+</div>
+{{end}}
+
+{{/* Label of a checklist item; expects discord.Check.Key. */}}
+{{define "discord_check_title"}}
+{{- if eq . "bot_token"}}Bot-Token gültig
+{{- else if eq . "intent"}}Server Members Intent an
+{{- else if eq . "guild"}}Bot auf dem gewählten Server
+{{- else if eq . "permissions"}}Rechte des Bots vollständig
+{{- else if eq . "role_hierarchy"}}Bot-Rolle über den zugeordneten Rollen
+{{- else if eq . "client_secret"}}Client Secret gültig
+{{- else if eq . "redirect_uri"}}Weiterleitungsadresse im Developer Portal eingetragen
+{{- else if eq . "channel"}}Ankündigungskanal beschreibbar
+{{- else if eq . "ticket_channel"}}Ticket-Kanal beschreibbar
+{{- else if eq . "news_channel"}}News-Kanal beschreibbar
+{{- else if eq . "invite_channel"}}Einladung im Banner-Kanal möglich
+{{- else if or (eq . "ticket_mention") (eq . "news_mention")}}Erwähnte Rolle wird benachrichtigt
+{{- else if eq . "gateway"}}Bot online (Gateway verbunden)
+{{- else}}{{.}}{{end -}}
+{{end}}
+
+{{/* Short hint what the state means and what to do; expects a discord.Check. */}}
+{{define "discord_check_hint"}}
+{{- if eq .State "ok"}}
+  {{- if eq .Key "bot_token"}}Bot: {{.Name}}
+  {{- else if eq .Key "guild"}}Server: {{.Name}}
+  {{- else if or (eq .Key "channel") (eq .Key "ticket_channel") (eq .Key "news_channel") (eq .Key "invite_channel")}}Kanal: #{{.Name}}
+  {{- else if or (eq .Key "ticket_mention") (eq .Key "news_mention")}}Rolle: @{{.Name}}
+  {{- else if eq .Key "gateway"}}Verbunden seit {{formatDate .ConnectedSince}}.
+  {{- else}}In Ordnung.{{end}}
+{{- else if eq .State "failed"}}
+  {{- if eq .Key "bot_token"}}Discord lehnt das Token ab. Im Developer Portal unter „Bot“ → „Reset Token“ ein neues erzeugen und in Schritt 1 speichern.
+  {{- else if eq .Key "intent"}}Ohne ihn sieht der Bot die Mitglieder des Servers nicht.
+  {{- else if eq .Key "guild"}}Der Bot ist nicht (mehr) auf diesem Server. Über „Bot einladen“ in Schritt 3 hinzufügen.
+  {{- else if eq .Key "permissions"}}Es fehlen: {{template "discord_permission_list" .MissingPermissions}}. Den Bot neu einladen (Schritt 3) oder seiner Rolle in Discord die Rechte geben.
+  {{- else if eq .Key "role_hierarchy"}}Diese Rollen kann der Bot nicht vergeben: {{range $index, $name := .RoleNames}}{{if $index}}, {{end}}„{{$name}}“{{end}}. Bot-Rolle in Discord unter „Servereinstellungen“ → „Rollen“ über {{if eq (len .RoleNames) 1}}diese Rolle{{else}}diese Rollen{{end}} ziehen.
+  {{- else if eq .Key "client_secret"}}Discord lehnt das Client Secret ab. Im Developer Portal unter „OAuth2“ ein neues erzeugen und in Schritt 4 speichern.
+  {{- else if eq .Key "redirect_uri"}}Im Developer Portal unter „OAuth2“ → „Redirects“ die Weiterleitungsadresse aus Schritt 4 eintragen.
+  {{- else if or (eq .Key "channel") (eq .Key "ticket_channel") (eq .Key "news_channel") (eq .Key "invite_channel")}}
+    {{- if .MissingPermissions}}Im Kanal{{with .Name}} #{{.}}{{end}} fehlt dem Bot: {{template "discord_permission_list" .MissingPermissions}}. Bitte die Kanal-Berechtigungen in Discord anpassen.
+    {{- else if eq .Key "invite_channel"}}Den Kanal gibt es nicht mehr – bei „Discord-Banner“ einen anderen wählen.
+    {{- else}}Den Kanal gibt es nicht mehr – in Schritt 5 einen anderen wählen.{{end}}
+  {{- else if or (eq .Key "ticket_mention") (eq .Key "news_mention")}}Die Rolle gibt es auf dem Server nicht mehr – in Schritt 5 eine andere wählen.
+  {{- else if eq .Key "gateway"}}
+    {{- if eq .CloseCode 4004}}Bot-Token ungültig – Schritt 1.
+    {{- else if eq .CloseCode 4014}}Server Members Intent nicht freigeschaltet – oben einschalten, danach verbindet sich der Bot von selbst neu.
+    {{- else}}Discord hat die Verbindung beendet (Code {{.CloseCode}}). Einrichtung prüfen, dann Anbindung aus- und wieder einschalten.{{end}}
+  {{- end}}
+{{- else if eq .State "warning"}}
+  {{- if or (eq .Key "ticket_mention") (eq .Key "news_mention")}}Die Rolle @{{.Name}} ist nicht erwähnbar und der Bot darf nicht „Alle Rollen erwähnen“ – die Posts erscheinen, aber niemand wird benachrichtigt. In Discord bei der Rolle „Allen erlauben, diese Rolle zu @erwähnen“ einschalten oder dem Bot das Recht geben.
+  {{- end}}
+{{- else if eq .State "unknown"}}
+  {{- if eq .Key "redirect_uri"}}Discord verrät die eingetragenen Adressen nicht – bitte im Developer Portal unter „OAuth2“ → „Redirects“ selbst nachsehen.
+  {{- else if eq .Key "gateway"}}Die Verbindung wird gerade aufgebaut – die Prüfliste in ein paar Sekunden neu laden.
+  {{- else}}Discord ist gerade nicht erreichbar – später noch einmal laden.{{end}}
+{{- else}}
+  {{- if eq .Key "bot_token"}}Noch kein Bot-Token gespeichert (Schritt 1).
+  {{- else if eq .Key "client_secret"}}Noch kein Client Secret gespeichert (Schritt 4).
+  {{- else if eq .Key "role_hierarchy"}}Noch keine Rollen zugeordnet (Schritt 6) – oder erst prüfbar, wenn die Punkte davor stimmen.
+  {{- else if eq .Key "gateway"}}Erst wenn die Anbindung eingeschaltet ist (Schritt 7).
+  {{- else if eq .Key "redirect_uri"}}Erst prüfbar, wenn die öffentliche Adresse (Admin → Darstellung) gesetzt ist und die Punkte davor stimmen.
+  {{- else}}Wird geprüft, sobald die Punkte davor stimmen.{{end}}
+{{- end -}}
+{{end}}
+
+{{/* Comma-separated German names of Discord permissions; expects the keys of discord.permissionKeys. */}}
+{{define "discord_permission_list"}}
+{{- range $index, $key := .}}{{if $index}}, {{end}}
+  {{- if eq $key "view_channel"}}Kanäle ansehen
+  {{- else if eq $key "send_messages"}}Nachrichten senden
+  {{- else if eq $key "embed_links"}}Links einbetten
+  {{- else if eq $key "manage_roles"}}Rollen verwalten
+  {{- else if eq $key "manage_nicknames"}}Spitznamen verwalten
+  {{- else if eq $key "create_instant_invite"}}Einladung erstellen
+  {{- else}}{{$key}}{{end}}
+{{- end -}}
+{{end}}
+
+{{/* ---------- Steps (all expect discord.pageData) ---------- */}}
+
+{{/* Steps 1, 3, 4 and 5 decide which server and channel gets the messages: only administrators save
+   them. Everybody else sees the notice and the fields disabled; the server answers 403. */}}
+
+{{/* Step 1: bot token. The field is never filled in. */}}
+{{define "discord_step_bot"}}
+<section id="discord-step-bot" class="card discord-step" aria-labelledby="discord-step-bot-title">
+  <h2 class="discord-step__title" id="discord-step-bot-title"><span class="discord-step__number">1</span> Bot-Token</h2>
+  <p class="discord-step__text">Im <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">Developer Portal</a>
+    eine Anwendung anlegen (oder öffnen), unter „Bot“ auf „Reset Token“ klicken und das Token hier einfügen. Respawn
+    prüft es und übernimmt Bot-Namen und Application ID selbst.</p>
+  <form class="form" action="/admin/settings/discord/bot" method="post"
+        hx-post="/admin/settings/discord/bot" hx-target="#discord-step-bot" hx-swap="outerHTML">
+    {{if not .IsAdministrator}}{{template "administrators_only_notice" "Diesen Schritt"}}{{end}}
+    <fieldset class="form__section"{{if not .IsAdministrator}} disabled{{end}}>
+    <div class="field{{if .Errors.bot_token}} has-error{{end}}">
+      <label for="discord-bot-token">Bot-Token</label>
+      <input id="discord-bot-token" name="bot_token" type="password" maxlength="200" value="" autocomplete="off" required>
+      <p class="field__hint">{{if .Setup.HasBotToken}}gesetzt – Bot: {{.Setup.BotName}}. Nur ausfüllen, um es zu ersetzen.
+        Das Token einer anderen Anwendung setzt Client Secret, Server, Kanäle, erwähnte Rolle, Einladung des
+        Discord-Banners und Rollen-Zuordnung zurück.{{else}}noch nicht gesetzt{{end}}</p>
+      {{with .Errors.bot_token}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    </fieldset>
+    {{if .IsAdministrator}}
+    <div class="form__actions">
+      <button class="btn btn--primary" type="submit">Prüfen und speichern</button>
+    </div>
+    {{end}}
+  </form>
+</section>
+{{end}}
+
+{{/* Step 2: Server Members Intent – switched on through the checklist. */}}
+{{define "discord_step_intent"}}
+<section class="card discord-step{{if not .Setup.HasBotToken}} discord-step--disabled{{end}}" aria-labelledby="discord-step-intent-title">
+  <h2 class="discord-step__title" id="discord-step-intent-title"><span class="discord-step__number">2</span> Server Members Intent</h2>
+  {{if .Setup.HasBotToken}}
+  <p class="discord-step__text">Damit der Bot die Mitglieder des Servers sieht, braucht er den Server Members Intent. Ist er aus,
+    schaltet ihn „Einschalten“ in der Prüfliste oben ein.</p>
+  {{else}}
+  <p class="discord-step__waiting">Erst nach Schritt 1 möglich.</p>
+  {{end}}
+</section>
+{{end}}
+
+{{/* Step 3: invite the bot and choose the server from the bot's server list. */}}
+{{define "discord_step_server"}}
+<section id="discord-step-server" class="card discord-step{{if not .Setup.HasBotToken}} discord-step--disabled{{end}}" aria-labelledby="discord-step-server-title">
+  <h2 class="discord-step__title" id="discord-step-server-title"><span class="discord-step__number">3</span> Bot einladen und Server wählen</h2>
+  {{if not .Setup.HasBotToken}}
+  <p class="discord-step__waiting">Erst nach Schritt 1 möglich.</p>
+  {{else}}
+  <p class="discord-step__text">Den Bot mit genau den nötigen Rechten auf deinen Server holen (öffnet Discord in einem neuen Tab),
+    danach diese Seite neu laden und den Server wählen.</p>
+  <p><a class="btn" href="{{.Setup.InviteURL}}" target="_blank" rel="noopener noreferrer">Bot einladen</a></p>
+  {{if .IsGuildListMissing}}
+  <p class="alert alert--error" role="alert">Discord hat die Liste der Server gerade nicht geliefert – bitte später neu laden.
+    {{with .Setup.GuildID}}Gespeichert ist der Server <code>{{.}}</code>.{{end}}</p>
+  {{else if not .Guilds}}
+  <p class="discord-step__waiting">Der Bot ist noch auf keinem Server. Erst „Bot einladen“, dann diese Seite neu laden.</p>
+  {{else}}
+  <form class="form" action="/admin/settings/discord/server" method="post"
+        hx-post="/admin/settings/discord/server" hx-target="#discord-step-server" hx-swap="outerHTML">
+    {{if not .IsAdministrator}}{{template "administrators_only_notice" "Diesen Schritt"}}{{end}}
+    <fieldset class="form__section"{{if not .IsAdministrator}} disabled{{end}}>
+    <div class="field{{if .Errors.guild_id}} has-error{{end}}">
+      <label for="discord-guild">Server</label>
+      <select id="discord-guild" name="guild_id" required>
+        <option value="">– bitte wählen –</option>
+        {{range .Guilds}}<option value="{{.ID}}"{{if eq .ID $.Values.GuildID}} selected{{end}}>{{.Name}}</option>
+        {{end}}
+      </select>
+      {{if .Setup.GuildID}}<p class="field__hint">Ein anderer Server setzt die Kanäle und die erwähnte Rolle (Schritt 5),
+        die Rollen-Zuordnung (Schritt 6) und den Einladungs-Kanal des Discord-Banners zurück. Auf dem bisherigen Server behalten die Mitglieder ihre Rollen.</p>{{end}}
+      {{with .Errors.guild_id}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    </fieldset>
+    {{if .IsAdministrator}}
+    <div class="form__actions">
+      <button class="btn btn--primary" type="submit">Speichern</button>
+    </div>
+    {{end}}
+  </form>
+  {{end}}
+  {{end}}
+</section>
+{{end}}
+
+{{/* Step 4: Respawn's address (read-only, maintained under Admin → Darstellung), the
+   redirect URL to copy and the client secret. */}}
+{{define "discord_step_login"}}
+<section id="discord-step-login" class="card discord-step{{if not .Setup.HasBotToken}} discord-step--disabled{{end}}" aria-labelledby="discord-step-login-title">
+  <h2 class="discord-step__title" id="discord-step-login-title"><span class="discord-step__number">4</span> Anmeldung mit Discord</h2>
+  {{if not .Setup.HasBotToken}}
+  <p class="discord-step__waiting">Erst nach Schritt 1 möglich.</p>
+  {{else}}
+  <p class="discord-step__text">Damit Teilnehmer ihr Konto mit Discord verknüpfen können: im Developer Portal unter „OAuth2“ das
+    Client Secret kopieren (ggf. „Reset Secret“) und unter „Redirects“ die Weiterleitungsadresse eintragen.</p>
+  <form class="form" action="/admin/settings/discord/login" method="post"
+        hx-post="/admin/settings/discord/login" hx-target="#discord-step-login" hx-swap="outerHTML">
+    <div class="field">
+      <span class="field__label">Adresse von Respawn</span>
+      {{if .Setup.PublicURL}}
+      <p><code>{{.Setup.PublicURL}}</code></p>
+      <p class="field__hint">Die öffentliche Adresse aus der Darstellung.{{if .IsAdministrator}} <a href="/admin/settings/appearance">Unter Darstellung ändern</a>{{end}}</p>
+      {{else}}
+      <p class="field__hint">Noch nicht gesetzt – die öffentliche Adresse wird unter Darstellung gepflegt.{{if .IsAdministrator}} <a href="/admin/settings/appearance">Jetzt unter Darstellung eintragen</a>{{else}} Bitte einen Administrator fragen.{{end}}</p>
+      {{end}}
+    </div>
+
+    <div class="field">
+      <label for="discord-redirect-url">Weiterleitungsadresse</label>
+      {{if .Setup.RedirectURL}}
+      <div class="copy-field">
+        <input id="discord-redirect-url" type="text" value="{{.Setup.RedirectURL}}" readonly data-select-on-focus>
+        <button class="btn copy-field__button" type="button" data-copy-target="discord-redirect-url">Kopieren</button>
+      </div>
+      <p class="field__hint">Im Developer Portal unter „OAuth2“ → „Redirects“ genau so eintragen.</p>
+      {{else}}
+      <p class="field__hint">Erscheint, sobald die öffentliche Adresse gesetzt ist.</p>
+      {{end}}
+    </div>
+
+    {{if not .IsAdministrator}}{{template "administrators_only_notice" "Diesen Schritt"}}{{end}}
+    <fieldset class="form__section"{{if not .IsAdministrator}} disabled{{end}}>
+    <div class="field{{if .Errors.client_secret}} has-error{{end}}">
+      <label for="discord-client-secret">Client Secret</label>
+      <input id="discord-client-secret" name="client_secret" type="password" maxlength="200" value="" autocomplete="off">
+      <p class="field__hint">{{if .Setup.HasClientSecret}}gesetzt – leer lassen, um es zu behalten{{else}}noch nicht gesetzt{{end}}</p>
+      {{with .Errors.client_secret}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    </fieldset>
+
+    {{if .IsAdministrator}}
+    <div class="form__actions">
+      <button class="btn btn--primary" type="submit">Prüfen und speichern</button>
+    </div>
+    {{end}}
+  </form>
+  {{end}}
+</section>
+{{end}}
+
+{{/* Step 5: announcement channel and switches. Without the channel list the stored channel
+   is kept as a hidden value, so the switches can still be saved. */}}
+{{define "discord_step_options"}}
+<section id="discord-step-options" class="card discord-step{{if not .Setup.GuildID}} discord-step--disabled{{end}}" aria-labelledby="discord-step-options-title">
+  <h2 class="discord-step__title" id="discord-step-options-title"><span class="discord-step__number">5</span> Ankündigungen und Tickets</h2>
+  {{if not .Setup.GuildID}}
+  <p class="discord-step__waiting">Erst nach Schritt 3 möglich.</p>
+  {{else}}
+  <form class="form" action="/admin/settings/discord/options" method="post"
+        hx-post="/admin/settings/discord/options" hx-target="#discord-step-options" hx-swap="outerHTML">
+    {{if not .IsAdministrator}}{{template "administrators_only_notice" "Diesen Schritt"}}{{end}}
+    <fieldset class="form__section"{{if not .IsAdministrator}} disabled{{end}}>
+    <div class="field{{if .Errors.announcement_channel_id}} has-error{{end}}">
+      <label for="discord-announcement-channel">Kanal für den Turnierstart</label>
+      {{if .IsChannelListMissing}}
+      <input type="hidden" name="announcement_channel_id" value="{{.Values.AnnouncementChannelID}}">
+      <p class="alert alert--error" role="alert">Discord hat die Kanäle gerade nicht geliefert – bitte später neu laden.
+        {{with .Values.AnnouncementChannelID}}Gespeichert ist der Kanal <code>{{.}}</code>.{{end}}</p>
+      {{else}}
+      <select id="discord-announcement-channel" name="announcement_channel_id">
+        <option value="">keine Ankündigung</option>
+        {{range .Channels}}<option value="{{.ID}}"{{if eq .ID $.Values.AnnouncementChannelID}} selected{{end}}>#{{.Name}}</option>
+        {{end}}
+      </select>
+      <p class="field__hint">Text- oder Ankündigungskanal, in dem der Bot schreiben darf.</p>
+      {{end}}
+      {{with .Errors.announcement_channel_id}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+
+    <label class="checkbox">
+      <input type="checkbox" name="is_nickname_sync_enabled"{{if .Values.IsNicknameSyncEnabled}} checked{{end}}>
+      <span>Server-Nickname = Respawn-Nickname</span>
+    </label>
+    <label class="checkbox">
+      <input type="checkbox" name="notifies_tournament_start"{{if .Values.NotifiesTournamentStart}} checked{{end}}>
+      <span>Direktnachricht an die Teams, wenn ihr Turnier beginnt</span>
+    </label>
+    <label class="checkbox">
+      <input type="checkbox" name="notifies_next_match"{{if .Values.NotifiesNextMatch}} checked{{end}}>
+      <span>Direktnachricht, wenn das nächste Spiel ansteht</span>
+    </label>
+
+    {{/* Support tickets: posts in their own channel (without the ticket text), optionally
+       mentioning one role, and direct messages to the assignee and the author */}}
+    <h3 class="discord-step__subtitle">Support-Tickets</h3>
+    <div class="field{{if .Errors.ticket_channel_id}} has-error{{end}}">
+      <label for="discord-ticket-channel">Kanal für Tickets</label>
+      {{if .IsChannelListMissing}}
+      <input type="hidden" name="ticket_channel_id" value="{{.Values.TicketChannelID}}">
+      <p class="alert alert--error" role="alert">Discord hat die Kanäle gerade nicht geliefert – bitte später neu laden.
+        {{with .Values.TicketChannelID}}Gespeichert ist der Kanal <code>{{.}}</code>.{{end}}</p>
+      {{else}}
+      <select id="discord-ticket-channel" name="ticket_channel_id">
+        <option value="">keine Posts zu Tickets</option>
+        {{range .Channels}}<option value="{{.ID}}"{{if eq .ID $.Values.TicketChannelID}} selected{{end}}>#{{.Name}}</option>
+        {{end}}
+      </select>
+      <p class="field__hint">Der Post nennt Nummer, Betreff, Kategorie, Event und Autor – nie den Text des Tickets. Am besten ein Kanal nur für das Support-Team.</p>
+      {{end}}
+      {{with .Errors.ticket_channel_id}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.ticket_mention_role_id}} has-error{{end}}">
+      <label for="discord-ticket-mention-role">Erwähnte Rolle</label>
+      {{if .IsRoleListMissing}}
+      <input type="hidden" name="ticket_mention_role_id" value="{{.Values.TicketMentionRoleID}}">
+      <p class="alert alert--error" role="alert">Discord hat die Rollen gerade nicht geliefert – bitte später neu laden.
+        {{with .Values.TicketMentionRoleID}}Gespeichert ist die Rolle <code>{{.}}</code>.{{end}}</p>
+      {{else}}
+      <select id="discord-ticket-mention-role" name="ticket_mention_role_id">
+        <option value="">keine Erwähnung</option>
+        {{range .MentionRoles}}<option value="{{.ID}}"{{if eq .ID $.Values.TicketMentionRoleID}} selected{{end}}>@{{.Name}}</option>
+        {{end}}
+      </select>
+      <p class="field__hint">Die Rolle wird in jedem Ticket-Post erwähnt – sonst niemand, auch nicht @everyone.</p>
+      {{end}}
+      {{with .Errors.ticket_mention_role_id}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <label class="checkbox">
+      <input type="checkbox" name="notifies_ticket_created"{{if .Values.NotifiesTicketCreated}} checked{{end}}>
+      <span>Neue Tickets im Kanal</span>
+    </label>
+    <label class="checkbox">
+      <input type="checkbox" name="notifies_ticket_user_reply"{{if .Values.NotifiesTicketUserReply}} checked{{end}}>
+      <span>Antworten der User im Kanal</span>
+    </label>
+    <label class="checkbox">
+      <input type="checkbox" name="notifies_ticket_direct_messages"{{if .Values.NotifiesTicketDirectMessages}} checked{{end}}>
+      <span>Direktnachrichten zu Tickets (an den Zuständigen bei Zuweisung und Antwort, an den Autor bei einer Antwort des Teams)</span>
+    </label>
+
+    {{/* News: a post in its own channel for every newly published news post (title, excerpt
+       and link), optionally mentioning one role */}}
+    <h3 class="discord-step__subtitle">News</h3>
+    <div class="field{{if .Errors.news_channel_id}} has-error{{end}}">
+      <label for="discord-news-channel">Kanal für News</label>
+      {{if .IsChannelListMissing}}
+      <input type="hidden" name="news_channel_id" value="{{.Values.NewsChannelID}}">
+      <p class="alert alert--error" role="alert">Discord hat die Kanäle gerade nicht geliefert – bitte später neu laden.
+        {{with .Values.NewsChannelID}}Gespeichert ist der Kanal <code>{{.}}</code>.{{end}}</p>
+      {{else}}
+      <select id="discord-news-channel" name="news_channel_id">
+        <option value="">keine Posts zu News</option>
+        {{range .Channels}}<option value="{{.ID}}"{{if eq .ID $.Values.NewsChannelID}} selected{{end}}>#{{.Name}}</option>
+        {{end}}
+      </select>
+      <p class="field__hint">Der Bot postet neue News mit Titel, Auszug und Link. Kein Kanal gewählt = kein Post.</p>
+      {{end}}
+      {{with .Errors.news_channel_id}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.news_mention_role_id}} has-error{{end}}">
+      <label for="discord-news-mention-role">Erwähnte Rolle</label>
+      {{if .IsRoleListMissing}}
+      <input type="hidden" name="news_mention_role_id" value="{{.Values.NewsMentionRoleID}}">
+      <p class="alert alert--error" role="alert">Discord hat die Rollen gerade nicht geliefert – bitte später neu laden.
+        {{with .Values.NewsMentionRoleID}}Gespeichert ist die Rolle <code>{{.}}</code>.{{end}}</p>
+      {{else}}
+      <select id="discord-news-mention-role" name="news_mention_role_id">
+        <option value="">keine Erwähnung</option>
+        {{range .MentionRoles}}<option value="{{.ID}}"{{if eq .ID $.Values.NewsMentionRoleID}} selected{{end}}>@{{.Name}}</option>
+        {{end}}
+      </select>
+      <p class="field__hint">Die Rolle wird in jedem News-Post erwähnt – sonst niemand, auch nicht @everyone.</p>
+      {{end}}
+      {{with .Errors.news_mention_role_id}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <label class="checkbox">
+      <input type="checkbox" name="notifies_news_published"{{if .Values.NotifiesNewsPublished}} checked{{end}}>
+      <span>Neue News im Kanal</span>
+    </label>
+    </fieldset>
+
+    {{if .IsAdministrator}}
+    <div class="form__actions">
+      <button class="btn btn--primary" type="submit">Speichern</button>
+    </div>
+    {{end}}
+  </form>
+  {{end}}
+</section>
+{{end}}
+
+{{/* Step 6: Respawn role → Discord role. One form for the whole mapping. The button "In Discord anlegen"
+   of a row belongs to a small form of its own behind it (form="…", forms cannot be nested): otherwise it would
+   be the first submit button of the mapping, the one Enter presses. Rows are a grid that stacks on phones;
+   names from Discord only through html/template. */}}
+{{define "discord_step_roles"}}
+<section id="discord-step-roles" class="card discord-step{{if not .Setup.GuildID}} discord-step--disabled{{end}}" aria-labelledby="discord-step-roles-title">
+  <h2 class="discord-step__title" id="discord-step-roles-title"><span class="discord-step__number">6</span> Rollen</h2>
+  {{if not .Setup.GuildID}}
+  <p class="discord-step__waiting">Erst nach Schritt 3 möglich.</p>
+  {{else if .IsRoleListMissing}}
+  <p class="alert alert--error" role="alert">Discord hat die Rollen des Servers gerade nicht geliefert – bitte später neu laden.
+    Die gespeicherte Zuordnung bleibt erhalten.</p>
+  {{else}}
+  <p class="discord-step__text">Welche Discord-Rolle bekommt, wer in Respawn die Rolle hat? Rollen von Integrationen und
+    @everyone vergibt der Bot nie; nicht zugeordnete Discord-Rollen fasst er nicht an.</p>
+  {{if not .IsAdministrator}}
+  <p class="discord-step__text">Discord-Rollen mit Verwaltungsrechten dürfen nur Administratoren neu zuordnen; eine bestehende
+    Zuordnung bleibt beim Speichern erhalten.</p>
+  {{end}}
+  {{$assignableRoles := .AssignableRoles}}
+  {{/* Non-administrators cannot pick a role with administrative permissions (the server refuses
+       it, see UpdateRoleMappings); the option stays visible but disabled, unless it is the
+       stored choice, which they may keep. */}}
+  {{$isRestricted := not .IsAdministrator}}
+  <form class="form" action="/admin/settings/discord/roles" method="post"
+        hx-post="/admin/settings/discord/roles" hx-target="#discord-step-roles" hx-swap="outerHTML">
+    <ul class="discord-roles">
+      <li class="discord-roles__head" aria-hidden="true">
+        <span>Respawn-Rolle</span><span>Discord-Rolle</span><span>Hinweise</span>
+      </li>
+      {{range .RoleRows}}
+      <li class="discord-role{{if .Error}} has-error{{end}}">
+        <label class="discord-role__name" for="discord-role-{{.Role.ID}}">{{template "role_badge" .Role}}</label>
+        <div class="discord-role__choice">
+          <select id="discord-role-{{.Role.ID}}" name="{{.FieldName}}">
+            <option value="">nicht übertragen</option>
+            {{$selected := .DiscordRoleID}}
+            {{range $assignableRoles}}{{$isLocked := and $isRestricted .HasAdministrativePermissions}}<option value="{{.ID}}"{{if eq .ID $selected}} selected{{else if $isLocked}} disabled{{end}}>{{.Name}}{{if $isLocked}} (nur Administratoren){{end}}</option>
+            {{end}}
+          </select>
+          {{with .Error}}<p class="field__error">{{.}}</p>{{end}}
+        </div>
+        <div class="discord-role__notes">
+          {{if .IsUnknownInDiscord}}<p class="discord-role__warning">Die gespeicherte Discord-Rolle gibt es nicht mehr – bitte neu wählen.</p>{{end}}
+          {{if .IsAboveBot}}<p class="discord-role__warning">Steht über der Bot-Rolle – der Bot kann sie nicht vergeben.</p>{{end}}
+          {{if .HasAdministrativePermissions}}<p class="discord-role__warning discord-role__warning--danger">Rolle mit Verwaltungsrechten: Wer in Respawn diese Rolle vergeben darf, vergibt damit auch Rechte in Discord.</p>{{end}}
+          {{if not .DiscordRoleID}}
+          <button class="btn btn--small" type="submit" form="discord-role-create-{{.Role.ID}}">In Discord anlegen</button>
+          {{end}}
+        </div>
+      </li>
+      {{end}}
+    </ul>
+    <div class="form__actions">
+      <button class="btn btn--primary" type="submit">Speichern</button>
+    </div>
+  </form>
+  {{/* The answer is a redirect or a message, never a fragment */}}
+  {{range .RoleRows}}{{if not .DiscordRoleID}}
+  <form id="discord-role-create-{{.Role.ID}}" action="/admin/settings/discord/roles/{{.Role.ID}}/create" method="post"
+        hx-post="/admin/settings/discord/roles/{{.Role.ID}}/create" hx-swap="none" hidden></form>
+  {{end}}{{end}}
+  {{end}}
+</section>
+{{end}}
+
+{{/* Step 7: switch the connection on or off; when incomplete only the missing steps. */}}
+{{define "discord_step_activation"}}
+<section id="discord-step-activation" class="card discord-step" aria-labelledby="discord-step-activation-title">
+  <h2 class="discord-step__title" id="discord-step-activation-title"><span class="discord-step__number">7</span> Aktivieren</h2>
+  <p class="discord-step__text">Status:
+    {{if .Setup.IsEnabled}}<span class="status status--ok">an</span>{{else}}<span class="status status--off">aus</span>{{end}}</p>
+  {{with .Errors.is_enabled}}<p class="alert alert--error" role="alert">{{.}}</p>{{end}}
+  {{if .Setup.IsEnabled}}
+  <form class="form" action="/admin/settings/discord/activation" method="post"
+        hx-post="/admin/settings/discord/activation" hx-target="#discord-step-activation" hx-swap="outerHTML">
+    <div class="form__actions">
+      <button class="btn" type="submit">Ausschalten</button>
+    </div>
+  </form>
+  {{else if .Setup.IsComplete}}
+  <form class="form" action="/admin/settings/discord/activation" method="post"
+        hx-post="/admin/settings/discord/activation" hx-target="#discord-step-activation" hx-swap="outerHTML">
+    <input type="hidden" name="is_enabled" value="on">
+    <div class="form__actions">
+      <button class="btn btn--primary" type="submit">Einschalten</button>
+    </div>
+  </form>
+  {{else}}
+  <p class="discord-step__waiting">Zum Einschalten fehlt noch:</p>
+  <ul class="discord-step__missing">
+    {{if not (and .Setup.HasBotToken .Setup.ApplicationID)}}<li>Bot-Token (Schritt 1)</li>{{end}}
+    {{if not .Setup.GuildID}}<li>Server (Schritt 3)</li>{{end}}
+    {{if not .Setup.PublicURL}}<li>Öffentliche Adresse (Admin → Darstellung)</li>{{end}}
+    {{if not .Setup.HasClientSecret}}<li>Client Secret (Schritt 4)</li>{{end}}
+  </ul>
+  {{end}}
+</section>
+{{end}}
+
+{{/* Card "Discord-Banner" after step 7 (discord.pageData): switch, what stands at the top of the card
+   (white logo, blurple logo or the server's banner), the channel the bot creates the invite in, the
+   state of the card and a preview as a guest sees it. Like step 5 it needs the chosen server (step 3).
+   Names from Discord only through html/template. */}}
+{{define "discord_step_server_card"}}
+<section id="discord-step-server-card" class="card discord-step{{if not .Setup.GuildID}} discord-step--disabled{{end}}" aria-labelledby="discord-step-server-card-title">
+  <h2 class="discord-step__title" id="discord-step-server-card-title">Discord-Banner</h2>
+  <p class="discord-step__text">Zeigt den Discord-Server in der Seitenleiste der öffentlichen Seiten, über den Sponsoren:
+    oben das Discord-Logo oder das Banner des Servers, darunter Name, Icon, Mitgliederzahl und einen Knopf.
+    Alles holt der Bot von Discord, Respawn lädt es alle 10 Minuten neu. Die Karte erscheint nur, solange die
+    Anbindung eingeschaltet ist (Schritt 7).</p>
+  {{if not .Setup.GuildID}}
+  <p class="discord-step__waiting">Erst nach Schritt 3 möglich.</p>
+  {{else}}
+  <form class="form" action="/admin/settings/discord/server-card" method="post"
+        hx-post="/admin/settings/discord/server-card" hx-target="#discord-step-server-card" hx-swap="outerHTML">
+    <label class="checkbox">
+      <input type="checkbox" name="is_server_card_enabled"{{if .Values.IsServerCardEnabled}} checked{{end}}>
+      <span>Discord-Banner in der Seitenleiste zeigen</span>
+    </label>
+    {{/* The top of the card: three choices, always one of them (the stored one is preselected). The values are
+       web.DiscordCardHeader…; the server refuses anything else. */}}
+    <div class="field{{if .Errors.server_card_header}} has-error{{end}}">
+      <span class="field__label" id="discord-card-header-label">Oben auf der Karte</span>
+      <fieldset class="segmented" aria-labelledby="discord-card-header-label">
+        <legend class="visually-hidden">Oben auf der Karte</legend>
+        <label><input type="radio" name="server_card_header" value="logo_white"{{if eq .Values.ServerCardHeader "logo_white"}} checked{{end}}><span>Weißes Logo</span></label>
+        <label><input type="radio" name="server_card_header" value="logo_blurple"{{if eq .Values.ServerCardHeader "logo_blurple"}} checked{{end}}><span>Blaues Logo</span></label>
+        <label><input type="radio" name="server_card_header" value="banner"{{if eq .Values.ServerCardHeader "banner"}} checked{{end}}><span>Server-Banner</span></label>
+      </fieldset>
+      <p class="field__hint">Die Logos stehen auf dem Grau der Karte. Ein Server hat erst ab Boost-Stufe 2 ein Banner –
+        ohne eins zeigt die Karte das weiße Logo.</p>
+      {{with .Errors.server_card_header}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.invite_channel_id}} has-error{{end}}">
+      <label for="discord-invite-channel">Kanal für die Einladung</label>
+      {{if .IsChannelListMissing}}
+      <input type="hidden" name="invite_channel_id" value="{{.Values.InviteChannelID}}">
+      <p class="alert alert--error" role="alert">Discord hat die Kanäle gerade nicht geliefert – bitte später neu laden.
+        {{with .Values.InviteChannelID}}Gespeichert ist der Kanal <code>{{.}}</code>.{{end}}</p>
+      {{else}}
+      <select id="discord-invite-channel" name="invite_channel_id">
+        <option value="">keine Einladung vom Bot</option>
+        {{range .InviteChannels}}<option value="{{.ID}}"{{if eq .ID $.Values.InviteChannelID}} selected{{end}}>#{{.Name}}</option>
+        {{end}}
+      </select>
+      <p class="field__hint">Dort legt der Bot eine dauerhafte Einladung an, die der Knopf „Discord beitreten“ nutzt. Hat der Server
+        eine eigene Einladungs-Adresse (Vanity-URL), nimmt Respawn die. Der Bot braucht im Kanal „Kanal ansehen“ und „Einladung erstellen“.</p>
+      {{end}}
+      {{with .Errors.invite_channel_id}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="form__actions">
+      <button class="btn btn--primary" type="submit">Speichern</button>
+    </div>
+  </form>
+
+  {{template "discord_server_card_status" .}}
+  {{end}}
+</section>
+{{end}}
+
+{{/* State of the card (discord.pageData.ServerCard) and the preview as a guest. */}}
+{{define "discord_server_card_status"}}
+<div class="discord-card-status">
+  {{with .ServerCard}}
+  <p class="discord-step__text">Status:
+    {{if .IsShown}}<span class="status status--ok">wird angezeigt</span>
+    {{else if not .IsSwitchedOn}}<span class="status status--off">ausgeschaltet</span>
+    {{else if not .IsConnectionUsable}}<span class="status status--off">wartet auf die Anbindung (Schritt 7)</span>
+    {{else}}<span class="status status--off">wird nicht angezeigt</span>{{end}}</p>
+  {{if .Name}}
+  <dl class="facts">
+    <div><dt>Server</dt><dd>{{.Name}}</dd></div>
+    <div><dt>Mitglieder</dt><dd>{{.MemberCount}}, davon {{.OnlineCount}} online</dd></div>
+    <div><dt>Einladung</dt><dd>{{with .InviteURL}}<a href="{{.}}" target="_blank" rel="noopener">{{.}}</a>{{else}}keine{{end}}</dd></div>
+    <div><dt>Stand</dt><dd>{{formatDate .RefreshedAt}}</dd></div>
+  </dl>
+  {{end}}
+  {{if eq .Problem "server_unavailable"}}<p class="alert alert--error" role="alert">Der Bot sieht den Server nicht mehr, deshalb erscheint kein Banner. Siehe Prüfliste oben.</p>
+  {{else if eq .Problem "unreachable"}}<p class="alert alert--info">Discord war beim letzten Versuch nicht erreichbar. Der letzte Stand bleibt sichtbar, Respawn versucht es in 10 Minuten wieder.</p>
+  {{else if eq .Problem "no_invite"}}<p class="alert alert--info">Ohne Einladung zeigt der Banner Gästen keinen Knopf. Wähle oben einen Kanal oder gib dem Server in Discord eine eigene Einladungs-Adresse (Vanity-URL).</p>
+  {{else if eq .Problem "invite_denied"}}<p class="alert alert--error" role="alert">Im gespeicherten Kanal ist keine Einladung möglich: Der Bot darf dort keine erstellen, oder der Kanal gehört nicht zu diesem Server. Siehe Prüfliste oben oder wähle den Kanal neu.</p>
+  {{else if eq .Problem "images"}}<p class="alert alert--info">Icon oder Banner ließen sich nicht von Discord laden, der Banner erscheint ohne sie. Respawn versucht es in 10 Minuten wieder.</p>
+  {{else if eq .Problem "no_banner"}}<p class="alert alert--info">Der Server hat kein Banner (Discord gibt ihm eins ab Boost-Stufe 2). Bis dahin zeigt die Karte oben das weiße Logo.</p>
+  {{end}}
+  {{end}}
+  {{with .ServerCardPreview}}
+  <h3 class="discord-step__subtitle">Vorschau für Gäste</h3>
+  <div class="discord-card-status__preview">{{template "discord_server_card" .}}</div>
+  {{end}}
+</div>
+{{end}}
+
+{{/* Result of a full synchronisation of roles and nicknames (discord.SyncRun, may be nil). The wrapper is
+   always rendered so that HTMX finds its target. */}}
+{{define "discord_sync_report"}}
+<div id="discord-sync-report" class="discord-sync__report">
+  {{with .}}
+  <p class="discord-step__text">Letzter Lauf: {{formatDate .FinishedAt}}{{if .IsFailed}} (abgebrochen){{end}}</p>
+  <dl class="facts">
+    <div><dt>Mitglieder geprüft</dt><dd>{{.MembersChecked}}</dd></div>
+    <div><dt>Rollen vergeben</dt><dd>{{.RolesAdded}}</dd></div>
+    <div><dt>Rollen entfernt</dt><dd>{{.RolesRemoved}}</dd></div>
+    <div><dt>Nicknames geändert</dt><dd>{{.NicknamesChanged}}</dd></div>
+  </dl>
+  {{with .Problems}}
+  <h3 class="discord-sync__problems-title">Probleme</h3>
+  <ul class="discord-sync__problems">{{range .}}<li>{{.}}</li>{{end}}</ul>
+  {{end}}
+  {{else}}
+  <p class="discord-step__waiting">Noch kein Lauf seit dem Start.</p>
+  {{end}}
+</div>
+{{end}}
+
+{{/* Card "Abgleich" after step 7 (discord.pageData; only while the connection is enabled). */}}
+{{define "discord_sync_card"}}
+<section id="discord-sync" class="card discord-step" aria-labelledby="discord-sync-title">
+  <h2 class="discord-step__title" id="discord-sync-title">Abgleich</h2>
+  <p class="discord-step__text">Respawn vergibt die zugeordneten Discord-Rollen und übernimmt die Nicknames verknüpfter Konten.
+    Das passiert nach jeder Änderung und zusätzlich alle 10 Minuten für alle Mitglieder des Servers.</p>
+  <form class="form" action="/admin/settings/discord/sync" method="post" hx-post="/admin/settings/discord/sync"
+        hx-target="#discord-sync-report" hx-swap="outerHTML">
+    <div class="form__actions">
+      <button class="btn" type="submit">Jetzt abgleichen</button>
+    </div>
+  </form>
+  {{template "discord_sync_report" .LastSyncRun}}
+</section>
+{{end}}
+
+{{/* Card "Nachrichten" after the card "Abgleich" (only while the connection is enabled): link to the
+     queue of the tournament messages (GET /admin/settings/discord/messages, package internal/notifications). */}}
+{{define "discord_messages_card"}}
+<section id="discord-messages" class="card discord-step" aria-labelledby="discord-messages-title">
+  <h2 class="discord-step__title" id="discord-messages-title">Nachrichten</h2>
+  <p class="discord-step__text">Respawn schreibt Teilnehmern, wenn ihr Turnier beginnt und ihr nächstes Spiel ansteht,
+    und kündigt Turnierstarts im gewählten Kanal an.</p>
+  <p><a class="btn" href="/admin/settings/discord/messages">Gesendete und wartende Nachrichten</a></p>
+</section>
+{{end}}

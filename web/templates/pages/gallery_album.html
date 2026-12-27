@@ -1,0 +1,35 @@
+{{/* GET /gallery/{id} – all images of an album as a grid. Data: gallery.albumPageData */}}
+{{define "content"}}
+{{with .Data}}
+<header class="page-header page-header--actions">
+  <div>
+    <a class="back-link" href="/gallery">Alle Alben</a>
+    <h1 class="page-title">{{.Album.Title}}</h1>
+    <p class="page-lead">
+      {{with .Album.EventDate}}{{formatDay .}} · {{end}}{{.Album.ImageCountText}}
+    </p>
+  </div>
+  {{if .CanManage}}<a class="btn" href="/admin/gallery/{{.Album.ID}}">Album bearbeiten</a>{{end}}
+</header>
+
+{{if not .Album.IsPublished}}
+<p class="alert alert--info">Entwurf – nur für die Redaktion sichtbar.</p>
+{{end}}
+{{with .Album.Description}}<p class="album-description">{{.}}</p>{{end}}
+
+{{if .Items}}
+{{/* Each image links to its single view (/gallery/{id}/{n}, n starting at 1). */}}
+<ul class="photo-grid">
+  {{range $i, $item := .Items}}
+  <li>
+    <a class="photo-grid__item" href="/gallery/{{$.Data.Album.ID}}/{{add $i 1}}">
+      <img src="{{$item.ThumbnailURL}}" alt="{{$item.AltText}}" loading="lazy">
+    </a>
+  </li>
+  {{end}}
+</ul>
+{{else}}
+<p class="empty-state">In diesem Album sind noch keine Bilder.</p>
+{{end}}
+{{end}}
+{{end}}

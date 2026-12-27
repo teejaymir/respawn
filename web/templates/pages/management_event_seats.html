@@ -1,0 +1,18 @@
+{{/* GET /management/events/{id}/seats – seat assignment of an event (Verwaltung → Events →
+   Platzvergabe): map, assigning and blocking, list of the people who may hold a seat, blocked
+   seats. Every action returns the content (management_event_seats_content) anew.
+   Data: seats.assignmentData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/management/events/{{.Event.ID}}">{{.Event.Name}}</a>
+    <header class="admin__header">
+      <h1 class="page-title">Platzvergabe</h1>
+    </header>
+    {{template "management_event_seats_content" .}}
+    {{end}}
+  </section>
+</div>
+{{end}}

@@ -1,0 +1,19 @@
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  cmd = "go build -o ./tmp/respawn ./cmd/server"
+  bin = "./tmp/respawn"
+  # Templates and CSS are embedded via embed -> rebuild on changes.
+  include_ext = ["go", "html", "tmpl", "css", "js", "sql"]
+  exclude_dir = ["tmp", ".git", "node_modules"]
+  delay = 300
+  kill_delay = "1s"
+  send_interrupt = true
+  stop_on_error = true
+
+[log]
+  time = true
+
+[misc]
+  clean_on_exit = true

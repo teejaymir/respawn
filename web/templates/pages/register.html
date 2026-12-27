@@ -1,0 +1,23 @@
+{{/* GET/POST /register – registration of new participants. Data: account.credentialsData */}}
+{{define "content"}}
+<section class="card auth-card auth-card--wide">
+  <h1 class="auth-card__title">Registrieren</h1>
+  <p class="auth-card__lead">Leg dein Konto für die LAN-Party an.</p>
+
+  {{with .Data.Notice}}<p class="alert alert--error" role="alert">{{.}}</p>{{end}}
+
+  <form class="form" action="/register" method="post">
+    {{/* Bot traps (internal/account/registration.go): the signed stamp proves how long the form was open;
+         the honeypot is hidden by CSS and only filled by bots. Both must stay inside this form. */}}
+    <input type="hidden" name="form_stamp" value="{{.Data.FormStamp}}">
+    <div class="form__trap" aria-hidden="true">
+      <label for="website">Bitte leer lassen</label>
+      <input id="website" name="website" type="text" value="" tabindex="-1" autocomplete="off" maxlength="200">
+    </div>
+    {{template "credential_fields" .Data}}
+    <button class="btn btn--primary btn--block" type="submit">Konto anlegen</button>
+  </form>
+
+  <p class="auth-card__alt">Schon registriert? <a href="/login">Anmelden</a></p>
+</section>
+{{end}}

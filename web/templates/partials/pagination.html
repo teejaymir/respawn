@@ -1,0 +1,27 @@
+{{/* Shared paging below a list (web.Pagination); nothing is shown when there is only one page.
+   Plain links by default: {{template "pagination" .Pagination}}. With a target the links
+   also load the results element via HTMX and push the address into the history:
+   {{template "pagination" (paginationInto .Pagination "#news-results")}}.
+   A list inside another page keeps the address: pagination_in_place. */}}
+{{define "pagination"}}
+{{if or .PreviousURL .NextURL}}
+<nav class="pagination" aria-label="Seiten">
+  {{if .PreviousURL}}<a class="btn btn--small" href="{{.PreviousURL}}"{{with .HTMXTarget}} hx-get="{{$.PreviousURL}}" hx-target="{{.}}" hx-push-url="true"{{end}}>Zurück</a>{{end}}
+  <span class="pagination__info">Seite {{.Page}} von {{.Pages}}</span>
+  {{if .NextURL}}<a class="btn btn--small" href="{{.NextURL}}"{{with .HTMXTarget}} hx-get="{{$.NextURL}}" hx-target="{{.}}" hx-push-url="true"{{end}}>Weiter</a>{{end}}
+</nav>
+{{end}}
+{{end}}
+
+{{/* Paging of a list inside another page (image pickers, versions in the editor): the buttons replace the
+   results element .ResultsID and leave the address alone. Data: web.Pagination embedded next to
+   ResultsID (media.PickerPage, revisions.listData). Nothing is shown when there is only one page. */}}
+{{define "pagination_in_place"}}
+{{if or .PreviousURL .NextURL}}
+<nav class="pagination" aria-label="Seiten">
+  {{if .PreviousURL}}<button class="btn btn--small" type="button" hx-get="{{.PreviousURL}}" hx-target="#{{.ResultsID}}" hx-swap="outerHTML">Zurück</button>{{end}}
+  <span class="pagination__info">Seite {{.Page}} von {{.Pages}}</span>
+  {{if .NextURL}}<button class="btn btn--small" type="button" hx-get="{{.NextURL}}" hx-target="#{{.ResultsID}}" hx-swap="outerHTML">Weiter</button>{{end}}
+</nav>
+{{end}}
+{{end}}

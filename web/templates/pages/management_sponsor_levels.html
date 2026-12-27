@@ -1,0 +1,14 @@
+{{/* GET /management/sponsor-levels – manage sponsor levels.
+   Data: sponsors.levelPageData; the content is the fragment admin_sponsor_levels_section. */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    <a class="back-link" href="/management/sponsors">Alle Sponsoren</a>
+    <header class="admin__header">
+      <h1 class="page-title">Sponsoring-Stufen</h1>
+    </header>
+    {{template "admin_sponsor_levels_section" .Data}}
+  </section>
+</div>
+{{end}}

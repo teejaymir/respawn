@@ -1,0 +1,15 @@
+{{/* Notification mail: the orga refunded the share of somebody the recipient paid for
+   (internal/notifications, kind event_payment_refunded_to_payer), HTML part.
+   Data: notifications.EventPaymentEmailData; Participant is the nickname of that person. PaidAmount is only set if
+   less than that went back. */}}
+{{define "content"}}
+<p style="{{template "mail_style_paragraph_compact"}}">Hallo,</p>
+<p style="{{template "mail_style_paragraph"}}">{{if .Data.PaidAmount}}vom Eintritt{{else}}der Eintritt{{end}} von {{if .Data.Participant}}<strong>{{.Data.Participant}}</strong>{{else}}einer Person, für die du bezahlt hast,{{end}} über {{if .Data.PaidAmount}}{{.Data.PaidAmount}} für das Event <strong>{{.Data.Event}}</strong> hat die Orga <strong>{{.Data.Amount}}</strong> erstattet{{else}}<strong>{{.Data.Amount}}</strong> für das Event <strong>{{.Data.Event}}</strong> wurde von der Orga erstattet{{end}}. Das Geld geht an dein PayPal-Konto zurück.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="{{template "mail_style_detail_table"}}">
+<tr><td class="mail-muted" style="{{template "mail_style_detail_label"}}">Wann</td><td>{{.Data.Period}}</td></tr>
+<tr><td class="mail-muted" style="{{template "mail_style_detail_label"}}">Betrag</td><td>{{.Data.Amount}}{{with .Data.PaidAmount}} von {{.}}{{end}}</td></tr>
+{{if .Data.Participant}}<tr><td class="mail-muted" style="{{template "mail_style_detail_label"}}">Erstattet für</td><td>{{.Data.Participant}}</td></tr>
+{{end}}</table>
+<p style="{{template "mail_style_paragraph"}}"><a class="mail-button" href="{{.Data.Link}}" style="{{template "mail_style_button"}}">Zum Event</a></p>
+<p class="mail-muted" style="{{template "mail_style_paragraph_last"}}{{template "mail_style_muted"}}">Link: <a class="mail-link" href="{{.Data.Link}}" style="{{template "mail_style_link"}}{{template "mail_style_long_url"}}">{{.Data.Link}}</a></p>
+{{end}}

@@ -1,0 +1,31 @@
+# Names in docs/ and .claude/rules that the code does not have, with the reason after " # ".
+# scripts/check-docs-names reports entries nobody needs any more.
+
+# Placeholders and examples
+PermX # placeholder for the permission of a new area
+FuzzName # placeholder for the name of a fuzz test
+testX # placeholder for the test of a new area
+isX # pattern for the names of boolean functions
+hasX # pattern for the names of boolean functions
+canX # pattern for the names of boolean functions
+hasPhoto # example of a boolean name
+renderEditor # example of a function name
+uploadedFile # example of a variable name
+vX # placeholder in version numbers (vX.Y.Z)
+ersteVerzögerung # German name of a parameter in a sketch
+
+# Names from outside
+PostgreSQL # product
+ModSecurity # product
+SecResponseBodyAccess # directive of ModSecurity
+includeSubDomains # directive of the HSTS header
+HostConfig # field in the output of podman inspect
+RestartPolicy # field in the output of podman inspect
+ExitPlanMode # tool of Claude Code
+EnterPlanMode # tool of Claude Code
+CrossOriginProtection # type of net/http, the code only calls its constructor
+
+# Named because the project does not use them
+WithUnsafe # option of goldmark that lets raw HTML through
+requestSubmit # DOM method that proves nothing in tests
+safeHTML # template function that must not exist

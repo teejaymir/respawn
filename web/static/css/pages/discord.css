@@ -1,0 +1,431 @@
+/*
+ * Admin → Discord (package internal/discord): the checklist on top and the setup
+ * steps as numbered cards below. One column at every width – the steps are read
+ * top to bottom, and the forms stay narrow enough on wide screens inside .admin__main.
+ * Step 6 (roles) is a list of grid rows: three columns from 48rem, stacked below.
+ * At the end: the Discord section on Mein Konto and the card in the user management.
+ */
+
+/* ---------- Checklist ---------- */
+
+.discord-checklist {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.discord-checklist .card__title {
+  margin: 0;
+}
+
+.discord-checks__loading {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.discord-checks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Symbol on the left, text (and the intent button) on the right */
+.discord-check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.discord-check__symbol {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75em;
+  height: 1.75em;
+  border-radius: 50%;
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+  font-weight: 700;
+}
+
+.discord-check--ok .discord-check__symbol {
+  color: var(--color-success);
+}
+
+.discord-check--failed .discord-check__symbol {
+  color: var(--color-danger);
+}
+
+.discord-check--unknown .discord-check__symbol {
+  color: var(--color-warning);
+}
+
+/* Works, but not as intended (e.g. the mentioned role will not be notified) */
+.discord-check--warning .discord-check__symbol {
+  color: var(--color-warning);
+}
+
+.discord-check__body {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.discord-check__title {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* Not reached yet: the title steps back, so the open problems stand out */
+.discord-check--skipped .discord-check__title {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+/* Names from Discord can be long words without spaces */
+.discord-check__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.discord-check__action {
+  margin-top: var(--space-1);
+}
+
+/* ---------- Steps ---------- */
+
+.discord-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.discord-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.discord-step__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.discord-step__number {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.75em;
+  height: 1.75em;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  font-size: var(--text-sm);
+}
+
+.discord-step__text {
+  margin: 0;
+}
+
+/* Sub-heading inside a step (step 5: "Support-Tickets") */
+.discord-step__subtitle {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-base);
+}
+
+.discord-step__waiting {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.discord-step__missing {
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* A step whose precondition is missing: greyed out, only the hint is shown */
+.discord-step--disabled .discord-step__title {
+  color: var(--color-text-muted);
+}
+
+.discord-step--disabled .discord-step__number {
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+}
+
+/* ---------- Step 6: role mapping ---------- */
+
+.discord-roles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One Respawn role per row; on phones name, choice and notes stack */
+.discord-role,
+.discord-roles__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+}
+
+.discord-role + .discord-role {
+  border-top: 1px solid var(--color-border);
+}
+
+/* Column labels only make sense when the columns stand side by side */
+.discord-roles__head {
+  display: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.discord-role__name {
+  font-weight: 600;
+}
+
+.discord-role__choice,
+.discord-role__notes {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+}
+
+.discord-role__choice select {
+  width: 100%;
+}
+
+.discord-role.has-error select {
+  border-color: var(--color-danger);
+}
+
+/* Names from Discord can be long words without spaces */
+.discord-role__warning {
+  margin: 0;
+  color: var(--color-warning);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.discord-role__warning--danger {
+  color: var(--color-danger);
+}
+
+@media (min-width: 48rem) {
+  .discord-role,
+  .discord-roles__head {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr);
+    gap: var(--space-4);
+    align-items: start;
+  }
+
+  .discord-roles__head {
+    display: grid;
+    padding-block: 0 var(--space-1);
+  }
+}
+
+/* ---------- Discord link (Mein Konto, user management) ---------- */
+
+.discord-link__text,
+.discord-link__state {
+  margin: 0;
+}
+
+.discord-link__username {
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere; /* long names must not widen the card on a phone */
+}
+
+.discord-link__state {
+  font-size: var(--text-sm);
+}
+
+.discord-link__state--member {
+  color: var(--color-success);
+}
+
+.discord-link__state--missing {
+  color: var(--color-warning);
+}
+
+/* "Erneut verknüpfen" and "Verknüpfung lösen" side by side, below each other when narrow */
+.discord-link__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.discord-member .facts {
+  margin-block: 0 var(--space-4);
+}
+
+/* ---------- Sync card (after step 7) ---------- */
+
+.discord-sync__report {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.discord-sync__problems-title {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-base);
+}
+
+.discord-sync__problems {
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Server card in the public sidebar ---------- */
+
+/* Card above the sponsors (block discord_server_card) in Discord's own look: at the top either the
+   Discord logo (white or blurple) or the server's banner image, as an administrator chose – then
+   icon with name, the counts and the button. Everything stands centred: the card is narrow (the
+   sidebar) or, below 1100 px, very wide, and a left edge looked unbalanced in both. The colours are
+   Discord's (--color-discord-… in tokens.css). */
+.discord-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  background: var(--color-discord-surface);
+  border: 1px solid var(--color-discord-surface-dark);
+  border-radius: var(--radius-md);
+  color: var(--color-discord-text);
+}
+
+/* The logo (an SVG, white or blurple) stands centred directly on the card's grey; only spacing, no bar
+   of its own. The body below has its own top padding, which makes the gap between logo and server name. */
+.discord-card__brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4) var(--space-4) 0;
+}
+
+/* 1.5rem high (about 164 px wide) leaves air on both sides in the 15rem sidebar; max-width keeps it
+   inside a narrower card, where the SVG scales down without distortion. */
+.discord-card__logo {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: 1.5rem;
+}
+
+.discord-card__banner {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--color-discord-surface-dark);
+}
+
+.discord-card__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+/* Icon and name stay side by side and are centred as a pair */
+.discord-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.discord-card__icon {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius-lg);
+  object-fit: cover;
+}
+
+.discord-card__title {
+  margin: 0;
+  font-size: var(--text-base);
+  color: var(--color-discord-text);
+  text-align: center; /* a long name wraps next to the icon, each line centred */
+  overflow-wrap: anywhere;
+}
+
+.discord-card__counts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-discord-text-muted);
+}
+
+.discord-card__count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Dot in front of a count: green for "n online", grey for the members – as in Discord's invites */
+.discord-card__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+}
+
+.discord-card__dot--online {
+  background: var(--color-discord-online);
+}
+
+.discord-card__dot--members {
+  background: var(--color-discord-offline);
+}
+
+/* The button is blurple like Discord's own; it is a link or a submit button, both styled the same.
+   The colours sit here, not on .btn--primary, which would be the house violet. */
+.discord-card__button {
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+  background: var(--color-discord-blurple);
+  border-color: var(--color-discord-blurple);
+  color: var(--color-discord-button-text);
+}
+
+.discord-card__button:hover {
+  background: var(--color-discord-blurple-hover);
+  border-color: var(--color-discord-blurple-hover);
+  color: var(--color-discord-button-text);
+}
+
+/* Admin → Discord, card "Discord-Banner": status, facts and preview below the form, spaced like the
+   children of .discord-step */
+.discord-card-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+/* The preview is as wide as the real sidebar */
+.discord-card-status__preview {
+  max-width: var(--sidebar-width);
+}

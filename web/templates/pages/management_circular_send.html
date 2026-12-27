@@ -1,0 +1,71 @@
+{{/* GET /management/circulars/{id}/send – confirmation before a circular mail goes out.
+   Data: circulars.sendData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/management/circulars/{{.Circular.ID}}">Zurück zur Rundmail</a>
+    <header class="admin__header">
+      <h1 class="page-title">Rundmail senden</h1>
+    </header>
+
+    <article class="card">
+      <h2 class="card__title">{{.Circular.Subject}}</h2>
+      <div class="prose">{{.Circular.HTML}}</div>
+      <p class="field__hint">Bilder von anderen Websites kommen in der Mail als Link an, auch wenn sie hier als Bild erscheinen.</p>
+    </article>
+
+    {{with .News}}<p class="field__hint">{{if .Title}}Aus der News „{{.Title}}“{{else}}{{template "admin_circular_hidden_news" .}}{{end}}{{if .IsScheduled}} – geplant für {{formatDate .PublishedAt}}{{end}}.</p>{{end}}
+
+    {{template "admin_circular_sources" .Sources}}
+
+    <section class="card circular-recipients">
+      <h2 class="card__title">Beim Versand</h2>
+      <dl class="facts">
+        <div><dt>Konten</dt><dd>{{.Check.Total}}</dd></div>
+        <div><dt>Erreichbar</dt><dd>{{.Check.Reachable}}</dd></div>
+      </dl>
+      {{if .Check.Skipped}}
+      <p>Diese Konten bekommen nichts:</p>
+      {{template "admin_circular_reason_counts" .Check.Skipped}}
+      {{end}}
+
+      {{if .IsMailServerOff}}<p class="alert alert--error">Der Mailserver ist ausgeschaltet oder unvollständig (Admin → E-Mail).</p>{{end}}
+      {{if .IsPublicURLMissing}}<p class="alert alert--error">Die öffentliche Adresse fehlt (Admin → Darstellung) – ohne sie kann die Mail keine Links enthalten.</p>{{end}}
+      {{if .Check.IsTooLarge}}<p class="alert alert--error">Eine Rundmail kann höchstens {{.MaxRecipients}} Empfänger haben.</p>
+      {{else if not .Sources.Sources}}<p class="alert alert--error">Wähle erst Empfänger in der Rundmail.</p>
+      {{else if not .Check.Reachable}}<p class="alert alert--error">Derzeit ist niemand erreichbar.</p>{{end}}
+      {{if .IsImpersonating}}<p class="alert alert--info">Während einer Nutzer-Übernahme gesperrt.</p>{{end}}
+      {{if and .CanSchedule (not .CanSendNow)}}<p class="field__hint">Planen kannst du trotzdem: Wer die Mail bekommt, entscheidet sich erst beim Versand, und sie wartet, bis sie rausgehen kann.</p>{{end}}
+
+      {{$action := printf "/management/circulars/%d/send" .Circular.ID}}
+      <form class="form circular-send" action="{{$action}}" method="post" hx-post="{{$action}}" hx-disabled-elt="find button[type=submit]">
+        <input type="hidden" name="edit_count" value="{{.Circular.EditCount}}">
+        <fieldset class="circular-send__timing">
+          <legend>Zeitpunkt</legend>
+          <label class="checkbox"><input type="radio" name="timing" value="now"{{if not .CanSendNow}} disabled{{else if not .CanScheduleWithNews}} checked{{end}}><span>Jetzt senden</span></label>
+          <label class="checkbox"><input type="radio" name="timing" value="at"{{if not (or .CanSendNow .CanScheduleWithNews)}} checked{{end}}><span>Später senden</span></label>
+          {{if .CanScheduleWithNews}}
+          <label class="checkbox"><input type="radio" name="timing" value="with_news" checked><span>Mit der News ({{formatDate .News.PublishedAt}})</span></label>
+          {{end}}
+        </fieldset>
+        <div class="field circular-send__only-at">
+          <label for="circular-scheduled-at">Senden am</label>
+          <input id="circular-scheduled-at" type="datetime-local" name="scheduled_at" min="{{.ScheduleMinimum}}" max="{{.ScheduleMaximum}}">
+        </div>
+        <p class="field__hint">Jede Rundmail geht nur einmal raus und lässt sich danach weder ändern noch zurückholen. Eine geplante ist gesperrt, bis du die Planung aufhebst.</p>
+        <div class="form__actions">
+          <a class="btn btn--ghost" href="/management/circulars/{{.Circular.ID}}">Abbrechen</a>
+          <button class="btn btn--primary" type="submit"{{if not .CanSchedule}} disabled{{end}}>
+            <span class="circular-send__only-now">Jetzt an {{.Check.Reachable}} {{if eq .Check.Reachable 1}}Konto{{else}}Konten{{end}} senden</span>
+            <span class="circular-send__only-at">Versand planen</span>
+            {{if .CanScheduleWithNews}}<span class="circular-send__only-with-news">Mit der News planen</span>{{end}}
+          </button>
+        </div>
+      </form>
+    </section>
+    {{end}}
+  </section>
+</div>
+{{end}}

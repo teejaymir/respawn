@@ -1,0 +1,118 @@
+{{/* Messages of the event area (package events). */}}
+
+{{/* ---------- Permission ---------- */}}
+
+{{define "events.permission_group"}}Events{{end}}
+{{define "events.permission_manage_label"}}Events verwalten{{end}}
+{{define "events.permission_manage_description"}}Events anlegen, bearbeiten und löschen und sehen, wer angemeldet ist.{{end}}
+{{define "events.permission_check_in_label"}}Check-in-Kasse bedienen{{end}}
+{{define "events.permission_check_in_description"}}Am Einlass einchecken, auf bezahlt setzen, vor Ort anmelden und Name, Geburtsdatum und LAN-Card korrigieren.{{end}}
+
+{{/* ---------- Page titles ---------- */}}
+
+{{define "events.title"}}Events{{end}}
+{{define "events.admin_title"}}Events verwalten{{end}}
+{{define "events.new_title"}}Event anlegen{{end}}
+
+{{/* ---------- Form field errors ---------- */}}
+
+{{define "events.name_required"}}Bitte einen Namen angeben.{{end}}
+{{define "events.name_too_long"}}Der Name darf höchstens 200 Zeichen lang sein.{{end}}
+{{define "events.end_before_start"}}Das Ende muss nach dem Beginn liegen.{{end}}
+{{define "events.max_participants_invalid"}}Bitte eine Teilnehmerzahl von 1 bis 10000 angeben.{{end}}
+{{define "events.min_age_invalid"}}Bitte ein Mindestalter von 0 bis 99 angeben (0 = keins).{{end}}
+{{define "events.entry_fee_invalid"}}Bitte einen Eintritt von 0 bis 1000 € angeben, z. B. 25 oder 12,50.{{end}}
+{{define "events.max_tournament_tokens_invalid"}}Bitte 0 bis 1000 Tokens pro Person angeben.{{end}}
+{{define "events.registration_opens_at_invalid"}}Bitte einen gültigen Zeitpunkt angeben.{{end}}
+{{define "events.registration_opens_after_end"}}Die Anmeldung muss vor dem Ende des Events beginnen.{{end}}
+{{define "events.location_required_for_seating_plan"}}Bitte zuerst eine Location wählen.{{end}}
+{{define "events.seating_plan_wrong_location"}}Dieser Sitzplan gehört nicht zur gewählten Location.{{end}}
+{{define "events.visible_roles_too_many"}}Bitte höchstens {{.}} Rollen wählen.{{end}}
+{{define "events.visible_role_not_found"}}Eine der gewählten Rollen gibt es nicht mehr. Bitte die Auswahl prüfen.{{end}}
+{{define "events.seating_plan_has_reserved_seats"}}Für dieses Event sind Plätze reserviert oder gesperrt – den Sitzplan erst wechseln, wenn sie in der Platzvergabe aufgehoben sind.{{end}}
+{{define "events.seat_reservation_opens_at_invalid"}}Bitte einen gültigen Zeitpunkt angeben.{{end}}
+{{define "events.seat_reservation_closes_at_invalid"}}Bitte einen gültigen Zeitpunkt angeben.{{end}}
+{{define "events.seat_reservation_without_seating_plan"}}Die Platzwahl braucht einen Sitzplan.{{end}}
+{{define "events.seat_reservation_opens_after_end"}}Die Platzwahl muss vor dem Ende des Events beginnen.{{end}}
+{{define "events.seat_reservation_closes_without_opens"}}Bitte auch „Platzwahl ab“ angeben.{{end}}
+{{define "events.seat_reservation_closes_before_opens"}}Das Ende der Platzwahl muss nach ihrem Beginn liegen.{{end}}
+{{define "events.seat_reservation_closes_after_end"}}Die Platzwahl kann höchstens bis zum Ende des Events gehen.{{end}}
+
+{{/* ---------- Registering and withdrawing (public) ---------- */}}
+
+{{define "events.ended"}}Dieses Event ist vorbei – An- und Abmelden geht nicht mehr.{{end}}
+{{/* Data: formatted start of the registration */}}
+{{define "events.registration_not_open"}}Die Anmeldung beginnt am {{.}}.{{end}}
+{{/* Data: minimum age in years */}}
+{{define "events.too_young"}}Für dieses Event musst du zu Beginn mindestens {{.}} Jahre alt sein.{{end}}
+{{/* Data: event name */}}
+{{define "events.attended"}}Du bist für „{{.}}“ angemeldet.{{end}}
+{{define "events.already_paid"}}Du hast schon bezahlt – zum Abmelden wende dich bitte an die Orga.{{end}}
+{{define "events.payment_held"}}PayPal hat deine Zahlung schon erhalten oder prüft sie noch – zum Abmelden wende dich bitte an die Orga.{{end}}
+{{/* Data: event name */}}
+{{define "events.cancelled"}}Du bist von „{{.}}“ abgemeldet.{{end}}
+
+{{/* ---------- Management ---------- */}}
+
+{{/* Data: event name */}}
+{{define "events.created"}}Event „{{.}}“ angelegt.{{end}}
+{{/* Data: event name */}}
+{{define "events.deleted"}}Event „{{.}}“ gelöscht.{{end}}
+{{define "events.attendee_removed"}}Anmeldung entfernt.{{end}}
+{{/* Data: Nickname, Status (label) */}}
+{{define "events.attendee_registered_as"}}„{{.Nickname}}“ als {{.Status}} angemeldet.{{end}}
+{{/* Data: status label */}}
+{{define "events.status_changed"}}Status geändert: {{.}}.{{end}}
+{{/* Data: PaidCount, MaxParticipants */}}
+{{define "events.limit_exceeded"}}Gespeichert – Achtung: Teilnehmerlimit überschritten ({{.PaidCount}} / {{.MaxParticipants}} bezahlt).{{end}}
+{{/* Data: PaidCount, MaxParticipants – at the check-in desk, before registering or taking money */}}
+{{define "events.all_places_paid"}}Achtung: Alle Plätze sind bezahlt ({{.PaidCount}} / {{.MaxParticipants}}).{{end}}
+
+{{/* ---------- Additions to messages (Go puts a space in front) ---------- */}}
+
+{{define "events.orga_removed_from_tournaments_note"}}Orga aus Turnieren in der Anmeldephase entfernt (Tokens erstattet).{{end}}
+{{/* Data: seat label */}}
+{{define "events.seat_released_note"}}Platz {{.}} freigegeben.{{end}}
+{{define "events.team_data_removed_note"}}Anwesenheit und Schichten wurden entfernt.{{end}}
+{{define "events.tournament_entries_removed_note"}}Aus Turnieren in der Anmeldephase entfernt (Tokens erstattet).{{end}}
+{{define "events.payment_not_refunded_note"}}Achtung: Die Person hat per PayPal bezahlt. Die Zahlung wird nicht automatisch erstattet.{{end}}
+
+{{/* ---------- PayPal refund (POST /management/events/{id}/attendees/{userID}/refund) ---------- */}}
+
+{{/* Data: Amount (formatted, "25,00 €"), Nickname ("" after the account was deleted) */}}
+{{define "events.payment_refunded"}}{{.Amount}} an {{if .Nickname}}{{.Nickname}}{{else}}ein gelöschtes Konto{{end}} erstattet.{{end}}
+
+{{/* ---------- Errors ---------- */}}
+
+{{define "events.unknown_status"}}Unbekannter Status.{{end}}
+{{define "events.attendee_not_found"}}Diese Anmeldung gibt es nicht (mehr).{{end}}
+{{define "events.has_paid_attendees"}}Das Event hat bezahlte Teilnehmer und kann nicht gelöscht werden.{{end}}
+{{define "events.has_payments"}}Das Event hat PayPal-Zahlungen, die nicht erstattet sind. Bitte erst erstatten, dann löschen. Was schon direkt in PayPal erstattet ist, lässt sich in der Zahlungsliste mit „In PayPal erstattet“ eintragen.{{end}}
+
+{{/* ---------- Check-in desk ---------- */}}
+
+{{define "events.check_in_title"}}Check-in{{end}}
+{{/* Data: event name */}}
+{{define "events.check_in_event_title"}}Check-in: {{.}}{{end}}
+{{/* Data: nickname */}}
+{{define "events.checked_in"}}„{{.}}“ eingecheckt.{{end}}
+{{/* Data: Nickname, Time */}}
+{{define "events.already_checked_in"}}„{{.Nickname}}“ ist schon eingecheckt ({{.Time}}).{{end}}
+{{/* Data: nickname */}}
+{{define "events.check_in_undone"}}Check-in von „{{.}}“ zurückgenommen.{{end}}
+{{/* Data: nickname */}}
+{{define "events.check_in_marked_paid"}}„{{.}}“ als bezahlt eingetragen.{{end}}
+{{/* Data: nickname */}}
+{{define "events.check_in_registered"}}„{{.}}“ angemeldet.{{end}}
+{{/* Data: minimum age in years */}}
+{{define "events.under_min_age_note"}}Achtung: unter {{.}} Jahren.{{end}}
+{{define "events.check_in_event_ended"}}Dieses Event ist vorbei, die Kasse ist geschlossen. Anmeldungen ändert die Orga in der Teilnehmerliste unter Verwaltung → Events.{{end}}
+{{define "events.check_in_unpaid"}}Der Eintritt ist noch nicht bezahlt – bitte zuerst „Bezahlt“ wählen.{{end}}
+{{define "events.check_in_not_awaiting_payment"}}Der Status ist nicht mehr „angemeldet“ – bitte die Liste neu laden.{{end}}
+{{define "events.check_in_payment_pending"}}PayPal prüft noch eine Zahlung dieser Person – bitte nicht noch einmal kassieren.{{end}}
+{{define "events.check_in_already_registered"}}Diese Person ist schon angemeldet – bitte in der Liste suchen.{{end}}
+{{define "events.check_in_more_rights"}}Dieses Konto hat Rechte, die du nicht hast – hier kannst du es nicht ändern.{{end}}
+{{define "events.check_in_locked_during_impersonation"}}Während einer Nutzer-Übernahme lassen sich keine Angaben ändern.{{end}}
+{{/* Data: nickname */}}
+{{define "events.check_in_profile_saved"}}Angaben von „{{.}}“ gespeichert.{{end}}
+{{define "events.check_in_internal_note_saved"}}Interne Notiz zu „{{.}}“ gespeichert.{{end}}

@@ -1,0 +1,169 @@
+{{/* Fragments of Admin → Sicherheit (pages/admin_security.html, package internal/security). The
+   e-mail addresses in both tables are whatever somebody typed at a login or registration. */}}
+
+{{/* ---------- Active blocks ---------- */}}
+
+{{/* Table of the active blocks, or the empty state; expects the whole web.PageData (for .User.Can)
+   with a security.pageData in .Data */}}
+{{define "admin_security_blocks"}}
+{{$user := .User}}
+<section class="security-section" aria-labelledby="security-blocks-heading">
+  <h2 id="security-blocks-heading">Aktive Sperren</h2>
+  {{if .Data.Blocks}}
+  <div class="table-wrap">
+    {{/* No clickable rows: the account is not the object of the row */}}
+    <table class="table table--without-row-link">
+      <thead>
+        <tr>
+          <th>Sperre</th>
+          <th>Netz</th>
+          <th>E-Mail / Konto</th>
+          <th>Gesperrt bis</th>
+          <th class="table__actions"><span class="visually-hidden">Aktionen</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Data.Blocks}}
+        <tr class="table__row">
+          <td>
+            {{template "admin_security_limiter" .Limiter}}
+            <span class="table__secondary">{{.Count}} {{template "admin_security_limiter_unit" .Limiter}}{{if not .HasBeenRefused}}, noch niemand abgewiesen{{end}}</span>
+          </td>
+          <td class="security-table__network">{{if .ClientNetwork}}{{.ClientNetwork}}{{else}}<span class="text-muted">–</span>{{end}}</td>
+          <td class="security-table__input">
+            {{if .Email}}{{.Email}}{{end}}
+            {{if .Nickname}}<span{{if .Email}} class="table__secondary"{{end}}>Konto {{if $user.Can "users.view"}}<a class="table__link" href="/admin/users/{{.UserID}}">{{.Nickname}}</a>{{else}}{{.Nickname}}{{end}}</span>
+            {{else if not .Email}}<span class="text-muted">–</span>{{end}}
+          </td>
+          <td class="security-table__time">{{formatDate .BlockedUntil}}</td>
+          <td class="table__actions">
+            <form action="/admin/security/blocks/{{.ID}}/unblock" method="post" hx-post="/admin/security/blocks/{{.ID}}/unblock"
+                  hx-confirm="{{template "admin_security_unblock_question" .}}">
+              <button class="btn btn--small" type="submit">Entsperren</button>
+            </form>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{with .Data.HiddenBlockCount}}
+  <p class="alert alert--info" role="status">{{.}} weitere, ältere {{if eq . 1}}Sperre ist{{else}}Sperren sind{{end}} nicht aufgeführt.</p>
+  {{end}}
+  {{else}}
+  <p class="empty-state">Zurzeit ist niemand gesperrt.</p>
+  {{end}}
+</section>
+{{end}}
+
+{{/* Question before a block is lifted; expects a security.blockRow. What the block protects against
+   comes back with it, so the question says so. */}}
+{{define "admin_security_unblock_question"}}
+{{- if eq .Limiter "login_per_account"}}Sperre für „{{.Email}}“ im Netz {{.ClientNetwork}} aufheben? Von dort lassen sich dann sofort wieder Passwörter für diese Adresse probieren. Die Zählung für das ganze Netz bleibt bestehen.
+{{- else if eq .Limiter "login_per_network"}}Login-Sperre für das ganze Netz {{.ClientNetwork}} aufheben? Aus diesem Netz kamen sehr viele Fehlversuche – falls dort jemand Passwörter durchprobiert, kann er sofort weitermachen.
+{{- else if eq .Limiter "registration"}}Sperre für {{.ClientNetwork}} aufheben? Aus diesem Netz lassen sich dann sofort wieder Konten anlegen.
+{{- else if eq .Limiter "payment_lookup"}}Sperre für das Konto „{{.Nickname}}“ aufheben? Es kann dann sofort wieder Nicknames nachschlagen.
+{{- else if eq .Limiter "account_password"}}Sperre für das Konto „{{.Nickname}}“ aufheben? Wer dort angemeldet ist, kann dann sofort wieder das aktuelle Passwort probieren.
+{{- else if eq .Limiter "team_changes"}}Sperre für das Konto „{{.Nickname}}“ aufheben? Es kann dann sofort wieder Teams gründen, Teams beitreten und als Kapitän ändern, und die betroffenen Mitglieder bekommen dazu Nachrichten.
+{{- else}}Sperre für {{.ClientNetwork}} aufheben? Aus diesem Netz lassen sich dann sofort wieder Mails anfordern.
+{{- end -}}
+{{end}}
+
+{{/* ---------- Incidents ---------- */}}
+
+{{/* Table of the incidents with paging, or the empty state; expects security.incidentListData.
+   Also the HTMX answer of filter and paging. */}}
+{{define "admin_security_incidents"}}
+{{if .Incidents}}
+<div class="table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Zeit</th>
+        <th>Art</th>
+        <th>Netz</th>
+        <th>Betrifft</th>
+        <th>Einzelheiten</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Incidents}}
+      <tr class="table__row">
+        <td>{{formatDate .OccurredAt}}</td>
+        <td>
+          {{template "admin_security_kind" .Kind}}
+          {{if .IsBlock}}<span class="table__secondary">{{if .IsActive}}<span class="status status--off">aktiv</span>{{else}}<span class="status status--draft">beendet</span>{{end}}</span>{{end}}
+        </td>
+        <td class="security-table__network">{{if .ClientNetwork}}{{.ClientNetwork}}{{else}}<span class="text-muted">–</span>{{end}}</td>
+        <td class="security-table__input">
+          {{if .Subject}}{{.Subject}}{{end}}
+          {{if .Nickname}}<span{{if .Subject}} class="table__secondary"{{end}}>Konto {{.Nickname}}</span>
+          {{else if not .Subject}}<span class="text-muted">–</span>{{end}}
+        </td>
+        <td class="security-table__input">{{template "admin_security_detail" .}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{template "pagination" (paginationInto .Pagination "#security-incidents")}}
+{{else}}
+<p class="empty-state">Keine Vorfälle.</p>
+{{end}}
+{{end}}
+
+{{/* ---------- Words ---------- */}}
+
+{{/* Kind of an incident (constants Kind… in internal/security) */}}
+{{define "admin_security_kind"}}
+{{- if eq . "login_blocked"}}Anmeldung gesperrt
+{{- else if eq . "registration_blocked"}}Registrierung gesperrt
+{{- else if eq . "registration_bot_rejected"}}Bot bei der Registrierung abgewiesen
+{{- else if eq . "email_confirmation_blocked"}}Bestätigungsmail gesperrt
+{{- else if eq . "password_reset_blocked"}}Passwort vergessen gesperrt
+{{- else if eq . "payment_lookup_blocked"}}Nickname-Suche gesperrt
+{{- else if eq . "account_password_blocked"}}Passwortabfrage im Konto gesperrt
+{{- else if eq . "team_changes_blocked"}}Team-Änderungen gesperrt
+{{- else if eq . "csp_violation"}}CSP-Verstoß
+{{- else if eq . "unblocked"}}Entsperrt
+{{- else if eq . "suppressed"}}Weitere Vorfälle unterdrückt
+{{- else}}{{.}}{{end -}}
+{{end}}
+
+{{/* Limiter behind a block (constants Limiter… in internal/ratelimit) */}}
+{{define "admin_security_limiter"}}
+{{- if eq . "login_per_account"}}Anmeldung je E-Mail und Netz
+{{- else if eq . "login_per_network"}}Anmeldung je Netz
+{{- else if eq . "registration"}}Registrierung
+{{- else if eq . "email_confirmation"}}Bestätigungsmail anfordern
+{{- else if eq . "password_reset"}}Passwort vergessen
+{{- else if eq . "payment_lookup"}}Nickname-Suche beim Bezahlen
+{{- else if eq . "account_password"}}Passwortabfrage im Konto
+{{- else if eq . "team_changes"}}Team-Änderungen bei Turnieren
+{{- else}}{{.}}{{end -}}
+{{end}}
+
+{{/* What a limiter counts, after a number */}}
+{{define "admin_security_limiter_unit"}}
+{{- if or (eq . "login_per_account") (eq . "login_per_network") (eq . "account_password")}}Fehlversuche
+{{- else if eq . "registration"}}neue Konten
+{{- else if eq . "payment_lookup"}}Suchen
+{{- else if eq . "team_changes"}}Team-Änderungen
+{{- else}}Anfragen{{end -}}
+{{end}}
+
+{{/* Details of an incident; expects a security.incidentRow. The meaning of .Detail depends on the
+   kind (see the constants Kind…); an unknown code shows as it is. */}}
+{{define "admin_security_detail"}}
+{{- if eq .Kind "registration_bot_rejected"}}
+  {{- if eq .Detail "honeypot"}}verstecktes Feld ausgefüllt
+  {{- else if eq .Detail "too_fast"}}Formular zu schnell abgeschickt
+  {{- else if eq .Detail "stamp_missing"}}Formular-Stempel fehlt
+  {{- else if eq .Detail "stamp_expired"}}Formular zu lange offen
+  {{- else if eq .Detail "stamp_invalid"}}Formular-Stempel ungültig
+  {{- else}}{{.Detail}}{{end}}
+{{- else if eq .Kind "csp_violation"}}{{.Detail}}
+{{- else if eq .Kind "unblocked"}}{{template "admin_security_limiter" .Detail}}, entsperrt von {{if .UnblockedByNickname}}{{.UnblockedByNickname}}{{else}}einem gelöschten Konto{{end}}
+{{- else if eq .Kind "suppressed"}}{{.SuppressedCount}}-mal „{{template "admin_security_kind" .Detail}}“ über der Grenze je Stunde
+{{- else}}{{template "admin_security_limiter" .Detail}}{{end -}}
+{{end}}

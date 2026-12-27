@@ -1,0 +1,40 @@
+{{/* Messages of the mail server (package internal/mail): admin page, field errors, test mail. */}}
+
+{{define "mail.admin_title"}}E-Mail{{end}}
+
+{{/* ---------- Permission (Admin → Rollen & Rechte) ---------- */}}
+
+{{define "mail.permission_group"}}E-Mail{{end}}
+{{define "mail.permission_manage_label"}}Mailserver verwalten{{end}}
+{{define "mail.permission_manage_description"}}Einstellungen des Mailservers und verschickte Mails ansehen und Testmails senden. Ändern dürfen die Einstellungen nur Administratoren.{{end}}
+
+{{/* ---------- Saving ---------- */}}
+
+{{define "mail.settings_saved"}}E-Mail-Einstellungen gespeichert.{{end}}
+{{define "mail.host_required"}}Bitte den Mailserver angeben.{{end}}
+{{define "mail.host_invalid"}}Bitte einen gültigen Hostnamen oder eine IP-Adresse angeben (ohne Port und Leerzeichen).{{end}}
+{{define "mail.port_invalid"}}Bitte einen Port von 1 bis 65535 angeben.{{end}}
+{{define "mail.encryption_invalid"}}Bitte eine Verschlüsselung auswählen.{{end}}
+{{define "mail.password_required"}}Mit Benutzername braucht es auch ein Passwort.{{end}}
+{{define "mail.from_address_required"}}Bitte die Absender-Adresse angeben.{{end}}
+{{define "mail.address_invalid"}}Bitte eine gültige E-Mail-Adresse angeben, z. B. respawn@example.org.{{end}}
+{{define "mail.line_break"}}Zeilenumbrüche sind hier nicht erlaubt.{{end}}
+{{define "mail.secret_key_missing"}}APP_SECRET_KEY ist nicht gesetzt – das Passwort kann nicht gespeichert werden.{{end}}
+{{define "mail.too_long"}}Höchstens {{.}} Zeichen erlaubt.{{end}}
+
+{{/* ---------- Test mail ---------- */}}
+
+{{define "mail.test_sent"}}Testmail an {{.}} gesendet.{{end}}
+{{define "mail.test_failed"}}Testmail konnte nicht gesendet werden: {{.}}{{end}}
+
+{{/* ---------- Errors of sending (DescribeError) ---------- */}}
+
+{{define "mail.error_not_configured"}}Der Mailserver ist nicht vollständig eingerichtet (Server und Absender-Adresse fehlen).{{end}}
+{{define "mail.error_invalid_message"}}Die Nachricht enthält eine ungültige Adresse oder einen Zeilenumbruch in einer Kopfzeile.{{end}}
+{{define "mail.error_connection"}}Der Mailserver ist nicht erreichbar. Server und Port prüfen.{{end}}
+{{define "mail.error_starttls"}}Der Mailserver bietet kein STARTTLS an. Ohne Verschlüsselung wird nichts gesendet.{{end}}
+{{define "mail.error_tls"}}Die verschlüsselte Verbindung kam nicht zustande (Zertifikat oder Verschlüsselung prüfen).{{end}}
+{{define "mail.error_authentication"}}Der Mailserver lehnt Benutzername oder Passwort ab.{{end}}
+{{define "mail.error_rejected"}}Der Mailserver lehnt Absender oder Empfänger ab.{{end}}
+{{define "mail.error_timeout"}}Der Mailserver antwortet nicht rechtzeitig.{{end}}
+{{define "mail.error_delivery"}}Der Mailserver hat die Nachricht nicht angenommen.{{end}}

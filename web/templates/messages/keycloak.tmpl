@@ -1,0 +1,51 @@
+{{/* Messages of the Keycloak connection (package internal/keycloak): admin page, field errors, connection report. */}}
+
+{{define "keycloak.admin_title"}}Keycloak{{end}}
+
+{{/* ---------- Permission (Admin → Rollen & Rechte) ---------- */}}
+
+{{define "keycloak.permission_group"}}Keycloak{{end}}
+{{define "keycloak.permission_manage_label"}}Keycloak-Anbindung verwalten{{end}}
+{{define "keycloak.permission_manage_description"}}Einstellungen der Keycloak-Anbindung ansehen, die Verbindung testen und Konten abgleichen. Einstellungen ändern und Nutzer übertragen dürfen nur Administratoren.{{end}}
+
+{{/* ---------- Saving ---------- */}}
+
+{{define "keycloak.settings_saved"}}Keycloak-Einstellungen gespeichert.{{end}}
+{{define "keycloak.issuer_url_required"}}Bitte die Issuer-URL angeben.{{end}}
+{{define "keycloak.url_invalid"}}Bitte eine gültige Adresse mit http:// oder https:// angeben, ohne Parameter und Anker.{{end}}
+{{define "keycloak.client_id_required"}}Bitte die Client-ID angeben.{{end}}
+{{define "keycloak.client_secret_required"}}Bitte das Client-Secret angeben.{{end}}
+{{define "keycloak.secret_key_missing"}}APP_SECRET_KEY ist nicht gesetzt – das Client-Secret kann nicht gespeichert werden.{{end}}
+{{define "keycloak.group_parent_name_required"}}Bitte einen Namen für die Obergruppe angeben.{{end}}
+{{define "keycloak.group_parent_name_invalid"}}Der Name darf keinen Schrägstrich enthalten.{{end}}
+{{define "keycloak.too_long"}}Höchstens {{.}} Zeichen erlaubt.{{end}}
+
+{{/* ---------- Connection report ---------- */}}
+
+{{define "keycloak.step_discovery"}}Realm gefunden{{end}}
+{{define "keycloak.step_service_account"}}Service-Account{{end}}
+{{define "keycloak.step_users"}}Nutzer lesen{{end}}
+{{define "keycloak.report_not_configured"}}Die Anbindung ist nicht eingerichtet (ausgeschaltet oder unvollständig).{{end}}
+{{define "keycloak.report_unreachable"}}Keycloak ist nicht erreichbar oder antwortet unerwartet. Details stehen im Log.{{end}}
+{{define "keycloak.report_issuer_ok"}}Issuer bestätigt: {{.}}{{end}}
+{{define "keycloak.report_issuer_mismatch"}}Keycloak meldet den Issuer „{{.Actual}}“, eingetragen ist „{{.Expected}}“. Die Issuer-URL oder der Hostname von Keycloak (KC_HOSTNAME) stimmt nicht.{{end}}
+{{define "keycloak.report_service_account_ok"}}Token für den Service-Account erhalten.{{end}}
+{{define "keycloak.report_service_account_failed"}}Kein Token erhalten. Client-ID und Secret prüfen und „Service accounts roles“ am Client einschalten.{{end}}
+{{define "keycloak.report_forbidden"}}Keycloak verweigert den Zugriff. Dem Service-Account fehlen die Rollen view-users, query-users und manage-users aus realm-management.{{end}}
+{{define "keycloak.report_users"}}{{.}} Nutzer im Realm.{{end}}
+
+{{/* ---------- Transfer of users ---------- */}}
+
+{{define "keycloak.transfer_reason_unverified"}}E-Mail-Adresse in Keycloak nicht bestätigt{{end}}
+{{define "keycloak.transfer_reason_unconfirmed"}}E-Mail-Adresse in Respawn nicht bestätigt{{end}}
+{{define "keycloak.transfer_reason_subject_taken"}}Keycloak-Konto ist schon mit einem anderen Konto verknüpft{{end}}
+{{define "keycloak.transfer_reason_email_taken"}}E-Mail-Adresse gehört inzwischen einem anderen Konto{{end}}
+{{define "keycloak.transfer_reason_subject_differs"}}Konto ist bereits mit einem anderen Keycloak-Nutzer verknüpft{{end}}
+{{define "keycloak.transfer_reason_locked"}}Konto ist gesperrt – es bekommt sein Keycloak-Konto beim Entsperren{{end}}
+{{define "keycloak.transfer_reason_email_changed"}}E-Mail-Adresse wurde gerade geändert – bitte noch einmal starten{{end}}
+{{define "keycloak.transfer_reason_name_refused"}}Keycloak nimmt den Namen nicht an, zum Beispiel wegen einer Klammer{{end}}
+{{define "keycloak.transfer_reason_failed"}}Fehler, Details stehen im Log{{end}}
+{{define "keycloak.transfer_unavailable"}}Die Übertragung ist nicht möglich: Keycloak ist nicht erreichbar oder die Anbindung nicht eingerichtet.{{end}}
+{{define "keycloak.transfer_done"}}Übertragung abgeschlossen: {{.Created}} angelegt, {{.Linked}} verknüpft, {{.Skipped}} übersprungen, {{.Failed}} fehlgeschlagen.{{end}}
+{{define "keycloak.import_done"}}Übernahme abgeschlossen: {{.Created}} angelegt, {{.Linked}} verknüpft, {{.Skipped}} übersprungen, {{.Failed}} fehlgeschlagen, {{.WithoutAccount}} ohne Respawn-Konto.{{end}}
+{{define "keycloak.copies_cleared"}}Lokale Passwort-Kopien: {{.Cleared}} gelöscht, {{.Kept}} behalten, {{.Failed}} fehlgeschlagen.{{end}}

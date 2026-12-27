@@ -1,0 +1,38 @@
+{{/* GET /admin/settings/push – Web-Push: settings, keys, last error and test message. Data: webpush.pageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <header class="admin__header">
+      <h1 class="page-title">Web-Push</h1>
+    </header>
+
+    {{if not .HasSecretKey}}
+    <p class="alert alert--info" role="status">
+      Die Umgebungsvariable <code>APP_SECRET_KEY</code> ist nicht gesetzt. Ohne sie kann Respawn den privaten
+      Schlüssel für Push nicht speichern und Web-Push nicht einschalten. Zuerst in der <code>.env</code> eintragen
+      (<code>openssl rand -hex 32</code>) und die App neu starten.
+    </p>
+    {{end}}
+    {{/* Not the shared secret_unreadable_alert: a key pair cannot be typed in again, it is made new */}}
+    {{if .IsSecretUnreadable}}
+    <p class="alert alert--error" role="alert">
+      Der gespeicherte private Schlüssel lässt sich nicht entschlüsseln – vermutlich wurde <code>APP_SECRET_KEY</code>
+      geändert. Push ist solange aus. Bitte unten neue Schlüssel erzeugen; dabei werden alle Geräte entfernt.
+    </p>
+    {{end}}
+
+    <p>Mit Web-Push schickt Respawn Benachrichtigungen als Mitteilung aufs Handy oder in den Browser – auch wenn die
+      Seite gerade nicht offen ist. Jedes Mitglied fügt seine Geräte unter Mein Konto → Benachrichtigungen hinzu.
+      Push braucht <strong>HTTPS</strong> (außer auf <code>localhost</code>) und <strong>Internet</strong> auf dem Server und auf den
+      Geräten: Die Nachrichten laufen über die Push-Dienste von Google, Mozilla, Apple und Microsoft. Was verschickt wurde
+      und was nicht, zeigt die Seite <a href="/admin/settings/push/messages">Push-Nachrichten</a>.</p>
+
+    {{template "push_settings_form" .}}
+    {{template "push_test_card" .}}
+    {{template "push_keys_card" .}}
+    {{end}}
+  </section>
+</div>
+{{end}}

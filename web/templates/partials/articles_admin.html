@@ -1,0 +1,134 @@
+{{/* Fragments of the article management. */}}
+
+{{/* Article form (articles.formData); replaced via HTMX after saving.
+   Layout like the news editor: title and text on top, status and address below. The button is
+   locked while the form is on its way, like there. */}}
+{{define "admin_article_form"}}
+{{$action := "/admin/articles"}}{{if not .IsNew}}{{$action = printf "/admin/articles/%d" .Article.ID}}{{end}}
+<form id="article-editor" class="content-editor" action="{{$action}}" method="post" autocomplete="off"
+      hx-post="{{$action}}" hx-target="this" hx-swap="outerHTML"
+      hx-disabled-elt="find button[type=submit]">
+  {{if not .IsNew}}{{template "form_version" .FormVersion}}{{end}}
+  <div class="card form content-editor__main">
+    <div class="field{{if .Errors.title}} has-error{{end}}">
+      <label for="article-title">Titel</label>
+      <input id="article-title" class="content-editor__title" name="title" type="text" maxlength="200" required
+             value="{{.Values.Title}}" placeholder="z. B. Impressum">
+      {{with .Errors.title}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+
+    <div class="field{{if .Errors.body}} has-error{{end}}">
+      <label for="{{.Editor.ID}}">Text</label>
+      {{template "markdown_editor" .Editor}}
+      {{with .Errors.body}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </div>
+
+  <aside class="card form content-editor__side">
+    <h2 class="card__title">Veröffentlichung</h2>
+
+        {{/* Bar: settings on the left, buttons on the right (top-aligned) */}}
+    <div class="publish-bar">
+    <div class="publish-bar__options">
+    <fieldset class="segmented">
+      <legend class="visually-hidden">Status</legend>
+      <label><input type="radio" name="status" value="draft"{{if not .Values.IsPublished}} checked{{end}}><span>Entwurf</span></label>
+      <label><input type="radio" name="status" value="published"{{if .Values.IsPublished}} checked{{end}}><span>Veröffentlicht</span></label>
+    </fieldset>
+
+        {{/* Where the article is linked – only effective while it is published
+       (faded out via CSS for "Entwurf"). */}}
+    <div class="placement-choice">
+      <fieldset class="segmented" title="Verlinkung – wirkt nur bei veröffentlichten Artikeln">
+        <legend class="visually-hidden">Verlinkung</legend>
+        <label><input type="radio" name="placement" value="none"{{if eq .Values.Placement "none"}} checked{{end}}><span>Nicht verlinkt</span></label>
+        <label><input type="radio" name="placement" value="footer"{{if eq .Values.Placement "footer"}} checked{{end}}><span>Fußleiste</span></label>
+        <label><input type="radio" name="placement" value="info_menu"{{if eq .Values.Placement "info_menu"}} checked{{end}}><span>Menü „Infos“</span></label>
+      </fieldset>
+      {{with .Errors.placement}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+
+    <div class="field{{if .Errors.slug}} has-error{{end}}">
+            {{/* Label only for screen readers – the prefix /articles/ explains the field */}}
+      <label class="visually-hidden" for="article-slug">Adresse</label>
+      <div class="slug-field">
+        <span class="slug-field__prefix">/articles/</span>
+        <input id="article-slug" name="slug" type="text" maxlength="80" value="{{.Values.Slug}}"
+               placeholder="wird aus dem Titel gebildet" autocomplete="off">
+      </div>
+      <p class="field__hint">Kleinbuchstaben, Ziffern, Bindestriche. Ändern bricht bestehende Links.</p>
+      {{with .Errors.slug}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    </div>
+
+    <div class="publish-bar__actions">
+      {{if not .IsNew}}
+      <a class="btn btn--ghost" href="{{.Article.URL}}" target="_blank" rel="noopener">
+        {{if .Article.IsPublished}}Auf der Seite ansehen{{else}}Vorschau ansehen{{end}}
+      </a>
+      {{end}}
+      <button class="btn btn--primary" type="submit">{{if .IsNew}}Anlegen{{else}}Speichern{{end}}</button>
+    </div>
+    </div>
+
+    {{if not .IsNew}}
+    <dl class="facts facts--stacked">
+      <div><dt>Zuletzt aktualisiert</dt><dd>{{formatDate .Article.UpdatedAt}}{{with .Article.UpdatedByName}} von {{.}}{{end}}</dd></div>
+      <div><dt>Angelegt</dt><dd>{{formatDate .Article.CreatedAt}}</dd></div>
+    </dl>
+    {{end}}
+  </aside>
+</form>
+{{end}}
+
+{{/* Article list in Admin → Artikel (data: []articles.Article in their order). Sortable via
+   drag & drop on the handle (app.js, data-sortable, vertical) or with the arrow buttons; both
+   answer with this fragment again. The arrow buttons are real forms, so they also work without
+   JavaScript (the server then redirects back to the list). */}}
+{{define "articles_admin_list"}}
+<div id="article-list">
+  {{if .}}
+  {{$lastIndex := len . | add -1}}
+  <div class="table-wrap">
+    <table class="table article-table">
+      <thead>
+        <tr>
+          <th><span class="visually-hidden">Reihenfolge</span></th>
+          <th>Titel</th>
+          <th>Adresse</th>
+          <th>Status</th>
+          <th>Verlinkung</th>
+          <th>Zuletzt aktualisiert</th>
+          <th><span class="visually-hidden">Aktionen</span></th>
+        </tr>
+      </thead>
+      <tbody data-sortable data-sort-axis="vertical" data-sort-url="/admin/articles/order" data-sort-target="#article-list">
+        {{range $i, $article := .}}
+        <tr class="article-row" data-sort-id="{{.ID}}">
+          <td class="article-row__order">
+            <span class="sort-handle" draggable="true" title="Ziehen zum Sortieren" aria-hidden="true">⠿</span>
+            <form class="article-row__move" method="post" action="/admin/articles/{{.ID}}/move?direction=up"
+                  hx-post="/admin/articles/{{.ID}}/move?direction=up" hx-target="#article-list" hx-swap="outerHTML">
+              <button class="btn btn--small btn--ghost" type="submit" title="Nach oben" aria-label="„{{.Title}}“ nach oben"{{if eq $i 0}} disabled{{end}}>↑</button>
+            </form>
+            <form class="article-row__move" method="post" action="/admin/articles/{{.ID}}/move?direction=down"
+                  hx-post="/admin/articles/{{.ID}}/move?direction=down" hx-target="#article-list" hx-swap="outerHTML">
+              <button class="btn btn--small btn--ghost" type="submit" title="Nach unten" aria-label="„{{.Title}}“ nach unten"{{if eq $i $lastIndex}} disabled{{end}}>↓</button>
+            </form>
+          </td>
+          <td><a class="table__link" href="/admin/articles/{{.ID}}">{{.Title}}</a></td>
+          <td class="mono"><a href="{{.URL}}" title="Auf der Seite ansehen">{{.URL}}</a></td>
+          <td>{{if .IsPublished}}<span class="status status--ok">Veröffentlicht</span>{{else}}<span class="status status--draft">Entwurf</span>{{end}}</td>
+          <td>{{if eq .Placement "none"}}<span class="text-muted">–</span>{{else}}{{.PlacementLabel}}{{end}}</td>
+          <td>{{formatDate .UpdatedAt}}{{with .UpdatedByName}}<span class="table__secondary">von {{.}}</span>{{end}}</td>
+          <td class="table__actions"><a class="btn btn--small" href="/admin/articles/{{.ID}}">Bearbeiten</a></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="empty-state">Noch keine Artikel vorhanden.</p>
+  {{end}}
+</div>
+{{end}}

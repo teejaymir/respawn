@@ -1,0 +1,136 @@
+{{/* Fragments of the admin page "E-Mail" (package internal/mail). The password is never rendered,
+   not even masked – the page only says whether one is stored. */}}
+
+{{/* ---------- Settings ---------- */}}
+
+{{/* Settings form (mail.pageData). On validation errors HTMX replaces just the form (status 200),
+   after saving the page is reloaded. */}}
+{{define "mail_settings_form"}}
+<form id="mail-form" class="card form" action="/admin/settings/mail" method="post"
+      hx-post="/admin/settings/mail" hx-target="this" hx-swap="outerHTML">
+  {{/* Read-only for everybody but administrators (the server refuses the save with 403) */}}
+  {{if not .CanChangeSettings}}{{template "administrators_only_notice" "Die Einstellungen"}}{{end}}
+  <fieldset class="form__section"{{if not .CanChangeSettings}} disabled{{end}}>
+  <label class="checkbox">
+    <input type="checkbox" name="is_enabled"{{if .Values.IsEnabled}} checked{{end}}>
+    <span>Mailserver aktiv</span>
+  </label>
+  <p class="field__hint">Erst wenn er aktiv ist, verschickt Respawn Mails. Die Testmail geht auch vorher.</p>
+
+  <div class="field{{if .Errors.host}} has-error{{end}}">
+    <label for="mail-host">Server</label>
+    <input id="mail-host" name="host" type="text" maxlength="253" value="{{.Values.Host}}"
+           placeholder="smtp.example.org" autocomplete="off">
+    {{with .Errors.host}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <div class="field{{if .Errors.port}} has-error{{end}}">
+    <label for="mail-port">Port</label>
+    <input id="mail-port" name="port" type="number" min="1" max="65535" value="{{.Values.Port}}" placeholder="587">
+    <p class="field__hint">Üblich: 587 mit STARTTLS, 465 mit SSL/TLS, 25 ohne Verschlüsselung.</p>
+    {{with .Errors.port}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <div class="field{{if .Errors.encryption}} has-error{{end}}">
+    <label for="mail-encryption">Verschlüsselung</label>
+    <select id="mail-encryption" name="encryption">
+      <option value="starttls"{{if eq .Values.Encryption "starttls"}} selected{{end}}>STARTTLS (Pflicht)</option>
+      <option value="tls"{{if eq .Values.Encryption "tls"}} selected{{end}}>SSL/TLS</option>
+      <option value="none"{{if eq .Values.Encryption "none"}} selected{{end}}>Keine</option>
+    </select>
+    <p class="field__hint">Bei STARTTLS sendet Respawn nichts, wenn der Server keine Verschlüsselung anbietet.
+      „Keine“ nur für einen Server im eigenen Netz: Benutzername und Passwort gehen dann unverschlüsselt hinüber.</p>
+    {{with .Errors.encryption}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <div class="field{{if .Errors.username}} has-error{{end}}">
+    <label for="mail-username">Benutzername <span class="optional">optional</span></label>
+    <input id="mail-username" name="username" type="text" maxlength="254" value="{{.Values.Username}}" autocomplete="off">
+    <p class="field__hint">Leer lassen, wenn der Server ohne Anmeldung annimmt.</p>
+    {{with .Errors.username}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <div class="field{{if .Errors.password}} has-error{{end}}">
+    <label for="mail-password">Passwort</label>
+    <input id="mail-password" name="password" type="password" maxlength="500" value="" autocomplete="new-password">
+    <p class="field__hint">{{if .HasPassword}}gespeichert – leer lassen, um es zu behalten; nach einer Änderung von Server, Port oder Verschlüsselung neu eingeben{{else}}nicht gespeichert{{end}}</p>
+    {{with .Errors.password}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+  {{if .HasPassword}}
+  <label class="checkbox">
+    <input type="checkbox" name="should_remove_password"{{if .Values.ShouldRemovePassword}} checked{{end}}>
+    <span>Gespeichertes Passwort entfernen</span>
+  </label>
+  {{end}}
+
+  <div class="field{{if .Errors.from_address}} has-error{{end}}">
+    <label for="mail-from-address">Absender-Adresse</label>
+    <input id="mail-from-address" name="from_address" type="email" maxlength="254" value="{{.Values.FromAddress}}"
+           placeholder="respawn@example.org" autocomplete="off">
+    {{with .Errors.from_address}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <div class="field{{if .Errors.from_name}} has-error{{end}}">
+    <label for="mail-from-name">Absender-Name <span class="optional">optional</span></label>
+    <input id="mail-from-name" name="from_name" type="text" maxlength="100" value="{{.Values.FromName}}"
+           placeholder="Respawn" autocomplete="off">
+    {{with .Errors.from_name}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <div class="field{{if .Errors.reply_to_address}} has-error{{end}}">
+    <label for="mail-reply-to-address">Antwort an <span class="optional">optional</span></label>
+    <input id="mail-reply-to-address" name="reply_to_address" type="email" maxlength="254" value="{{.Values.ReplyToAddress}}"
+           placeholder="orga@example.org" autocomplete="off">
+    <p class="field__hint">Wohin Antworten auf Mails gehen. Leer: an die Absender-Adresse.</p>
+    {{with .Errors.reply_to_address}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <label class="checkbox">
+    <input type="checkbox" name="requires_registration_confirmation"{{if .Values.RequiresRegistrationConfirmation}} checked{{end}}>
+    <span>Neue Konten müssen ihre E-Mail-Adresse bestätigen</span>
+  </label>
+  <p class="field__hint">Gilt nur, solange der Mailserver aktiv ist: Wer sich registriert, kann sich erst nach dem Klick
+    auf den Link in der Bestätigungsmail anmelden.</p>
+  </fieldset>
+
+  {{if .CanChangeSettings}}
+  <div class="form__actions">
+    <button class="btn btn--primary" type="submit">Speichern</button>
+  </div>
+  {{end}}
+</form>
+{{end}}
+
+{{/* ---------- Test mail and last error ---------- */}}
+
+{{/* Card with the test mail button and the status (mail.pageData). */}}
+{{define "mail_test_card"}}
+<section class="card connection-test">
+  <h2 class="card__title">Testmail</h2>
+  <form class="form" action="/admin/settings/mail/test" method="post" hx-post="/admin/settings/mail/test"
+        hx-target="#mail-status" hx-swap="outerHTML" hx-disabled-elt="find button">
+    <p class="field__hint">Gesendet wird mit den gespeicherten Einstellungen an {{.RecipientAddress}}.</p>
+    <div class="form__actions">
+      <button class="btn" type="submit"{{if not .IsComplete}} disabled{{end}}>Testmail an mich senden</button>
+    </div>
+  </form>
+  {{template "mail_status" .}}
+</section>
+{{end}}
+
+{{/* Status of the mail server: switched on or off and the last error (mail.pageData). The wrapper
+   is always rendered so that HTMX finds its target after a test mail. */}}
+{{define "mail_status"}}
+<div id="mail-status" class="connection-status">
+  <p>
+    {{if .IsUsable}}<span class="status status--ok">Aktiv</span>
+    {{else if .IsComplete}}<span class="status status--off">Ausgeschaltet</span>
+    {{else}}<span class="status status--off">Nicht eingerichtet</span>{{end}}
+  </p>
+  {{if .LastError.IsSet}}
+  {{template "connection_last_error" .LastError}}
+  {{else}}
+  <p class="connection-status__ok">Kein Fehler seit dem letzten erfolgreichen Versand.</p>
+  {{end}}
+</div>
+{{end}}

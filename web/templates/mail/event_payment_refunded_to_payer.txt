@@ -1,0 +1,13 @@
+{{/* Notification mail: the orga refunded the share of somebody the recipient paid for
+   (internal/notifications, kind event_payment_refunded_to_payer), subject and plain text.
+   Data: notifications.EventPaymentEmailData. PaidAmount is only set if less than that went back. */}}
+{{define "subject"}}Erstattung an dich: {{.Data.Event}}{{end}}
+{{define "content"}}Hallo,
+
+{{if .Data.PaidAmount}}vom Eintritt{{else}}der Eintritt{{end}} von {{if .Data.Participant}}{{.Data.Participant}}{{else}}einer Person, für die du bezahlt hast,{{end}} über {{if .Data.PaidAmount}}{{.Data.PaidAmount}} für das Event „{{.Data.Event}}“ hat die Orga {{.Data.Amount}} erstattet{{else}}{{.Data.Amount}} für das Event „{{.Data.Event}}“ wurde von der Orga erstattet{{end}}. Das Geld geht an dein PayPal-Konto zurück.
+
+Wann: {{.Data.Period}}
+Betrag: {{.Data.Amount}}{{with .Data.PaidAmount}} von {{.}}{{end}}
+{{if .Data.Participant}}Erstattet für: {{.Data.Participant}}
+{{end}}
+Zum Event: {{.Data.Link}}{{end}}

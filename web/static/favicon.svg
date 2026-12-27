@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Default favicon: circular arrow in violet (symbol of "respawn"), without background.
+       An open ring as a stroke plus a filled arrow head. Heavy stroke so it stays recognisable at 16 × 16 px.
+       The colour is the brand violet lightened: the dark brand violet (#4706b0) would vanish on a dark
+       browser tab bar; this one has a contrast of 4.6:1 on white and 3.5:1 on dark grey.
+       Fallback for devices without SVG favicons: favicon.png (192 × 192, same shapes). -->
+  <path d="M51.5 21.5A22 22 0 1 0 54 32" fill="none" stroke="#8a4dff" stroke-width="9" stroke-linecap="round"/>
+  <path d="M61 6L60 30L37 26Z" fill="#8a4dff" stroke="#8a4dff" stroke-width="2" stroke-linejoin="round"/>
+</svg>

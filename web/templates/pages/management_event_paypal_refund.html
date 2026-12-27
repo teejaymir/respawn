@@ -1,0 +1,17 @@
+{{/* GET /management/events/{id}/payments/{paymentID}/paypal-refund – what PayPal says about the refunds of a payment, and
+   the form to record it. The card is the fragment admin_paypal_refund_form (partials/payments_admin.html).
+   Data: events.payPalRefundPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="{{.ListURL}}">PayPal-Zahlungen</a>
+    <header class="admin__header">
+      <h1 class="page-title">In PayPal erstattet</h1>
+    </header>
+    {{template "admin_paypal_refund_form" .Form}}
+    {{end}}
+  </section>
+</div>
+{{end}}

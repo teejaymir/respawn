@@ -1,0 +1,8 @@
+{{/* Notification mail: the recipient became captain of the team (internal/notifications, kind tournament_captain_assigned),
+   subject and plain text. Data: notifications.TeamChangeEmailData. */}}
+{{define "subject"}}Du bist jetzt Kapitän von {{.Data.Team}}{{end}}
+{{define "content"}}Hallo,
+
+du bist jetzt Kapitän von „{{.Data.Team}}“ im Turnier „{{.Data.Tournament}}“. Du meldest die Ergebnisse und siehst das Team-Passwort.
+
+Zum Turnier: {{.Data.Link}}{{end}}

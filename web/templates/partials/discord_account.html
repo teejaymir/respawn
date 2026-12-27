@@ -1,0 +1,69 @@
+{{/* Discord link of an account (package internal/discord, account.go): the section on "Mein Konto"
+   and the card in the user management. Names come from Discord and are inputs – they only appear
+   through html/template. The connect form is a plain POST without HTMX: the answer redirects the
+   whole browser to Discord. */}}
+
+{{/* ---------- Mein Konto ---------- */}}
+
+{{/* Section "Discord" on the account page; expects discord.AccountSection. */}}
+{{define "discord_account_section"}}
+<section id="discord-section" class="card form discord-link">
+  <h2 class="form__title">Discord</h2>
+  {{if .IsLinked}}
+  <p class="discord-link__text">Verknüpft mit <strong>{{.Link.ShownName}}</strong> <span class="discord-link__username">(@{{.Link.Username}})</span></p>
+  {{if .Link.IsGuildMember}}
+  <p class="discord-link__state discord-link__state--member">Du bist auf dem Discord-Server.</p>
+  {{else}}
+  <p class="discord-link__state discord-link__state--missing">Du bist nicht auf dem Discord-Server. „Erneut verknüpfen“ holt dich wieder dazu.</p>
+  {{end}}
+  {{if .Link.HasBlockedDirectMessages}}
+  <p class="alert alert--info">Discord stellt dir keine Direktnachrichten vom Bot zu. Erlaube in Discord unter Privatsphäre-Einstellungen des Servers Direktnachrichten von Servermitgliedern.</p>
+  {{end}}
+  {{if .IsImpersonating}}
+  <p class="alert alert--info">Verknüpfen und Lösen sind während einer Übernahme gesperrt.</p>
+  {{else}}
+  <div class="discord-link__actions">
+    <form action="/account/discord/connect" method="post">
+      <button class="btn" type="submit">Erneut verknüpfen</button>
+    </form>
+    <form action="/account/discord/unlink" method="post" hx-post="/account/discord/unlink"
+          hx-confirm="Verknüpfung mit Discord wirklich lösen?">
+      <button class="btn btn--danger" type="submit">Verknüpfung lösen</button>
+    </form>
+  </div>
+  {{end}}
+  {{else}}
+  <p class="discord-link__text">Verknüpfe dein Konto mit Discord: Du kommst automatisch auf unseren Discord-Server und kannst dir Benachrichtigungen zu Turnieren und Support-Tickets schicken lassen.</p>
+  {{if .IsImpersonating}}
+  <p class="alert alert--info">Während einer Übernahme gesperrt.</p>
+  {{else}}
+  <form class="form__actions" action="/account/discord/connect" method="post">
+    <button class="btn btn--primary" type="submit">Mit Discord verknüpfen</button>
+  </form>
+  {{end}}
+  {{end}}
+</section>
+{{end}}
+
+{{/* ---------- User management ---------- */}}
+
+{{/* Card "Discord" on an account in the user management; expects admin.userFormData (fields
+   DiscordLink and CanUnlinkDiscord). Nothing when the account is not linked. */}}
+{{define "discord_member_link"}}
+{{with .DiscordLink}}
+<section class="card discord-member">
+  <h2 class="card__title">Discord</h2>
+  <dl class="facts">
+    <div><dt>Konto</dt><dd>{{.ShownName}} <span class="discord-link__username">(@{{.Username}})</span></dd></div>
+    <div><dt>Auf dem Server</dt><dd>{{if .IsGuildMember}}ja{{else}}nein{{end}}</dd></div>
+    <div><dt>Verknüpft seit</dt><dd>{{formatDate .LinkedAt}}</dd></div>
+  </dl>
+  {{if $.CanUnlinkDiscord}}
+  <form class="form__actions" action="/admin/users/{{.UserID}}/discord/unlink" method="post"
+        hx-post="/admin/users/{{.UserID}}/discord/unlink" hx-confirm="Discord-Verknüpfung dieses Kontos lösen?">
+    <button class="btn btn--danger" type="submit">Verknüpfung lösen</button>
+  </form>
+  {{end}}
+</section>
+{{end}}
+{{end}}

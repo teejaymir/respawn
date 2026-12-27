@@ -1,0 +1,96 @@
+/* Login, registration, initial setup, confirmation of e-mail addresses; status of the address
+   and block "Benachrichtigungen" on Mein Konto */
+.auth-card {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+  max-width: 30rem;
+  margin-inline: auto;
+}
+
+/* Registration and initial setup: wider, so that first and last name or
+   the password fields fit side by side */
+.auth-card--wide {
+  max-width: 40rem;
+}
+
+.auth-card > .form {
+  width: 100%;
+}
+
+.auth-card__title {
+  font-size: var(--text-xl);
+}
+
+.auth-card__lead,
+.auth-card__alt {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.auth-card__alt {
+  justify-self: center;
+}
+
+/* ---------- Mein Konto: notification preferences ---------- */
+
+/* One narrow, centred column per channel next to the topic names */
+.account-notifications__table td {
+  width: 9rem;
+  text-align: center;
+}
+
+.account-notifications__hint {
+  font-size: var(--text-sm);
+}
+
+/* ---------- Mein Konto: devices of Web Push ---------- */
+
+/* The button is invisible until app.js sets can-push on <html> (secure connection, service worker
+   and push supported); until then – and in every browser that cannot – the hint takes its place.
+   Classes instead of the hidden attribute: display on the elements would override [hidden]. */
+.push-devices__button {
+  display: none;
+}
+
+.can-push .push-devices__button {
+  display: inline-flex;
+}
+
+.can-push .push-devices__unsupported {
+  display: none;
+}
+
+.push-devices__add {
+  margin-block: var(--space-3);
+}
+
+.push-devices__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Name and times on the left, the remove button on the right; stacked on a narrow phone */
+.push-devices__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--color-border);
+}
+
+/* ---------- Mein Konto: confirmation status of the address ---------- */
+
+/* Status and the button "Bestätigung senden" in one line, wrapping on small screens */
+.account-email-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}

@@ -1,0 +1,70 @@
+{{/* Messages of the support area (package support). */}}
+
+{{/* ---------- Permission ---------- */}}
+
+{{define "support.permission_group"}}Support{{end}}
+{{define "support.permission_manage_label"}}Tickets bearbeiten{{end}}
+{{define "support.permission_manage_description"}}Alle Support-Tickets sehen, beantworten, interne Notizen schreiben, zuweisen, den Status setzen und Kategorien pflegen. Wer das Recht und Zugang zur Verwaltung hat, kann Tickets zugewiesen bekommen.{{end}}
+
+{{/* ---------- Page titles ---------- */}}
+
+{{define "support.title"}}Support{{end}}
+{{define "support.new_title"}}Neues Ticket{{end}}
+{{/* Data: ticket number */}}
+{{define "support.ticket_title"}}Ticket #{{.}}{{end}}
+{{define "support.admin_title"}}Support-Tickets{{end}}
+{{define "support.categories_title"}}Support-Kategorien{{end}}
+
+{{/* ---------- Tickets and posts ---------- */}}
+
+{{define "support.ticket_not_found"}}Dieses Ticket gibt es nicht (mehr).{{end}}
+{{define "support.subject_required"}}Bitte einen Betreff angeben.{{end}}
+{{/* Data: Min, Max */}}
+{{define "support.subject_length"}}Der Betreff muss {{.Min}} bis {{.Max}} Zeichen lang sein.{{end}}
+{{define "support.category_required"}}Bitte eine Kategorie wählen.{{end}}
+{{define "support.category_not_found"}}Diese Kategorie gibt es nicht (mehr).{{end}}
+{{define "support.event_not_available"}}Dieses Event kann nicht (mehr) gewählt werden.{{end}}
+{{define "support.body_required"}}Bitte einen Text schreiben.{{end}}
+{{/* Data: maximum length */}}
+{{define "support.body_too_long"}}Der Text darf höchstens {{.}} Zeichen lang sein.{{end}}
+{{/* Data: maximum number of open tickets */}}
+{{define "support.too_many_open_tickets"}}Du hast schon {{.}} offene Tickets. Bitte warte auf eine Antwort oder schließe ein erledigtes Ticket, bevor du ein neues schreibst.{{end}}
+{{/* Data: maximum number of open tickets */}}
+{{define "support.reopen_limit"}}Du hast schon {{.}} offene Tickets – dieses erledigte Ticket kann erst wieder geöffnet werden, wenn eines davon erledigt ist.{{end}}
+{{/* Data: maximum number of new tickets per hour */}}
+{{define "support.too_many_tickets_per_hour"}}Du hast in der letzten Stunde schon {{.}} Tickets geschrieben. Bitte warte etwas, bevor du ein weiteres anlegst.{{end}}
+{{/* Data: maximum number of new tickets per day */}}
+{{define "support.too_many_tickets_per_day"}}Du hast heute schon {{.}} Tickets geschrieben. Bitte versuche es morgen noch einmal.{{end}}
+{{/* Data: maximum number of replies per hour */}}
+{{define "support.too_many_replies_per_hour"}}Du hast in der letzten Stunde schon {{.}} Antworten geschrieben. Bitte warte etwas.{{end}}
+{{/* Data: maximum number of posts */}}
+{{define "support.too_many_posts"}}Dieses Ticket hat schon {{.}} Beiträge. Bitte schreib ein neues Ticket.{{end}}
+{{/* Data: ticket number */}}
+{{define "support.ticket_created"}}Ticket #{{.}} ist beim Support-Team angekommen.{{end}}
+{{define "support.reply_sent"}}Antwort gesendet.{{end}}
+{{define "support.ticket_closed"}}Ticket als erledigt markiert.{{end}}
+
+{{/* ---------- Orga ---------- */}}
+
+{{define "support.note_saved"}}Interne Notiz gespeichert.{{end}}
+{{define "support.assignee_not_allowed"}}Diesem Konto kann kein Ticket zugewiesen werden – es braucht das Recht „Tickets bearbeiten“ und Zugang zur Verwaltung.{{end}}
+{{/* Data: nickname of the assignee */}}
+{{define "support.assigned_to"}}Ticket {{.}} zugewiesen.{{end}}
+{{define "support.assignment_removed"}}Zuweisung entfernt.{{end}}
+{{define "support.status_unknown"}}Unbekannter Status.{{end}}
+{{define "support.status_saved"}}Status gespeichert.{{end}}
+
+{{/* ---------- Categories ---------- */}}
+
+{{define "support.category_name_required"}}Bitte einen Namen angeben.{{end}}
+{{define "support.category_name_taken"}}Diese Kategorie gibt es schon.{{end}}
+{{/* Data: maximum length */}}
+{{define "support.too_long"}}Höchstens {{.}} Zeichen.{{end}}
+{{/* Data: highest number of categories */}}
+{{define "support.category_limit_reached"}}Es sind höchstens {{.}} Kategorien möglich. Lösche zuerst eine, die du nicht mehr brauchst.{{end}}
+{{/* Data: category name */}}
+{{define "support.category_created"}}Kategorie „{{.}}“ angelegt.{{end}}
+{{/* Data: category name */}}
+{{define "support.category_saved"}}Kategorie „{{.}}“ gespeichert.{{end}}
+{{/* Data: category name */}}
+{{define "support.category_deleted"}}Kategorie „{{.}}“ gelöscht.{{end}}

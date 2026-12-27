@@ -1,0 +1,92 @@
+{{/* Fragments of the admin page "Web-Push" (package internal/webpush). Neither key is rendered,
+   not even masked – the page only says whether keys exist. */}}
+
+{{/* ---------- Settings ---------- */}}
+
+{{/* Settings form (webpush.pageData). On validation errors HTMX replaces just the form (status 200),
+   after saving the page is reloaded. */}}
+{{define "push_settings_form"}}
+<form id="push-form" class="card form" action="/admin/settings/push" method="post"
+      hx-post="/admin/settings/push" hx-target="this" hx-swap="outerHTML">
+  <div class="field{{if .Errors.is_enabled}} has-error{{end}}">
+    <label class="checkbox">
+      <input type="checkbox" name="is_enabled"{{if .Values.IsEnabled}} checked{{end}}>
+      <span>Web-Push aktiv</span>
+    </label>
+    <p class="field__hint">Erst wenn es aktiv ist, verschickt Respawn Push-Nachrichten. Beim ersten Einschalten erzeugt
+      Respawn die Schlüssel, mit denen es sich bei den Push-Diensten ausweist. Die Testnachricht geht auch vorher.</p>
+    {{with .Errors.is_enabled}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <div class="field{{if .Errors.contact}} has-error{{end}}">
+    <label for="push-contact">Kontakt</label>
+    <input id="push-contact" name="contact" type="text" maxlength="254" value="{{.Values.Contact}}"
+           placeholder="mailto:orga@example.org" autocomplete="off">
+    <p class="field__hint">Eine Adresse, unter der die Push-Dienste dich erreichen, wenn etwas schiefläuft:
+      <code>mailto:</code> mit einer E-Mail-Adresse oder eine <code>https://</code>-Adresse. Sie geht nur an die
+      Push-Dienste, nicht an die Mitglieder.</p>
+    {{with .Errors.contact}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <div class="form__actions">
+    <button class="btn btn--primary" type="submit">Speichern</button>
+  </div>
+</form>
+{{end}}
+
+{{/* ---------- Test message and last error ---------- */}}
+
+{{/* Card with the test message button and the status (webpush.pageData). */}}
+{{define "push_test_card"}}
+<section class="card connection-test">
+  <h2 class="card__title">Testnachricht</h2>
+  <form class="form" action="/admin/settings/push/test" method="post" hx-post="/admin/settings/push/test"
+        hx-target="#push-status" hx-swap="outerHTML" hx-disabled-elt="find button">
+    <p class="field__hint">Gesendet wird mit den gespeicherten Einstellungen an deine eigenen Geräte
+      ({{.OwnDeviceCount}} {{if eq .OwnDeviceCount 1}}Gerät{{else}}Geräte{{end}}). Ein Gerät fügst du unter
+      <a href="/account#notifications">Mein Konto → Benachrichtigungen</a> hinzu.</p>
+    <div class="form__actions">
+      <button class="btn" type="submit"{{if not .IsComplete}} disabled{{end}}>Testnachricht an mich senden</button>
+    </div>
+  </form>
+  {{template "push_status" .}}
+</section>
+{{end}}
+
+{{/* Status of Web-Push: switched on or off, the number of devices and the last error
+   (webpush.pageData). The wrapper is always rendered so that HTMX finds its target after a test message. */}}
+{{define "push_status"}}
+<div id="push-status" class="connection-status">
+  <p>
+    {{if .IsUsable}}<span class="status status--ok">Aktiv</span>
+    {{else if .IsComplete}}<span class="status status--off">Ausgeschaltet</span>
+    {{else}}<span class="status status--off">Nicht eingerichtet</span>{{end}}
+    · {{.DeviceCount}} {{if eq .DeviceCount 1}}Gerät{{else}}Geräte{{end}} insgesamt
+  </p>
+  {{if .LastError.IsSet}}
+  {{template "connection_last_error" .LastError}}
+  {{else}}
+  <p class="connection-status__ok">Kein Fehler seit dem letzten erfolgreichen Versand.</p>
+  {{end}}
+</div>
+{{end}}
+
+{{/* ---------- Keys ---------- */}}
+
+{{/* Card to create new keys (webpush.pageData). Deletes every device, so it asks first. */}}
+{{define "push_keys_card"}}
+<section class="card">
+  <h2 class="card__title">Schlüssel</h2>
+  <p>{{if .HasKeys}}Die Schlüssel sind angelegt.{{else}}Noch keine Schlüssel – sie entstehen beim ersten Einschalten.{{end}}
+    Neue Schlüssel sind nötig, wenn der private Schlüssel nicht mehr lesbar ist oder in falsche Hände geraten sein
+    könnte. <strong>Alle Geräte werden dabei entfernt</strong> – jedes Mitglied muss Push danach auf seinen Geräten
+    neu aktivieren.</p>
+  <form class="form" action="/admin/settings/push/keys" method="post" hx-post="/admin/settings/push/keys"
+        hx-confirm="Neue Schlüssel erzeugen? Alle Geräte werden entfernt und müssen neu hinzugefügt werden."
+        hx-disabled-elt="find button">
+    <div class="form__actions">
+      <button class="btn btn--danger" type="submit"{{if not .HasSecretKey}} disabled{{end}}>Neue Schlüssel erzeugen</button>
+    </div>
+  </form>
+</section>
+{{end}}

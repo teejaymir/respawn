@@ -1,0 +1,9 @@
+{{/* Notification mail: a new ticket for the support team (internal/notifications, kind support_team_ticket_created), HTML part.
+   Data: notifications.TicketEmailData; the excerpt is at most 300 characters, never an internal note. */}}
+{{define "content"}}
+<p style="{{template "mail_style_paragraph_compact"}}">Hallo,</p>
+<p style="{{template "mail_style_paragraph"}}">{{if .Data.Author}}{{.Data.Author}}{{else}}Jemand{{end}} hat das Support-Ticket <strong>#{{.Data.Number}} {{.Data.Subject}}</strong> geschrieben{{if .Data.Category}} (Kategorie: {{.Data.Category}}){{end}}{{if .Data.Event}} zum Event {{.Data.Event}}{{end}}:</p>
+<p class="mail-quote" style="{{template "mail_style_quote"}}">{{.Data.Excerpt}}</p>
+<p style="{{template "mail_style_paragraph"}}"><a class="mail-button" href="{{.Data.Link}}" style="{{template "mail_style_button"}}">Zum Ticket</a></p>
+<p class="mail-muted" style="{{template "mail_style_paragraph_last"}}{{template "mail_style_muted"}}">Link: <a class="mail-link" href="{{.Data.Link}}" style="{{template "mail_style_link"}}{{template "mail_style_long_url"}}">{{.Data.Link}}</a></p>
+{{end}}

@@ -1,0 +1,258 @@
+{{/* Fragments of the Keycloak admin page (package internal/keycloak). */}}
+
+{{/* Settings form (keycloak.pageData). On errors HTMX replaces the form; after saving the page is reloaded.
+   The client secret is never filled in: the field is empty, the hint says whether one is stored. */}}
+{{define "keycloak_settings_form"}}
+<form id="keycloak-form" class="card form" action="/admin/settings/keycloak" method="post"
+      hx-post="/admin/settings/keycloak" hx-target="this" hx-swap="outerHTML">
+  {{/* Read-only for everybody but administrators (the server refuses the save with 403) */}}
+  {{if not .CanChangeSettings}}{{template "administrators_only_notice" "Die Einstellungen"}}{{end}}
+  <fieldset class="form__section"{{if not .CanChangeSettings}} disabled{{end}}>
+  <label class="checkbox">
+    <input type="checkbox" name="is_enabled"{{if .Values.IsEnabled}} checked{{end}}>
+    <span>Keycloak-Anbindung aktiv</span>
+  </label>
+
+  <div class="field{{if .Errors.issuer_url}} has-error{{end}}">
+    <label for="keycloak-issuer-url">Issuer-URL</label>
+    <input id="keycloak-issuer-url" name="issuer_url" type="text" maxlength="500" value="{{.Values.IssuerURL}}"
+           placeholder="https://id.example.org/realms/respawn" autocomplete="off">
+    <p class="field__hint">Adresse des Realms, wie sie der Browser erreicht.</p>
+    {{with .Errors.issuer_url}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <div class="field{{if .Errors.internal_url}} has-error{{end}}">
+    <label for="keycloak-internal-url">Interne URL <span class="optional">optional</span></label>
+    <input id="keycloak-internal-url" name="internal_url" type="text" maxlength="500" value="{{.Values.InternalURL}}"
+           placeholder="http://keycloak:8080/realms/respawn" autocomplete="off">
+    <p class="field__hint">Nur nötig, wenn die App Keycloak über eine andere Adresse erreicht als die Nutzer,
+      z. B. <code>http://keycloak:8080/realms/respawn</code> im Container-Netz.</p>
+    {{with .Errors.internal_url}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <div class="field{{if .Errors.client_id}} has-error{{end}}">
+    <label for="keycloak-client-id">Client-ID</label>
+    <input id="keycloak-client-id" name="client_id" type="text" maxlength="255" value="{{.Values.ClientID}}"
+           placeholder="respawn" autocomplete="off">
+    {{with .Errors.client_id}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <div class="field{{if .Errors.client_secret}} has-error{{end}}">
+    <label for="keycloak-client-secret">Client-Secret</label>
+    <input id="keycloak-client-secret" name="client_secret" type="password" maxlength="1024" value="" autocomplete="off">
+    <p class="field__hint">{{if .HasClientSecret}}gesetzt – leer lassen, um es zu behalten; nach einer Änderung von Issuer-URL, interner URL oder Client-ID neu eingeben{{else}}noch nicht gesetzt{{end}}</p>
+    {{with .Errors.client_secret}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <label class="checkbox">
+    <input type="checkbox" name="allows_new_users"{{if .Values.AllowsNewUsers}} checked{{end}}>
+    <span>Unbekannte Keycloak-Nutzer dürfen sich anmelden (Konto wird angelegt)</span>
+  </label>
+  <p class="field__hint">Verknüpft wird das neue Konto nur, wenn eine Standardrolle die Eigenschaft „Team“ hat. Sonst prüft
+    Respawn das Passwort ab dann selbst und ändert in Keycloak nichts.</p>
+
+  <label class="checkbox">
+    <input type="checkbox" name="keeps_local_passwords"{{if .Values.KeepsLocalPasswords}} checked{{end}}>
+    <span>Passwörter beim Anmelden lokal speichern (für den Ausstieg aus Keycloak)</span>
+  </label>
+  <p class="field__hint">Respawn behält dann eine verschlüsselte Kopie (bcrypt) des Passworts, nicht das Passwort selbst.</p>
+
+  <label class="checkbox">
+    <input type="checkbox" name="is_account_sync_enabled"{{if .Values.IsAccountSyncEnabled}} checked{{end}}>
+    <span>Respawn steuert Gruppen und Konten in Keycloak</span>
+  </label>
+  <p class="field__hint">Jede Rolle wird eine Gruppe in Keycloak, gesperrte Konten werden dort deaktiviert, Namen und E-Mail übernimmt Keycloak von Respawn.</p>
+
+  <div class="field{{if .Errors.group_parent_name}} has-error{{end}}">
+    <label for="keycloak-group-parent-name">Obergruppe für die Rollen</label>
+    <input id="keycloak-group-parent-name" name="group_parent_name" type="text" maxlength="100" value="{{.Values.GroupParentName}}"
+           placeholder="Respawn" autocomplete="off">
+    <p class="field__hint">Respawn legt darunter je Rolle eine Gruppe an und verwaltet alles darin.</p>
+    {{with .Errors.group_parent_name}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+  </fieldset>
+
+  {{if .CanChangeSettings}}
+  <div class="form__actions">
+    <button class="btn btn--primary" type="submit">Speichern</button>
+  </div>
+  {{end}}
+</form>
+{{end}}
+
+{{/* Result of the connection test (keycloak.ConnectionReport). The wrapper is always rendered so
+   that HTMX finds its target. */}}
+{{define "keycloak_connection_report"}}
+<div id="keycloak-report">
+  {{with .}}
+  <ul class="keycloak-report">
+    {{range .Steps}}
+    <li class="keycloak-report__step">
+      <span class="status {{if .IsOK}}status--ok{{else}}status--off{{end}}">
+        <span aria-hidden="true">{{if .IsOK}}✓{{else}}✗{{end}}</span> {{.Name}}
+      </span>
+      <span class="keycloak-report__detail">{{.Detail}}</span>
+    </li>
+    {{end}}
+  </ul>
+  {{end}}
+</div>
+{{end}}
+
+{{/* Small form that tests the saved settings; the report appears below. */}}
+{{define "keycloak_test_form"}}
+<section class="card keycloak-test">
+  <h2 class="card__title">Verbindung testen</h2>
+  <form class="form" action="/admin/settings/keycloak/test" method="post" hx-post="/admin/settings/keycloak/test" hx-target="#keycloak-report" hx-swap="outerHTML">
+    <p class="field__hint">Getestet werden die gespeicherten Einstellungen.</p>
+    <div class="form__actions">
+      <button class="btn" type="submit">Verbindung testen</button>
+    </div>
+  </form>
+  {{template "keycloak_connection_report" .Report}}
+</section>
+{{end}}
+
+{{/* Result of a transfer action (credentials.transferReportData). The wrapper is always rendered so
+   that HTMX finds its target. */}}
+{{define "keycloak_transfer_report"}}
+<div id="keycloak-transfer-report">
+  {{if .Action}}
+  {{if eq .Action "copies"}}
+  <dl class="facts">
+    <dt>Gelöscht</dt><dd>{{.Copies.Cleared}}</dd>
+    <dt>Behalten</dt><dd>{{.Copies.Kept}}</dd>
+    <dt>Fehlgeschlagen</dt><dd>{{.Copies.Failed}}</dd>
+  </dl>
+  {{if .Copies.Failed}}<p class="hint">Wer fehlgeschlagen ist, hat seine Kopie noch.</p>{{end}}
+  {{template "keycloak_transfer_failures" .Copies.FailedAddresses}}
+  {{else}}
+  {{if eq .Action "transfer"}}<p class="hint">Übertragen werden nur Team-Mitglieder.</p>{{end}}
+  {{if eq .Action "import"}}<p class="hint">Übernommen werden nur Team-Konten.</p>{{end}}
+  <dl class="facts">
+    <dt>Angelegt</dt><dd>{{.Report.Created}}</dd>
+    <dt>Verknüpft</dt><dd>{{.Report.Linked}}</dd>
+    <dt>Übersprungen</dt><dd>{{.Report.Skipped}}</dd>
+    <dt>Fehlgeschlagen</dt><dd>{{.Report.Failed}}</dd>
+    {{if eq .Action "import"}}<dt>Ohne Respawn-Konto</dt><dd>{{.Report.WithoutAccount}}</dd>{{end}}
+  </dl>
+  {{if .Report.WithoutAccount}}
+  <p class="hint">Für Nutzer ohne Respawn-Konto, die nicht ins Team gehören, legt die Übernahme nichts an. Sie bekommen
+    ihr Konto beim ersten Anmelden, wenn „Unbekannte Keycloak-Nutzer dürfen sich anmelden“ eingeschaltet ist und ihre
+    E-Mail-Adresse in Keycloak bestätigt ist. Sonst registrieren sie sich selbst, oder die Orga legt sie an.</p>
+  {{end}}
+  {{with .Report.SkippedAddresses}}
+  <h3 class="keycloak-transfer__list-title">Übersprungen</h3>
+  <ul class="keycloak-transfer__list">{{range .}}<li>{{.}}</li>{{end}}</ul>
+  {{end}}
+  {{template "keycloak_transfer_failures" .Report.FailedAddresses}}
+  {{end}}
+  {{end}}
+</div>
+{{end}}
+
+{{/* The accounts a transfer action failed for (list of "address – reason", may be empty). */}}
+{{define "keycloak_transfer_failures"}}
+{{with .}}
+<h3 class="keycloak-transfer__list-title">Fehlgeschlagen</h3>
+<ul class="keycloak-transfer__list">{{range .}}<li>{{.}}</li>{{end}}</ul>
+{{end}}
+{{end}}
+
+{{/* Card with the three transfer actions (keycloak.pageData; only shown when the connection is usable). */}}
+{{define "keycloak_transfer_card"}}
+<section class="card keycloak-transfer">
+  <h2 class="card__title">Nutzer übertragen</h2>
+
+  <form class="form" action="/admin/settings/keycloak/transfer" method="post" hx-post="/admin/settings/keycloak/transfer"
+        hx-target="#keycloak-transfer-report" hx-swap="outerHTML"
+        hx-confirm="{{.UnlinkedTeamMemberCount}} Team-Konten nach Keycloak übertragen?">
+    <p>Alle noch nicht verknüpften Team-Mitglieder ({{.UnlinkedTeamMemberCount}}) bekommen ein Keycloak-Konto ohne Passwort.
+      Das Passwort wandert beim nächsten Login. Team-Mitglied ist, wer eine Rolle mit der Eigenschaft „Team“ hat;
+      alle anderen Konten und der erste Administrator bleiben lokal. Für ein gesperrtes Mitglied wird kein neues
+      Keycloak-Konto angelegt; es bekommt seins beim Entsperren.</p>
+    <div class="form__actions">
+      <button class="btn" type="submit">Nutzer nach Keycloak übertragen</button>
+    </div>
+  </form>
+
+  <form class="form" action="/admin/settings/keycloak/import" method="post" hx-post="/admin/settings/keycloak/import"
+        hx-target="#keycloak-transfer-report" hx-swap="outerHTML"
+        hx-confirm="Team-Konten aus Keycloak übernehmen?">
+    <p>Übernimmt nur Team-Konten. Bestehende Konten von Team-Mitgliedern werden über die bestätigte E-Mail-Adresse
+      verknüpft, auch mit lokalem Passwort – Keycloak gilt dann. Andere bestehende Konten bleiben, wie sie sind. Neue
+      Konten entstehen nur, wenn eine Standardrolle die Eigenschaft „Team“ hat; sonst legt die Übernahme keine an.
+      Wer noch kein Respawn-Konto hat, bekommt es dann beim ersten Anmelden, wenn „Unbekannte Keycloak-Nutzer dürfen
+      sich anmelden“ eingeschaltet ist; sonst registriert er sich selbst, oder die Orga legt ihn an. Passwörter
+      wandern nicht.</p>
+    <div class="form__actions">
+      <button class="btn" type="submit">Nutzer aus Keycloak übernehmen</button>
+    </div>
+  </form>
+
+  <form class="form" action="/admin/settings/keycloak/local-passwords/clear" method="post"
+        hx-post="/admin/settings/keycloak/local-passwords/clear" hx-target="#keycloak-transfer-report" hx-swap="outerHTML"
+        hx-confirm="Lokale Passwort-Kopien von bis zu {{.LocalCopyCount}} Konten löschen?">
+    <p>Löscht die lokale Passwort-Kopie ({{.LocalCopyCount}} Konten), aber nur bei Konten, die in Keycloak ein
+      Passwort haben.</p>
+    <div class="form__actions">
+      <button class="btn" type="submit">Lokale Passwort-Kopien löschen</button>
+    </div>
+  </form>
+
+  {{/* Empty target until an action ran; keycloak_transfer_report replaces it. */}}
+  <div id="keycloak-transfer-report"></div>
+</section>
+{{end}}
+
+{{/* Result of a synchronisation run (keycloak.SyncRun, may be nil). The wrapper is always rendered so
+   that HTMX finds its target. */}}
+{{define "keycloak_sync_report"}}
+<div id="keycloak-sync-report">
+  {{with .}}
+  <p>Letzter Lauf: {{formatDate .FinishedAt}}{{if .IsFailed}} (abgebrochen){{end}}</p>
+  <dl class="facts">
+    <dt>Gruppen angelegt</dt><dd>{{.GroupsCreated}}</dd>
+    <dt>Gruppen umbenannt</dt><dd>{{.GroupsRenamed}}</dd>
+    <dt>Gruppen gelöscht</dt><dd>{{.GroupsDeleted}}</dd>
+    <dt>Mitglieder hinzugefügt</dt><dd>{{.MembersAdded}}</dd>
+    <dt>Mitglieder entfernt</dt><dd>{{.MembersRemoved}}</dd>
+    <dt>Konten aktualisiert</dt><dd>{{.AccountsUpdated}}</dd>
+    <dt>Team-Mitglieder verknüpft</dt><dd>{{.AccountsLinked}}</dd>
+    <dt>Ehemalige gesperrt und gelöst</dt><dd>{{.AccountsReleased}}</dd>
+  </dl>
+  {{if .AccountsReleased}}
+  <p class="hint">Gelöste Konten melden sich jetzt lokal an. Wer keine lokale Passwort-Kopie hatte, steht unter
+    Admin → Nutzer mit „Kein Passwort“ und braucht „Passwort vergessen“.</p>
+  {{end}}
+  {{with .Problems}}
+  <h3 class="keycloak-transfer__list-title">Probleme</h3>
+  <ul class="keycloak-transfer__list">{{range .}}<li>{{.}}</li>{{end}}</ul>
+  {{end}}
+  {{else}}
+  <p>Noch kein Lauf seit dem Start.</p>
+  {{end}}
+</div>
+{{end}}
+
+{{/* Card "Abgleich mit Keycloak" (keycloak.pageData; only shown when the connection is usable). */}}
+{{define "keycloak_sync_card"}}
+<section class="card keycloak-transfer">
+  <h2 class="card__title">Abgleich mit Keycloak</h2>
+  <p>Respawn überträgt Rollen als Gruppen, die Gruppenmitglieder, den Status (aktiv/gesperrt) sowie Namen und
+    E-Mail-Adressen der verknüpften Konten nach Keycloak.</p>
+  <p>Status: <strong>{{if .IsAccountSyncEnabled}}an{{else}}aus{{end}}</strong>{{if .IsAccountSyncEnabled}}, Obergruppe „{{.GroupParentName}}“{{end}}</p>
+  {{if .IsAccountSyncEnabled}}
+  <form class="form" action="/admin/settings/keycloak/sync" method="post" hx-post="/admin/settings/keycloak/sync"
+        hx-target="#keycloak-sync-report" hx-swap="outerHTML">
+    <div class="form__actions">
+      <button class="btn" type="submit">Jetzt abgleichen</button>
+    </div>
+  </form>
+  {{else}}
+  <p class="hint">Zum Abgleichen oben „Respawn steuert Gruppen und Konten in Keycloak“ einschalten und speichern.
+    Auch ohne diese Steuerung sperrt Respawn die Keycloak-Konten ehemaliger Team-Mitglieder und löst die Verknüpfung.</p>
+  {{end}}
+  {{template "keycloak_sync_report" .LastSyncRun}}
+</section>
+{{end}}

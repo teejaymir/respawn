@@ -1,0 +1,10 @@
+{{/* GET /admin/…/{id}/versions/{v} – one version compared with the previous one, for editors in
+   the admin area (articles). Data: revisions.comparisonData. */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}{{template "admin_revision_comparison" .}}{{end}}
+  </section>
+</div>
+{{end}}

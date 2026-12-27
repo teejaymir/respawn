@@ -1,0 +1,33 @@
+{{/* GET /management/news/new and /management/news/{id} – editor. Data: news.formData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/management/news">Alle News</a>
+    <header class="admin__header">
+      <h1 class="page-title">{{if .IsNew}}News schreiben{{else}}News bearbeiten{{end}}</h1>
+    </header>
+
+    {{template "admin_news_form" .}}
+
+        {{/* Version list loads afterwards; after saving it reloads via HTMX (revisions-changed) */}}
+    {{if not .IsNew}}{{template "revisions_section" (printf "/management/news/%d/versions" .Post.ID)}}{{end}}
+
+    {{/* Reloads itself after saving (revisions-changed), e.g. when a draft is published */}}
+    {{if and (not .IsNew) ($.User.Can "circulars.manage")}}{{template "admin_news_circular_card" .Post}}{{end}}
+
+    {{if .CanDelete}}
+    <section class="card danger-zone">
+      <h2 class="card__title">News löschen</h2>
+      <div class="danger-zone__row">
+        <p>Entfernt die News endgültig. Wenn du sie nur vorübergehend ausblenden willst, setz den Status auf <em>Entwurf</em>.</p>
+        <button class="btn btn--danger" type="button" hx-delete="/management/news/{{.Post.ID}}?from=editor"
+                hx-confirm="News „{{.Post.Title}}“ wirklich löschen?">Löschen</button>
+      </div>
+    </section>
+    {{end}}
+    {{end}}
+  </section>
+</div>
+{{end}}

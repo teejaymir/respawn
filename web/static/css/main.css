@@ -1,0 +1,38 @@
+/*
+ * Entry point of all styles.
+ *
+ * The order of the layers determines the priority (later = stronger),
+ * independent of the specificity of the selectors. New areas
+ * (tournaments, seating plan …) get their own file in the layer "pages".
+ */
+@layer reset, tokens, base, layout, components, pages, utilities;
+
+@import url("reset.css") layer(reset);
+@import url("fonts.css") layer(reset);
+@import url("tokens.css") layer(tokens);
+@import url("base.css") layer(base);
+@import url("layout.css") layer(layout);
+@import url("components.css") layer(components);
+@import url("pages/news.css") layer(pages);
+@import url("pages/circulars.css") layer(pages);
+@import url("pages/events.css") layer(pages);
+@import url("pages/check-in.css") layer(pages);
+@import url("pages/locations.css") layer(pages);
+@import url("pages/seats.css") layer(pages);
+@import url("pages/sponsors.css") layer(pages);
+@import url("pages/support.css") layer(pages);
+@import url("pages/home.css") layer(pages);
+@import url("pages/dashboard.css") layer(pages);
+@import url("pages/gallery.css") layer(pages);
+@import url("pages/auth.css") layer(pages);
+@import url("pages/admin.css") layer(pages);
+@import url("pages/revisions.css") layer(pages);
+@import url("pages/articles.css") layer(pages);
+@import url("pages/team.css") layer(pages);
+@import url("pages/teamplan.css") layer(pages);
+@import url("pages/tournaments.css") layer(pages);
+@import url("pages/discord.css") layer(pages);
+@import url("pages/payments.css") layer(pages);
+@import url("pages/payment-others.css") layer(pages);
+@import url("pages/security.css") layer(pages);
+@import url("utilities.css") layer(utilities);

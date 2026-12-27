@@ -1,0 +1,93 @@
+{{/* Fragments of the admin page "PayPal" (package internal/paypal). The client secret is never
+   rendered, not even masked – the page only says whether one is stored. */}}
+
+{{/* ---------- Settings ---------- */}}
+
+{{/* Settings form (paypal.pageData). On validation errors HTMX replaces just the form (status 200),
+   after saving the page is reloaded. */}}
+{{define "paypal_settings_form"}}
+<form id="paypal-form" class="card form" action="/admin/settings/paypal" method="post"
+      hx-post="/admin/settings/paypal" hx-target="this" hx-swap="outerHTML">
+  {{/* Read-only for everybody but administrators (the server refuses the save with 403) */}}
+  {{if not .CanChangeSettings}}{{template "administrators_only_notice" "Die Einstellungen"}}{{end}}
+  <fieldset class="form__section"{{if not .CanChangeSettings}} disabled{{end}}>
+  <label class="checkbox">
+    <input type="checkbox" name="is_enabled"{{if .Values.IsEnabled}} checked{{end}}>
+    <span>PayPal aktiv</span>
+  </label>
+  <p class="field__hint">Erst wenn PayPal aktiv ist, erscheint bei Events mit Eintritt der Knopf „Mit PayPal bezahlen“.
+    Die Verbindung lässt sich auch vorher prüfen.</p>
+
+  <div class="field{{if .Errors.mode}} has-error{{end}}">
+    <fieldset class="segmented">
+      <legend class="visually-hidden">Modus</legend>
+      <label><input type="radio" name="mode" value="sandbox"{{if eq .Values.Mode "sandbox"}} checked{{end}}><span>Sandbox (Test)</span></label>
+      <label><input type="radio" name="mode" value="live"{{if eq .Values.Mode "live"}} checked{{end}}><span>Live (echtes Geld)</span></label>
+    </fieldset>
+    <p class="field__hint">Client-ID und Secret gehören immer zu einem Modus – Sandbox-Zugangsdaten funktionieren nicht live.</p>
+    {{with .Errors.mode}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <div class="field{{if .Errors.client_id}} has-error{{end}}">
+    <label for="paypal-client-id">Client-ID</label>
+    <input id="paypal-client-id" name="client_id" type="text" maxlength="200" value="{{.Values.ClientID}}" autocomplete="off">
+    {{with .Errors.client_id}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <div class="field{{if .Errors.client_secret}} has-error{{end}}">
+    <label for="paypal-client-secret">Secret</label>
+    <input id="paypal-client-secret" name="client_secret" type="password" maxlength="500" value="" autocomplete="new-password">
+    <p class="field__hint">{{if .HasClientSecret}}gespeichert – leer lassen, um es zu behalten{{else}}nicht gespeichert{{end}}</p>
+    {{with .Errors.client_secret}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+  {{if .HasClientSecret}}
+  <label class="checkbox">
+    <input type="checkbox" name="should_remove_client_secret"{{if .Values.ShouldRemoveClientSecret}} checked{{end}}>
+    <span>Gespeichertes Secret entfernen</span>
+  </label>
+  {{end}}
+  </fieldset>
+
+  {{if .CanChangeSettings}}
+  <div class="form__actions">
+    <button class="btn btn--primary" type="submit">Speichern</button>
+  </div>
+  {{end}}
+</form>
+{{end}}
+
+{{/* ---------- Connection test and last error ---------- */}}
+
+{{/* Card with the connection test and the status (paypal.pageData). */}}
+{{define "paypal_test_card"}}
+<section class="card connection-test">
+  <h2 class="card__title">Verbindung</h2>
+  <form class="form" action="/admin/settings/paypal/test" method="post" hx-post="/admin/settings/paypal/test"
+        hx-target="#paypal-status" hx-swap="outerHTML" hx-disabled-elt="find button">
+    <p class="field__hint">Geprüft wird mit den gespeicherten Zugangsdaten: Respawn holt sich bei PayPal ein Zugriffstoken.
+      Es wird nichts bezahlt.</p>
+    <div class="form__actions">
+      <button class="btn" type="submit"{{if not .HasCredentials}} disabled{{end}}>Verbindung prüfen</button>
+    </div>
+  </form>
+  {{template "paypal_status" .}}
+</section>
+{{end}}
+
+{{/* Status of the connection: switched on or off, mode and the last error (paypal.pageData). The
+   wrapper is always rendered so that HTMX finds its target after a test. */}}
+{{define "paypal_status"}}
+<div id="paypal-status" class="connection-status">
+  <p>
+    {{if .IsUsable}}<span class="status status--ok">Aktiv</span>
+    {{else if .HasCredentials}}<span class="status status--off">Ausgeschaltet</span>
+    {{else}}<span class="status status--off">Nicht eingerichtet</span>{{end}}
+    {{if .IsSandbox}}<span class="badge badge--warning">Sandbox</span>{{else}}<span class="badge">Live</span>{{end}}
+  </p>
+  {{if .LastError.IsSet}}
+  {{template "connection_last_error" .LastError}}
+  {{else}}
+  <p class="connection-status__ok">Kein Fehler seit dem letzten erfolgreichen Aufruf.</p>
+  {{end}}
+</div>
+{{end}}

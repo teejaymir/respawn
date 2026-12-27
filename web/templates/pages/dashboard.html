@@ -1,0 +1,14 @@
+{{/* GET /dashboard – "Meine LAN": the personal page of a logged-in participant. The cards
+   (partials/dashboard.html, fragment dashboard_content) show only what concerns the viewer;
+   the fragment reloads itself every 30 seconds. Links only, no forms – every action stays on
+   its own page. Data: dashboard.dashboardData */}}
+{{define "content"}}
+<div class="page-narrow dashboard">
+  <header class="page-header">
+    <h1 class="page-title">Meine LAN</h1>
+    <p class="page-lead">Alles, was für dich auf der Lanparty gerade wichtig ist.</p>
+  </header>
+  {{template "dashboard_install_app"}}
+  {{template "dashboard_content" .Data}}
+</div>
+{{end}}

@@ -1,0 +1,14 @@
+{{/* GET /admin – overview of the admin area: the cards (fragment admin_overview_cards, reloads itself).
+   The figures of the accounts and roles are on Admin → Nutzer. Data: overview.Snapshot */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    <header class="admin__header">
+      <h1 class="page-title">Admin-Bereich</h1>
+    </header>
+
+    {{with .Data}}{{template "admin_overview_cards" .}}{{end}}
+  </section>
+</div>
+{{end}}

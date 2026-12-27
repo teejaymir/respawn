@@ -1,0 +1,367 @@
+/*
+ * Image gallery: public album overview, image grid, single view
+ * and the gallery management in the admin area (album grid, image selection).
+ */
+
+/* ---------- Album overview ---------- */
+.album-grid {
+  display: grid;
+  gap: var(--space-5);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+}
+
+.album-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color var(--duration-fast) var(--ease),
+    translate var(--duration-base) var(--ease);
+}
+
+.album-card:hover {
+  border-color: var(--color-accent-line);
+  translate: 0 -2px;
+}
+
+.album-card.is-draft {
+  border-style: dashed;
+}
+
+.album-card__link {
+  display: grid;
+  color: inherit;
+  text-decoration: none;
+}
+
+.album-card__cover {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--color-surface-raised);
+}
+
+.album-card__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: scale var(--duration-base) var(--ease);
+}
+
+.album-card:hover .album-card__cover img {
+  scale: 1.04;
+}
+
+.album-card__empty {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.album-card__body {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.album-card__title {
+  font-family: var(--font-heading);
+  font-size: var(--text-lg);
+  font-weight: var(--heading-weight);
+  font-stretch: var(--heading-stretch);
+  color: var(--color-heading);
+}
+
+.album-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Album: image grid ---------- */
+.album-description {
+  max-width: 60rem;
+  margin-block-end: var(--space-5);
+  white-space: pre-line; /* keep the line breaks of the description */
+}
+
+/* min(12rem, 40%): on the smartphone two images side by side instead of one at
+   full width – the album can be scanned faster. */
+.photo-grid {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 40%), 1fr));
+  padding: 0;
+  list-style: none;
+}
+
+/* Square tiles: calm grid regardless of the aspect ratio */
+.photo-grid__item {
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+
+.photo-grid__item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition:
+    scale var(--duration-base) var(--ease),
+    filter var(--duration-base) var(--ease);
+}
+
+.photo-grid__item:hover img,
+.photo-grid__item:focus-visible img {
+  scale: 1.05;
+  filter: brightness(1.1);
+}
+
+/* ---------- Single view ---------- */
+.photo-view {
+  position: relative;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.photo-view__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.photo-view__bar .back-link {
+  margin: 0;
+}
+
+.photo-view__count {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Stage" in the image backdrop colour, the image always fits completely in the visible area */
+.photo-view__stage {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-image-backdrop);
+}
+
+.photo-view__stage img {
+  max-height: calc(100dvh - 14rem);
+  width: auto;
+  border-radius: var(--radius-sm);
+}
+
+.photo-view__caption {
+  max-width: 50rem;
+  color: var(--color-text);
+  text-align: center;
+}
+
+/* Previous/next as large click areas left and right above the image */
+.photo-view__previous,
+.photo-view__next {
+  position: absolute;
+  inset-block: 3.5rem 0;
+  display: grid;
+  place-items: center;
+  width: clamp(3rem, 12%, 8rem);
+  color: var(--color-heading);
+  font-size: 3rem;
+  text-decoration: none;
+  opacity: 0.35;
+  transition:
+    opacity var(--duration-fast) var(--ease),
+    background var(--duration-fast) var(--ease);
+}
+
+.photo-view__previous {
+  left: 0;
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+}
+
+.photo-view__next {
+  right: 0;
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+}
+
+.photo-view__previous:hover,
+.photo-view__next:hover,
+.photo-view__previous:focus-visible,
+.photo-view__next:focus-visible {
+  opacity: 1;
+  background: linear-gradient(to var(--gradient-direction, right), var(--color-overlay-soft), transparent);
+}
+
+.photo-view__previous {
+  --gradient-direction: right;
+}
+
+.photo-view__next {
+  --gradient-direction: left;
+}
+
+/* ---------- Management: images in the album ---------- */
+.album-section {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.album-section .card__title {
+  margin: 0;
+}
+
+.album-editor-grid {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  padding: 0;
+  list-style: none;
+}
+
+.album-item {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+  transition:
+    opacity var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease);
+}
+
+.album-item.is-cover {
+  border-color: var(--color-accent-2);
+}
+
+/* While dragging: clearly mark the placeholder */
+.album-item.is-dragging {
+  opacity: 0.4;
+  border-style: dashed;
+  border-color: var(--color-accent-line);
+}
+
+.album-item__thumbnail {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  cursor: grab;
+}
+
+.album-item__thumbnail:active {
+  cursor: grabbing;
+}
+
+.album-item__thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.album-item__badge {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
+  background: var(--color-overlay);
+}
+
+.album-item__position {
+  position: absolute;
+  right: var(--space-1);
+  bottom: var(--space-1);
+  min-width: var(--pill-count-min-width);
+  padding: var(--pill-count-padding);
+  border-radius: var(--radius-pill);
+  background: var(--color-overlay);
+  color: var(--color-heading);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-align: center;
+}
+
+.album-item__caption {
+  font-size: var(--text-sm);
+}
+
+.album-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.album-item__actions .btn {
+  flex: 1 1 auto;
+  padding-inline: var(--space-2);
+}
+
+/* ---------- Management: image selection from the media library ---------- */
+/* Heading: .picker-title (components.css) */
+.picker-grid {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+  padding: 0;
+  list-style: none;
+}
+
+.picker-item {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease);
+}
+
+.picker-item img {
+  aspect-ratio: 1;
+  width: 100%;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+
+/* check mark at the top left of the image */
+.picker-item input {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  width: 1.3em;
+  height: 1.3em;
+}
+
+.picker-item:has(input:checked) {
+  border-color: var(--color-accent-line);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+.picker-item.is-disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.picker-item__name {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

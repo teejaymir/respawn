@@ -1,0 +1,36 @@
+{{/* GET /management/circulars/new and /management/circulars/{id} (draft) – editor.
+   Data: circulars.formData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/management/circulars">Alle Rundmails</a>
+    <header class="admin__header">
+      <h1 class="page-title">{{if .IsNew}}Rundmail schreiben{{else}}Rundmail bearbeiten{{end}}</h1>
+    </header>
+
+    {{template "admin_circular_form" .}}
+
+    {{if .IsNew}}
+    <p class="field__hint">Empfänger wählst du, nachdem der Entwurf angelegt ist.</p>
+    {{else}}
+    {{with .Sources}}{{template "admin_circular_sources" .}}{{end}}
+
+    {{if .CanSend}}{{template "admin_circular_send_card" .Circular.ID}}{{end}}
+
+    {{with .TestMail}}{{template "admin_circular_test_card" .}}{{end}}
+
+    <section class="card danger-zone">
+      <h2 class="card__title">Rundmail löschen</h2>
+      <div class="danger-zone__row">
+        <p>Entfernt den Entwurf endgültig.</p>
+        <button class="btn btn--danger" type="button" hx-delete="/management/circulars/{{.Circular.ID}}?from=editor"
+                hx-confirm="Rundmail „{{.Circular.Subject}}“ wirklich löschen?">Löschen</button>
+      </div>
+    </section>
+    {{end}}
+    {{end}}
+  </section>
+</div>
+{{end}}

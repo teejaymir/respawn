@@ -1,0 +1,9 @@
+{{/* Shared layout of every plain-text mail (rendered by internal/mail with text/template, data:
+   mail.LayoutData; the mail itself defines "subject" and "content"). */}}
+{{define "mail_layout_text"}}{{.SiteTitle}}
+
+{{template "content" .}}
+
+-- 
+Diese Mail kommt von {{.SiteTitle}}. Welche Benachrichtigungen du per E-Mail bekommst, stellst du unter Mein Konto → Benachrichtigungen ein{{if .NotificationsURL}}: {{.NotificationsURL}}{{else}}.{{end}}
+{{end}}

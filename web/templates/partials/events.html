@@ -1,0 +1,108 @@
+{{/* Fragments of the public event pages: status and card with register/withdraw.
+   The card appears on the home page, under /events and on an event's page. */}}
+
+{{/* Status of an event: running now, upcoming or over (events.Event). */}}
+{{define "event_status"}}
+{{- if .IsRunning -}}
+<span class="status status--ok">Läuft gerade</span>
+{{- else if .HasEnded -}}
+<span class="status status--draft">Vorbei</span>
+{{- else -}}
+<span class="status status--scheduled">Demnächst</span>
+{{- end -}}
+{{end}}
+
+{{/* Name of the location of an event: a link to its website, if it has one (opens in a new tab: the
+   visitor may be in the middle of registering), otherwise plain text. Data: anything with
+   .LocationName and .LocationWebsiteURL – events.Event and the head of "Meine LAN"
+   (dashboard.eventSummary). The address was checked as http(s) when it was saved, and html/template
+   still filters the scheme. */}}
+{{define "event_location_name"}}
+{{- if .LocationWebsiteURL -}}
+<a class="event-location-link" href="{{.LocationWebsiteURL}}" target="_blank" rel="noopener noreferrer">{{.LocationName}}</a>
+{{- else -}}
+{{.LocationName}}
+{{- end -}}
+{{end}}
+
+{{/* Card of an event (events.Card). After registering or withdrawing, the
+   server replaces the whole card (hx-target="closest .event-card") so that the
+   counts are correct too. Past events have no buttons.
+
+   Rules of self-registration (checked in the handler, only shown here):
+   - "Ausgebucht" only counts paid seats – registering is still possible.
+   - Before the registration start and for people who are too young, a note appears instead of the button.
+   - Anyone who has paid, or whose payment PayPal still checks, cannot withdraw themselves (CanViewerCancel).
+   - Registered people pay an entry fee with PayPal once it is available (CanPayOnline);
+     on a fully booked event only once a seat is free again.
+   - The viewer's seat (internal/seats) follows the attendance line. */}}
+{{define "event_card"}}
+{{with .Event}}
+<article class="card event-card{{if .IsRunning}} is-running{{end}}{{if .HasEnded}} has-ended{{end}}" id="event-{{.ID}}">
+  <div class="event-card__body">
+    {{template "event_status" .}}
+    <h2 class="event-card__title"><a href="/events/{{.ID}}">{{.Name}}</a></h2>
+    <p class="event-card__period">
+      <time datetime="{{isoDate .StartsAt}}">{{formatPeriod .StartsAt .EndsAt}}</time>
+    </p>
+        {{/* Location public with address; the seating plan appears on the event page (event_seats) */}}
+    {{if .HasLocation}}<p class="event-card__location">{{template "event_location_name" .}} · {{.LocationStreet}}, {{.LocationPostalCode}} {{.LocationCity}}</p>{{end}}
+    <p class="meta">{{.ParticipantCount}} angemeldet · {{.PaidCount}} von {{.MaxParticipants}} Plätzen bezahlt
+      {{- if .IsFull}} <span class="badge badge--muted">Ausgebucht</span>{{end}}</p>
+    <p class="meta event-card__entry-fee">{{if .EntryFeeCents}}Eintritt {{formatEuro .EntryFeeCents}}{{else}}Eintritt frei{{end}}</p>
+    {{if .MinAge}}<p class="meta">ab {{.MinAge}} Jahren</p>{{end}}
+  </div>
+
+  {{if not .HasEnded}}
+  <div class="event-card__actions">
+    {{if .IsAttending}}
+      <span class="event-card__attending">
+        {{- if .IsViewerPaid}}Du bist angemeldet und hast bezahlt{{with .PaidByNickname}} – bezahlt von {{.}}{{end}}
+        {{- else if .IsViewerOrga}}Du bist als Orga dabei
+        {{- else}}Du bist angemeldet{{end -}}
+        {{- /* own seat (internal/seats); the seat section of the event page replaces it via hx-swap-oob */ -}}
+        <span id="event-{{.ID}}-seat" class="event-card__seat">{{with .ViewerSeatLabel}}Platz <strong class="event-card__seat-label">{{.}}</strong>{{end}}</span>
+      </span>
+      {{/* While the event runs: the way to the personal page (internal/dashboard) */}}
+      {{if .IsRunning}}<a class="btn btn--small btn--primary" href="/dashboard">Meine LAN</a>{{end}}
+      {{/* Paying the entry fee online (internal/payments). A plain form without hx-post:
+         the server answers with a redirect to PayPal, which HTMX would swap into the card. */}}
+      {{if $.IsPaymentOutstanding}}
+        {{if .HasViewerPendingPayment}}
+      <p class="event-card__note">PayPal prüft deine Zahlung noch – sobald sie eingegangen ist, bist du als bezahlt eingetragen.</p>
+        {{else if $.CanPayOnline}}
+      <form action="/events/{{.ID}}/payment" method="post">
+        <button class="btn btn--primary" type="submit">Mit PayPal bezahlen ({{formatEuro .EntryFeeCents}})</button>
+      </form>
+        {{else}}
+      <p class="event-card__note">Ausgebucht – Bezahlen erst, wenn wieder ein Platz frei ist.</p>
+        {{end}}
+      {{end}}
+      {{if .CanViewerCancel}}
+      <button class="btn btn--small btn--ghost" type="button"
+              hx-delete="/events/{{.ID}}/attendance" hx-target="closest .event-card" hx-swap="outerHTML"
+              hx-confirm="Von „{{.Name}}“ abmelden?">Abmelden</button>
+      {{end}}
+    {{else if .IsRegistrationPending}}
+      <p class="event-card__note">Anmeldung ab {{formatDate .RegistrationOpensAt}}</p>
+    {{else if not $.IsLoggedIn}}
+            {{/* Without login: after logging in, back to the event's page */}}
+      <a class="btn btn--primary" href="/login?return_to=/events/{{.ID}}">Einloggen zum Anmelden</a>
+    {{else if $.IsTooYoung}}
+      <p class="event-card__note">Anmeldung erst ab {{.MinAge}} Jahren</p>
+    {{else}}
+            {{/* Form with action: works without JavaScript too (redirect to the event page) */}}
+      <form action="/events/{{.ID}}/attendance" method="post"
+            hx-post="/events/{{.ID}}/attendance" hx-target="closest .event-card" hx-swap="outerHTML">
+        <button class="btn btn--primary" type="submit">Zum Event anmelden</button>
+      </form>
+    {{end}}
+    {{/* Paying the entry fee of other people (internal/payments); the viewer need not be registered */}}
+    {{if $.CanPayForOthers}}
+    <a class="btn btn--small" href="/events/{{.ID}}/payment/others">Clan-Anmeldung</a>
+    {{end}}
+  </div>
+  {{end}}
+</article>
+{{end}}
+{{end}}

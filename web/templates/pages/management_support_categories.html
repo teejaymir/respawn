@@ -1,0 +1,14 @@
+{{/* GET /management/support-categories – manage the support categories.
+   Data: support.categoryPageData; the content is the fragment admin_support_categories_section. */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    <a class="back-link" href="/management/support">Alle Tickets</a>
+    <header class="admin__header">
+      <h1 class="page-title">Support-Kategorien</h1>
+    </header>
+    {{template "admin_support_categories_section" .Data}}
+  </section>
+</div>
+{{end}}

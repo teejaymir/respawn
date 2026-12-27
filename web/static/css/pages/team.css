@@ -1,0 +1,194 @@
+/*
+ * Team: public team page (/team) and management (Admin → Team).
+ */
+
+/* ---------- Team page ---------- */
+
+/* Cards in a grid that adapts to the width (Full HD: 7 per row).
+   min(12rem, 40%): on the smartphone two cards always fit side by side, instead of
+   a single portrait taking up the whole screen width. */
+.team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 40%), 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-card {
+  display: grid;
+  gap: var(--space-1);
+  text-align: center;
+}
+
+/* Photo always square, cropped in the center – regardless of the format the
+   original has. The initials area has the same shape. */
+.team-card__photo {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+}
+
+.team-card__photo--initials {
+  display: grid;
+  place-items: center;
+  color: var(--color-text-muted);
+  font-family: var(--font-heading);
+  font-size: var(--text-2xl);
+  font-weight: var(--heading-weight);
+  font-stretch: var(--heading-stretch);
+  letter-spacing: 0.05em;
+}
+
+.team-card__name {
+  margin-block-start: var(--space-2);
+  font-size: var(--text-lg);
+  color: var(--color-heading);
+}
+
+.team-card__motto {
+  overflow-wrap: anywhere;
+  color: var(--color-link);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* ---------- Management: list ---------- */
+
+/* Arrows side by side in an inner element – the cell itself stays a
+   table cell (display: flex on the <td> would misalign it). */
+.team-table__order {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.team-table__order button:disabled {
+  visibility: hidden; /* space stays, so that the column does not jump */
+}
+
+/* Small round photo or initials in tables */
+.team-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+  background: var(--color-surface-raised);
+  vertical-align: middle;
+}
+
+.team-avatar--initials {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.team-avatar--large {
+  width: 6rem;
+}
+
+/* ---------- Management: editing ---------- */
+
+/* Preview (narrow) next to the motto; one below the other on narrow screens */
+.team-edit {
+  display: grid;
+  grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  margin-block-end: var(--space-4);
+}
+
+@media (max-width: 48rem) {
+  .team-edit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.team-edit__row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.team-edit__row input {
+  flex: 1;
+}
+
+.team-photo {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.team-photo__current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* ---------- Team photo ---------- */
+
+/* Shared photo at full width above the cards. The height is limited (at most 60 %
+   of the window, cropped centrally) so that the cards also fit on smaller screens. */
+.team-photo-group {
+  margin: 0 0 var(--space-6);
+}
+
+.team-photo-group__image {
+  display: block;
+  width: 100%;
+  max-height: min(30rem, 60vh);
+  object-fit: cover;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+/* Preview in the admin: smaller, without spacing below (the grid sets it) */
+.team-photo-group--preview {
+  max-width: 40rem;
+  margin: 0;
+}
+
+.team-photo-group__caption {
+  margin-block-start: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* Overview in the admin: small preview, text, button on the right */
+.team-group-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-block: var(--space-4);
+}
+
+.team-group-summary > div {
+  flex: 1 1 15rem;
+}
+
+.team-group-summary .card__title {
+  margin-block-end: var(--space-1);
+}
+
+.team-group-summary__thumbnail {
+  width: 9rem;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+}
+
+/* Motto cell in the management table: long mottos wrap instead of widening the table. */
+.team-table__motto {
+  min-width: 0;
+  max-width: 24rem;
+  overflow-wrap: anywhere;
+}

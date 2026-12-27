@@ -1,0 +1,30 @@
+{{/* GET /management/news – management list of all news including drafts. Data: news.adminListData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <header class="admin__header">
+      <h1 class="page-title">News</h1>
+      {{if .CanCreate}}<a class="btn btn--primary" href="/management/news/new">News schreiben</a>{{end}}
+    </header>
+
+    <form class="toolbar" action="/management/news" method="get" role="search"
+          hx-get="/management/news" hx-trigger="input delay:300ms, submit"
+          hx-target="#news-results" hx-push-url="true">
+      <input class="toolbar__search" type="search" name="q" value="{{.Query}}"
+             placeholder="Titel oder Autor …" aria-label="News suchen">
+      <select name="status" aria-label="Nach Status filtern">
+        <option value="">Alle</option>
+        <option value="published"{{if eq .Status "published"}} selected{{end}}>Veröffentlicht</option>
+        <option value="scheduled"{{if eq .Status "scheduled"}} selected{{end}}>Geplant</option>
+        <option value="draft"{{if eq .Status "draft"}} selected{{end}}>Entwürfe</option>
+      </select>
+      <noscript><button class="btn" type="submit">Filtern</button></noscript>
+    </form>
+
+    <div id="news-results">{{template "admin_news_results" .}}</div>
+    {{end}}
+  </section>
+</div>
+{{end}}

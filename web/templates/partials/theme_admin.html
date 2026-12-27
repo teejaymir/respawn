@@ -1,0 +1,94 @@
+{{/* Card "Theme-Ordner" of Admin → Darstellung (package internal/theme, data theme.FolderSection):
+     the themes found in the folder (THEME_DIR), subfolders skipped because of their name, the
+     active theme, which blocks and pages its templates replace, theme.css, its mail layout, load
+     errors and answers and mails that fell back to the built-in templates.
+     Errors are technical texts for the operator who maintains the folder. */}}
+{{define "theme_folder"}}
+<section class="card appearance-section theme-folder">
+  <h2 class="card__title">Theme-Ordner</h2>
+  {{if not .Folder.HasFolder}}
+  <p>
+    Kein Theme-Ordner eingerichtet. Wer den Server betreibt, kann einen Ordner einbinden, in dem jeder
+    Unterordner ein Theme mit eigenen Templates, CSS und Schriften ist (<code>THEME_DIR</code>, siehe Wiki
+    „Betrieb → Theme-Ordner“).
+  </p>
+  {{else}}
+  {{with .Folder.ScanError}}<p class="alert alert--error">Theme-Ordner nicht lesbar: <code>{{.}}</code></p>{{end}}
+  {{if .Folder.HasLegacyFiles}}
+  <p class="alert alert--info">
+    Direkt im Theme-Ordner liegen <code>theme.css</code>, <code>templates</code> oder <code>assets</code> – sie
+    werden nicht mehr verwendet. Verschiebe sie in einen Unterordner, z. B. <code>mein-theme/</code>, klicke
+    „Neu laden“ und wähle das Theme aus.
+  </p>
+  {{end}}
+  {{if .Folder.SkippedNames}}
+  <p class="alert alert--info">
+    Übersprungen wegen ungültigem Namen:
+    {{range $index, $name := .Folder.SkippedNames}}{{if $index}}, {{end}}<code>{{$name}}</code>{{end}}{{if .Folder.HasMoreSkippedNames}} (und weitere){{end}}.
+    Erlaubt sind Buchstaben ohne Umlaute, Ziffern, <code>-</code> und <code>_</code>, beginnend mit Buchstabe
+    oder Ziffer, höchstens 64 Zeichen. Benenne den Ordner um und klicke „Neu laden“.
+  </p>
+  {{end}}
+  {{if .Folder.IsTruncated}}<p class="alert alert--info">Zu viele Themes im Ordner: Angezeigt werden nur die ersten {{len .Folder.ThemeNames}}.</p>{{end}}
+  <dl class="facts">
+    <div><dt>Aktives Theme</dt><dd>
+      {{if not .Folder.ActiveTheme}}Eingebautes Theme
+      {{else if .Folder.IsActiveMissing}}<span class="status status--off"><span>Theme <code>{{.Folder.ActiveTheme}}</code> nicht gefunden – eingebautes Aussehen aktiv</span></span>
+      {{else if .Templates.LoadError}}<code>{{.Folder.ActiveTheme}}</code> <span class="status status--off">Fehler – eingebaute Templates aktiv</span>
+      {{else}}<code>{{.Folder.ActiveTheme}}</code> <span class="status status--ok">aktiv</span>{{end}}
+    </dd></div>
+    <div><dt>Gefundene Themes</dt><dd>{{with .Folder.ThemeNames}}{{range $index, $name := .}}{{if $index}}, {{end}}<code>{{$name}}</code>{{end}}{{else}}keine{{end}}</dd></div>
+    <div><dt>Eigene Blöcke</dt><dd>{{with .Templates.OverriddenBlocks}}{{range $index, $block := .}}{{if $index}}, {{end}}<code>{{$block}}</code>{{end}}{{else}}keine{{end}}</dd></div>
+    <div><dt>Eigene Seiten</dt><dd>{{with .Templates.OverriddenPages}}{{range $index, $page := .}}{{if $index}}, {{end}}<code>{{$page}}</code>{{end}}{{else}}keine{{end}}</dd></div>
+    <div><dt>theme.css</dt><dd>{{if .Folder.HasStylesheet}}eingebunden ({{.Folder.StylesheetLength}} Bytes){{else}}keine{{end}}</dd></div>
+    <div><dt>Hell und dunkel</dt><dd>{{if not .Folder.HasStylesheet}}wie eingebaut
+      {{else if .Folder.HasColorModes}}erkannt – Auswahl unter „Mein Konto“
+      {{else}}nicht erkannt – die Seite bleibt dunkel{{end}}</dd></div>
+    <div><dt>Rückfälle</dt><dd>{{.Templates.FallbackCount}} seit dem Laden</dd></div>
+    <div><dt>E-Mail-Layout</dt><dd>
+      {{if .Mail.LoadError}}<span class="status status--off">Fehler – eingebautes E-Mail-Layout aktiv</span>
+      {{else if .Mail.IsLoaded}}<span class="status status--ok">eigenes Layout aktiv</span>
+      {{else}}eingebaut{{end}}
+    </dd></div>
+    <div><dt>Eigene E-Mail-Blöcke</dt><dd>{{with .Mail.OverriddenBlocks}}{{range $index, $block := .}}{{if $index}}, {{end}}<code>{{$block}}</code>{{end}}{{else}}keine{{end}}</dd></div>
+    <div><dt>E-Mail-Rückfälle</dt><dd>{{.Mail.FallbackCount}} seit dem Laden</dd></div>
+  </dl>
+  {{with .Templates.LoadError}}<p class="alert alert--error">Templates nicht geladen: <code>{{.}}</code></p>{{end}}
+  {{with .Mail.LoadError}}<p class="alert alert--error">E-Mail-Layout nicht geladen: <code>{{.}}</code></p>{{end}}
+  {{with .Folder.StylesheetError}}<p class="alert alert--error">theme.css nicht geladen: <code>{{.}}</code></p>{{end}}
+  {{with .Templates.LastFallback}}
+  <p class="alert alert--info">
+    Zuletzt ist ein Template des Themes beim Anzeigen gescheitert ({{formatDate $.Templates.LastFallbackAt}}), die Seite kam
+    aus den eingebauten Templates: <code>{{.}}</code>
+  </p>
+  {{end}}
+  {{with .Mail.LastFallback}}
+  <p class="alert alert--info">
+    Zuletzt ist das E-Mail-Layout des Themes beim Versenden gescheitert ({{formatDate $.Mail.LastFallbackAt}}), die Mail
+    ging im eingebauten Layout raus: <code>{{.}}</code>
+  </p>
+  {{end}}
+  <form class="form theme-folder__choice" action="/admin/settings/appearance/theme-folder" method="post">
+    <div class="field">
+      <label for="theme-active">Theme wählen</label>
+      <select id="theme-active" name="active_theme">
+        <option value=""{{if or (not .Folder.ActiveTheme) .Folder.IsActiveMissing}} selected{{end}}>Eingebautes Theme (kein Ordner)</option>
+        {{range .Folder.ThemeNames}}<option value="{{.}}"{{if eq . $.Folder.ActiveTheme}} selected{{end}}>{{.}}</option>{{end}}
+      </select>
+    </div>
+    <button class="btn btn--primary" type="submit">Übernehmen</button>
+  </form>
+  <form class="theme-folder__reload" action="/admin/settings/appearance/theme-folder/reload" method="post">
+    <button class="btn" type="submit">Neu laden</button>
+  </form>
+  <p class="field__hint">
+    Die Wahl gilt sofort für alle, auch für E-Mails. „Eingebautes Theme“ zeigt wieder das Aussehen von Respawn – etwa, wenn ein
+    Theme nach einem Update nicht mehr passt. „Neu laden“ sucht neue Themes im Ordner und liest Templates (auch <code>templates/mail/layout.html</code>) und
+    <code>theme.css</code> des aktiven Themes nach Änderungen neu. „Hell und dunkel“ gilt als erkannt, wenn
+    <code>theme.css</code> Regeln für <code>[data-color-mode="light"]</code> und
+    <code>[data-color-mode="dark"]</code> enthält; ohne sie liegt die Datei auf dem dunklen Aussehen. Ohne
+    <code>theme.css</code> gilt das eingebaute Aussehen mit Hell und Dunkel.
+  </p>
+  {{end}}
+</section>
+{{end}}

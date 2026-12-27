@@ -1,0 +1,33 @@
+{{/* GET /admin/team – internal team overview. Data: team.teamPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    <header class="admin__header">
+      <h1 class="page-title">Team</h1>
+      <a class="btn btn--ghost" href="/team" target="_blank" rel="noopener">Teamseite ansehen</a>
+    </header>
+    <p class="field__hint">
+      Zum Team gehört jeder aktive Nutzer mit einer Rolle, die als „Team“ markiert ist
+      {{- if .User.Can "roles.manage"}} (<a href="/admin/roles">Rollen &amp; Rechte</a>){{end}}.
+      Hier legst du Motto, Foto und die Reihenfolge auf der Teamseite fest.
+    </p>
+
+        {{/* Team photo: small preview, edited on its own page */}}
+    <section class="card team-group-summary">
+      {{with .Data.GroupPhoto.URL}}<img class="team-group-summary__thumbnail" src="{{.}}" alt="">{{end}}
+      <div>
+        <h2 class="card__title">Teamfoto</h2>
+        {{if .Data.GroupPhoto.MediaID}}
+        <p class="text-muted">{{with .Data.GroupPhoto.Caption}}„{{.}}“{{else}}ohne Bildunterschrift{{end}}</p>
+        {{else}}
+        <p class="text-muted">Noch kein Teamfoto – es erscheint auf der Teamseite über den Karten.</p>
+        {{end}}
+      </div>
+      <a class="btn" href="/admin/team/photo">{{if .Data.GroupPhoto.MediaID}}Teamfoto ändern{{else}}Teamfoto festlegen{{end}}</a>
+    </section>
+
+    {{template "team_admin_list" .Data.Members}}
+  </section>
+</div>
+{{end}}

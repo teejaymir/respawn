@@ -1,0 +1,117 @@
+/* Circular mails (Verwaltung → Rundmails): the recipients of a mail, sending and planning, and
+   the own groups. */
+
+/* ---------- Cards ---------- */
+
+/* Text, table and forms of these cards one below the other with even spacing */
+.circular-recipients,
+.circular-members {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.circular-recipients .card__title,
+.circular-members .card__title {
+  margin: 0;
+}
+
+.circular-members .search-add {
+  margin-block-start: var(--space-2);
+}
+
+/* ---------- Adding a recipient source ---------- */
+
+/* One form per kind of source, side by side where they fit */
+.circular-source-forms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-5) var(--space-4);
+  padding-block-start: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.circular-source-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* The buttons of all forms line up at the bottom, however tall the fields above them are */
+.circular-source-form .btn {
+  align-self: flex-start;
+  margin-block-start: auto;
+}
+
+.circular-source-form__statuses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* ---------- Sending and planning ---------- */
+
+.circular-send__timing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+}
+
+.circular-send__timing legend {
+  padding: 0;
+  margin-block-end: var(--space-2);
+  font-weight: 600;
+}
+
+/* Radios get the accent colour that checkboxes have from base.css */
+.circular-send__timing input {
+  accent-color: var(--color-accent-line);
+}
+
+.circular-send__timing .checkbox:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.circular-send .field {
+  max-width: 20rem;
+}
+
+/* The date field and the words of the button follow the chosen timing – pure CSS */
+.circular-send:not(:has(input[name="timing"][value="now"]:checked)) .circular-send__only-now,
+.circular-send:not(:has(input[name="timing"][value="at"]:checked)) .circular-send__only-at,
+.circular-send:not(:has(input[name="timing"][value="with_news"]:checked)) .circular-send__only-with-news {
+  display: none;
+}
+
+.circular-unschedule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* ---------- Cards with a single button ---------- */
+
+/* Test mail and "Als Rundmail senden": the button below the explaining text */
+.circular-card-form {
+  margin-block-start: var(--space-3);
+}
+
+/* ---------- News editor ---------- */
+
+/* Empty for a draft of a news post: then it takes no room at all */
+.news-circular:not(:has(*)) {
+  display: none;
+}
+
+/* ---------- Groups ---------- */
+
+.circular-group-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}

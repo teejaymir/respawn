@@ -1,0 +1,240 @@
+{{/* Fragments of the sponsor management. */}}
+
+{{/* Result table of the list (sponsors.sponsorListData); the search replaces
+   only this fragment via HTMX. */}}
+{{define "admin_sponsors_results"}}
+{{if .Sponsors}}
+<div class="table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th><span class="visually-hidden">Logo</span></th>
+        <th>Name</th>
+        <th>Stufe</th>
+        <th>Kontaktperson</th>
+        <th>Ort</th>
+        <th><span class="visually-hidden">Aktionen</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Sponsors}}
+      <tr id="admin-sponsor-{{.ID}}" class="table__row">
+        <td>
+          {{with .LogoThumbnailURL}}<img class="sponsor-thumbnail" src="{{.}}" alt="" loading="lazy">
+          {{- else}}<span class="sponsor-thumbnail sponsor-thumbnail--empty" aria-hidden="true"></span>{{end}}
+        </td>
+        <td>
+          <a class="table__link" href="/management/sponsors/{{.ID}}">{{.Name}}</a>
+          {{if not .IsActive}}<span class="tag">inaktiv</span>{{end}}
+        </td>
+        <td>{{.LevelName}}</td>
+        <td>{{.ContactPerson}}</td>
+        <td>{{.City}}</td>
+        <td class="table__actions">
+          <a class="btn btn--small" href="/management/sponsors/{{.ID}}">Öffnen</a>
+          <a class="btn btn--small" href="/management/sponsors/{{.ID}}/edit">Bearbeiten</a>
+          <button class="btn btn--small btn--danger" type="button"
+                  hx-delete="/management/sponsors/{{.ID}}" hx-target="#admin-sponsor-{{.ID}}" hx-swap="outerHTML swap:250ms"
+                  hx-confirm="Sponsor „{{.Name}}“ wirklich löschen?">Löschen</button>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{else if .Query}}
+<p class="empty-state">Keine Sponsoren gefunden.</p>
+{{else}}
+<p class="empty-state">Hier gibt es noch keine Sponsoren. <a href="/management/sponsors/new">Sponsor anlegen</a></p>
+{{end}}
+{{end}}
+
+{{/* Form for all details of a sponsor (sponsors.sponsorFormData) in
+   three sections. On errors HTMX replaces the form; after saving it goes
+   to the sponsor's page. */}}
+{{define "admin_sponsor_form"}}
+{{$action := "/management/sponsors"}}{{if not .IsNew}}{{$action = printf "/management/sponsors/%d" .Sponsor.ID}}{{end}}
+<form id="sponsor-form" class="card form" action="{{$action}}" method="post" autocomplete="off"
+      hx-post="{{$action}}" hx-target="this" hx-swap="outerHTML"
+      hx-disabled-elt="find button[type=submit]">
+  {{if not .IsNew}}{{template "form_version" .FormVersion}}{{end}}
+  <fieldset class="form__section">
+    <legend>Allgemein</legend>
+    <div class="field{{if .Errors.name}} has-error{{end}}">
+      <label for="sponsor-name">Name</label>
+      <input id="sponsor-name" name="name" type="text" maxlength="100" required value="{{.Values.Name}}">
+      {{with .Errors.name}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+
+    <div class="sponsor-form__row">
+      <div class="field{{if .Errors.level_id}} has-error{{end}}">
+        <label for="sponsor-level">Stufe <span class="optional">optional</span></label>
+        <select id="sponsor-level" name="level_id">
+          <option value="">– keine –</option>
+          {{range .Levels}}
+          <option value="{{.ID}}"{{if $.IsLevelSelected .ID}} selected{{end}}>{{.Name}}</option>
+          {{end}}
+        </select>
+        {{with .Errors.level_id}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+      <div class="field{{if .Errors.website_url}} has-error{{end}}">
+        <label for="sponsor-website-url">Website <span class="optional">optional</span></label>
+        <input id="sponsor-website-url" name="website_url" type="url" maxlength="500" value="{{.Values.WebsiteURL}}"
+               placeholder="https://…">
+        {{with .Errors.website_url}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+    </div>
+
+    <label class="checkbox">
+      <input type="checkbox" name="is_active"{{if .Values.IsActive}} checked{{end}}>
+      <span>Aktiv (ehemalige Sponsoren auf inaktiv setzen)</span>
+    </label>
+
+    <div class="field{{if .Errors.info}} has-error{{end}}">
+      <label for="sponsor-info">Info-Text <span class="optional">optional</span></label>
+      {{template "markdown_editor" .Editor}}
+      {{with .Errors.info}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </fieldset>
+
+  <fieldset class="form__section">
+    <legend>Kontakt</legend>
+    <div class="field{{if .Errors.street}} has-error{{end}}">
+      <label for="sponsor-street">Straße und Hausnummer <span class="optional">optional</span></label>
+      <input id="sponsor-street" name="street" type="text" maxlength="100" value="{{.Values.Street}}">
+      {{with .Errors.street}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+        {{/* Postal code narrow, city wide (like the address in the profile) */}}
+    <div class="profile-address">
+      <div class="field{{if .Errors.postal_code}} has-error{{end}}">
+        <label for="sponsor-postal-code">PLZ</label>
+        <input id="sponsor-postal-code" name="postal_code" type="text" maxlength="100" value="{{.Values.PostalCode}}">
+        {{with .Errors.postal_code}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+      <div class="field{{if .Errors.city}} has-error{{end}}">
+        <label for="sponsor-city">Ort</label>
+        <input id="sponsor-city" name="city" type="text" maxlength="100" value="{{.Values.City}}">
+        {{with .Errors.city}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+    </div>
+    <div class="field{{if .Errors.contact_person}} has-error{{end}}">
+      <label for="sponsor-contact-person">Kontaktperson <span class="optional">optional</span></label>
+      <input id="sponsor-contact-person" name="contact_person" type="text" maxlength="100" value="{{.Values.ContactPerson}}">
+      {{with .Errors.contact_person}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="sponsor-form__row">
+            {{/* type="text" instead of "email": the server does the check, with an understandable message */}}
+      <div class="field{{if .Errors.email}} has-error{{end}}">
+        <label for="sponsor-email">E-Mail <span class="optional">optional</span></label>
+        <input id="sponsor-email" name="email" type="text" inputmode="email" maxlength="254" value="{{.Values.Email}}">
+        {{with .Errors.email}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+      <div class="field{{if .Errors.phone}} has-error{{end}}">
+        <label for="sponsor-phone">Telefon <span class="optional">optional</span></label>
+        <input id="sponsor-phone" name="phone" type="tel" maxlength="40" value="{{.Values.Phone}}">
+        {{with .Errors.phone}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class="form__section">
+    <legend>Intern</legend>
+    <div class="field{{if .Errors.internal_notes}} has-error{{end}}">
+      <label for="sponsor-internal-notes">Interne Notizen <span class="optional">optional</span></label>
+      <textarea id="sponsor-internal-notes" name="internal_notes" rows="5" maxlength="2000">{{.Values.InternalNotes}}</textarea>
+      <p class="field__hint">Nur im Admin sichtbar, Klartext.</p>
+      {{with .Errors.internal_notes}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </fieldset>
+
+  <div class="form__actions">
+    {{if not .IsNew}}
+    <a class="btn btn--ghost" href="/management/sponsors/{{.Sponsor.ID}}">Abbrechen</a>
+    {{end}}
+    <button class="btn btn--primary" type="submit">{{if .IsNew}}Anlegen{{else}}Speichern{{end}}</button>
+  </div>
+</form>
+{{end}}
+
+{{/* Level management (sponsors.levelPageData): table with a form per row
+   and "Stufe anlegen". Every change replaces the whole fragment.
+   A <form> must not span several table cells – so it stands
+   empty in the actions cell, and the inputs belong to it via form="…"
+   (htmx collects via form.elements, which includes these fields). */}}
+{{define "admin_sponsor_levels_section"}}
+<div id="sponsor-levels" class="sponsor-levels">
+  {{if .Levels}}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Reihenfolge</th>
+          <th>Sponsoren</th>
+          <th><span class="visually-hidden">Aktionen</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Levels}}
+        {{$values := $.ValuesFor .}}{{$formID := printf "sponsor-level-form-%d" .ID}}
+        <tr id="sponsor-level-{{.ID}}" class="table__row">
+          <td>
+            <div class="field{{if $values.Errors.name}} has-error{{end}}">
+              <label class="visually-hidden" for="sponsor-level-name-{{.ID}}">Name</label>
+              <input id="sponsor-level-name-{{.ID}}" form="{{$formID}}" name="name" type="text" maxlength="60" required
+                     value="{{$values.Name}}">
+              {{with $values.Errors.name}}<p class="field__error">{{.}}</p>{{end}}
+            </div>
+          </td>
+          <td>
+            <div class="field{{if $values.Errors.position}} has-error{{end}}">
+              <label class="visually-hidden" for="sponsor-level-position-{{.ID}}">Reihenfolge</label>
+              <input id="sponsor-level-position-{{.ID}}" class="sponsor-levels__position" form="{{$formID}}" name="position"
+                     type="number" min="0" max="999" required value="{{$values.Position}}">
+              {{with $values.Errors.position}}<p class="field__error">{{.}}</p>{{end}}
+            </div>
+          </td>
+                    {{/* The label is only shown by CSS on narrow screens, where the table header is omitted */}}
+          <td class="sponsor-levels__count"><span class="sponsor-levels__count-label">Sponsoren: </span>{{.SponsorCount}}</td>
+          <td class="table__actions">
+            <form id="{{$formID}}" action="/management/sponsor-levels/{{.ID}}" method="post"
+                  hx-post="/management/sponsor-levels/{{.ID}}" hx-target="#sponsor-levels" hx-swap="outerHTML">
+              <button class="btn btn--small" type="submit">Speichern</button>
+            </form>
+            <button class="btn btn--small btn--danger" type="button"
+                    hx-delete="/management/sponsor-levels/{{.ID}}" hx-target="#sponsor-level-{{.ID}}" hx-swap="outerHTML swap:250ms"
+                    hx-confirm="Stufe „{{.Name}}“ löschen? Die Sponsoren behalten ihre Daten, nur die Stufe entfällt.">Löschen</button>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="empty-state">Noch keine Stufen angelegt.</p>
+  {{end}}
+
+    {{/* Smaller order is higher up – in the list and later publicly */}}
+  <form class="card form sponsor-levels__new" action="/management/sponsor-levels" method="post"
+        hx-post="/management/sponsor-levels" hx-target="#sponsor-levels" hx-swap="outerHTML">
+    <h2 class="card__title">Stufe anlegen</h2>
+    <div class="sponsor-form__row">
+      <div class="field{{if .NewLevel.Errors.name}} has-error{{end}}">
+        <label for="sponsor-level-new-name">Name</label>
+        <input id="sponsor-level-new-name" name="name" type="text" maxlength="60" required value="{{.NewLevel.Name}}">
+        {{with .NewLevel.Errors.name}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+      <div class="field{{if .NewLevel.Errors.position}} has-error{{end}}">
+        <label for="sponsor-level-new-position">Reihenfolge</label>
+        <input id="sponsor-level-new-position" name="position" type="number" min="0" max="999" required
+               value="{{with .NewLevel.Position}}{{.}}{{else}}0{{end}}">
+        <p class="field__hint">Kleinere Zahl = weiter oben.</p>
+        {{with .NewLevel.Errors.position}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+    </div>
+    <div class="form__actions">
+      <button class="btn btn--primary" type="submit">Anlegen</button>
+    </div>
+  </form>
+</div>
+{{end}}

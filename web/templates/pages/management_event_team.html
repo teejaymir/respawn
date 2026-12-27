@@ -1,0 +1,31 @@
+{{/* GET /management/events/{id}/team – team planning of an event in the management area:
+   presence windows (create/change), presence of the team and shifts.
+   Without a team planning created, only the form. Fragments in
+   partials/teamplan_admin.html.
+   Data: teamplan.teamPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/management/events/{{.Event.ID}}">{{.Event.Name}}</a>
+    <header class="admin__header">
+      <h1 class="page-title">Teamplanung</h1>
+    </header>
+    <p class="teamplan-intro">
+      {{formatPeriod .Event.StartsAt .Event.EndsAt}} · Zum Team gehören alle mit dem Status
+      <strong>Orga</strong> bei diesem Event. Sie kreuzen ihre Anwesenheit auf der Event-Seite an
+      und tragen sich dort in Schichten ein.
+    </p>
+
+    <section class="card">
+      <h2 class="card__title">Anwesenheitsfenster</h2>
+      {{template "admin_teamplan_plan_form" .PlanForm}}
+    </section>
+
+    {{with .Presence}}{{template "admin_teamplan_presence" .}}{{end}}
+    {{with .Shifts}}{{template "admin_teamplan_shifts" .}}{{end}}
+    {{end}}
+  </section>
+</div>
+{{end}}

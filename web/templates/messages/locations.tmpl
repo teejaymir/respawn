@@ -1,0 +1,84 @@
+{{/* Messages of the location area with seating plans (package locations). */}}
+
+{{/* ---------- Permission ---------- */}}
+
+{{define "locations.permission_group"}}Locations{{end}}
+{{define "locations.permission_manage_label"}}Locations verwalten{{end}}
+{{define "locations.permission_manage_description"}}Locations und ihre Sitzpläne anlegen, bearbeiten und löschen.{{end}}
+
+{{/* ---------- Page titles ---------- */}}
+
+{{define "locations.admin_title"}}Locations verwalten{{end}}
+{{define "locations.new_title"}}Location anlegen{{end}}
+{{/* Data: Plan (seating plan name), Location (location name) */}}
+{{define "locations.seating_plan_editor_title"}}{{.Plan}} – {{.Location}}{{end}}
+
+{{/* ---------- Locations ---------- */}}
+
+{{define "locations.in_use"}}Die Location wird von Events benutzt und kann nicht gelöscht werden.{{end}}
+{{define "locations.name_taken"}}Diese Location gibt es schon.{{end}}
+{{/* Data: location name */}}
+{{define "locations.created"}}Location „{{.}}“ angelegt.{{end}}
+{{/* Data: location name */}}
+{{define "locations.deleted"}}Location „{{.}}“ gelöscht.{{end}}
+
+{{/* ---------- Seating plans ---------- */}}
+
+{{define "locations.seating_plan_not_found"}}Diesen Sitzplan gibt es nicht (mehr).{{end}}
+{{define "locations.seating_plan_in_use"}}Der Sitzplan wird von einem Event benutzt und kann nicht gelöscht werden.{{end}}
+{{define "locations.seating_plan_name_taken"}}Diesen Sitzplan gibt es an dieser Location schon.{{end}}
+{{/* Data: seating plan name */}}
+{{define "locations.seating_plan_created"}}Sitzplan „{{.}}“ angelegt.{{end}}
+{{define "locations.seating_plan_saved"}}Sitzplan gespeichert.{{end}}
+{{/* Data: SeatLabels – seats the plan now blocks that a person already holds in a running or upcoming event */}}
+{{define "locations.seating_plan_saved_with_held_blocks"}}Sitzplan gespeichert. Schon vergeben {{if eq (len .SeatLabels) 1}}ist der Platz{{else}}sind die Plätze{{end}} {{range $index, $label := .SeatLabels}}{{if $index}}, {{end}}{{$label}}{{end}} – {{if eq (len .SeatLabels) 1}}er bleibt{{else}}sie bleiben{{end}} bei der Person und {{if eq (len .SeatLabels) 1}}ist{{else}}sind{{end}} erst nach der Freigabe gesperrt.{{end}}
+{{define "locations.seating_plan_changed"}}Der Sitzplan wurde inzwischen geändert (von jemand anderem oder in einem anderen Tab). Nicht gespeichert – bitte neu laden.{{end}}
+{{/* Data: locations.ReservedSeatsRemovedError (.EventName, .SeatLabels) */}}
+{{define "locations.reserved_seats_removed"}}Nicht gespeichert: „{{.EventName}}“ hat {{if eq (len .SeatLabels) 1}}den Platz{{else}}die Plätze{{end}} {{range $index, $label := .SeatLabels}}{{if $index}}, {{end}}{{$label}}{{end}} reserviert oder gesperrt. Plätze mit Reservierung müssen mit Gruppe und Nummer erhalten bleiben – erst in der Platzvergabe des Events freigeben.{{end}}
+{{/* Data: seating plan name */}}
+{{define "locations.seating_plan_deleted"}}Sitzplan „{{.}}“ gelöscht.{{end}}
+{{define "locations.invalid_input"}}Ungültige Angaben.{{end}}
+
+{{/* ---------- Form field errors ---------- */}}
+
+{{/* Data: maximum number of characters */}}
+{{define "locations.too_long"}}Höchstens {{.}} Zeichen.{{end}}
+{{define "locations.name_required"}}Bitte einen Namen angeben.{{end}}
+{{define "locations.grid_size_invalid"}}Bitte eine Größe von {{.MinGridSize}} bis {{.MaxGridSize}} Feldern angeben.{{end}}
+
+{{/* ---------- Seating plan data (only for faulty editors) ---------- */}}
+
+{{define "locations.cells_invalid"}}Ungültige Sitzplan-Daten.{{end}}
+{{define "locations.tile_type_unknown"}}Unbekannter Feldtyp.{{end}}
+{{define "locations.cell_outside_grid"}}Feld außerhalb des Rasters.{{end}}
+{{define "locations.cell_duplicate"}}Ein Feld ist doppelt belegt.{{end}}
+{{define "locations.direction_invalid"}}Ungültige Richtung eines Feldes.{{end}}
+{{define "locations.text_invalid"}}Ein Text-Feld braucht genau ein Zeichen (kein Leerzeichen).{{end}}
+{{/* Data: locations.planLimits */}}
+{{define "locations.block_invalid"}}Eine Sperre gibt es nur bei Plätzen; der Grund darf höchstens {{.MaxBlockNoteLength}} Zeichen lang sein, ohne Leerzeichen am Rand.{{end}}
+{{define "locations.groups_invalid"}}Ungültige Gruppen-Daten.{{end}}
+{{define "locations.groups_too_many"}}Höchstens {{.MaxGroupCount}} Gruppen.{{end}}
+{{define "locations.seat_number_range"}}Platznummern müssen zwischen 1 und {{.MaxSeatNumber}} liegen.{{end}}
+{{/* Data: group name */}}
+{{define "locations.group_name_invalid"}}Gruppenname „{{.}}“: 1–5 Buchstaben oder Ziffern.{{end}}
+{{/* Data: group name */}}
+{{define "locations.group_duplicate"}}Die Gruppe „{{.}}“ gibt es doppelt.{{end}}
+{{/* Data: group name */}}
+{{define "locations.seat_group_unknown"}}Platz in unbekannter Gruppe „{{.}}“.{{end}}
+{{/* Data: seat label, e.g. A-01 */}}
+{{define "locations.seat_number_taken"}}Die Platznummer {{.}} ist doppelt vergeben.{{end}}
+
+{{/* ---------- Field types of the editor toolbar ---------- */}}
+
+{{define "locations.tile_wall"}}Wand{{end}}
+{{define "locations.tile_window"}}Fenster{{end}}
+{{define "locations.tile_door"}}Tür{{end}}
+{{define "locations.tile_table"}}Tisch{{end}}
+{{define "locations.tile_seat"}}Platz{{end}}
+{{define "locations.tile_text"}}Text{{end}}
+{{define "locations.tile_arrow"}}Pfeil{{end}}
+{{define "locations.tile_emergency_exit"}}Notausgang{{end}}
+{{define "locations.tile_info"}}Info{{end}}
+{{define "locations.tile_toilet"}}WC{{end}}
+{{define "locations.tile_catering"}}Getränke{{end}}
+{{define "locations.tile_device"}}Gerät{{end}}

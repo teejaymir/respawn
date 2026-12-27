@@ -1,0 +1,104 @@
+/*
+ * Base styles for HTML elements without classes: background, font, links,
+ * focus frames and uniform form fields. Values come from tokens.css.
+ */
+
+body {
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  color: var(--color-text);
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%, var(--color-background-glow), transparent 70%),
+    var(--color-background);
+  background-attachment: fixed;
+}
+
+/* Headings in the wide, heavy cut of the font (tokens: --heading-weight, --heading-stretch) */
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-heading);
+  font-weight: var(--heading-weight);
+  font-stretch: var(--heading-stretch);
+  color: var(--color-heading);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+a {
+  color: var(--color-link);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition: color var(--duration-fast) var(--ease);
+}
+
+a:hover {
+  color: var(--color-heading);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Form elements: uniform base style, specificity 0 thanks to :where() */
+:where(input:not([type="checkbox"], [type="radio"], [type="color"], [type="hidden"]), select, textarea) {
+  width: 100%;
+  padding: var(--control-padding-block) var(--control-padding-inline);
+  background: var(--color-background);
+  font-size: var(--text-ui);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  transition:
+    border-color var(--duration-fast) var(--ease),
+    box-shadow var(--duration-fast) var(--ease);
+}
+
+:where(input, select, textarea):focus-visible {
+  outline: none;
+  border-color: var(--color-focus);
+  box-shadow: var(--glow-accent);
+}
+
+:where(input, select, textarea):disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+:where(input[type="color"]) {
+  width: 3.25rem;
+  height: 2.1rem;
+  padding: 2px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+:where(input[type="checkbox"]) {
+  accent-color: var(--color-accent-line);
+  width: 1.1em;
+  height: 1.1em;
+}
+
+:where(fieldset) {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+:where(code, .mono) {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}

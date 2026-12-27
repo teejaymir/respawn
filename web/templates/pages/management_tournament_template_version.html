@@ -1,0 +1,20 @@
+{{/* GET /management/tournament-templates/{id}/versions/{version} – one version
+   of a template (immutable). Data: tournaments.templateVersionPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/management/tournament-templates/{{.Template.ID}}">Zurück zur Vorlage</a>
+    <header class="admin__header">
+      <h1 class="page-title">{{.Version.Name}} – Version {{.Version.Version}}</h1>
+    </header>
+    {{if ne .Version.Version .Template.Latest.Version}}
+    <p class="alert alert--info">Das ist eine ältere Fassung – die neueste ist Version {{.Template.Latest.Version}}.</p>
+    {{end}}
+
+    {{template "tournament_template_details" .Version}}
+    {{end}}
+  </section>
+</div>
+{{end}}

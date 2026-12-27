@@ -1,0 +1,13 @@
+{{/* Notification mail: somebody else paid the entry fee of the recipient via PayPal
+   (internal/notifications, kind event_payment_received), subject and plain text.
+   Data: notifications.EventPaymentEmailData. */}}
+{{define "subject"}}Dein Eintritt wurde bezahlt: {{.Data.Event}}{{end}}
+{{define "content"}}Hallo,
+
+{{if .Data.Payer}}{{.Data.Payer}} hat{{else}}Jemand hat{{end}} deinen Eintritt für das Event „{{.Data.Event}}“ bezahlt ({{.Data.Amount}}). Du bist jetzt als bezahlt eingetragen.
+
+Wann: {{.Data.Period}}
+Betrag: {{.Data.Amount}}
+{{if .Data.Payer}}Bezahlt von: {{.Data.Payer}}
+{{end}}
+Zum Event: {{.Data.Link}}{{end}}

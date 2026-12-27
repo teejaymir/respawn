@@ -1,0 +1,49 @@
+{{/* GET /support – "Meine Tickets": the member's tickets, the most recently active first,
+   "Neu" for unread answers. Data: support.ownTicketListData */}}
+{{define "content"}}
+{{with .Data}}
+<header class="page-header page-header--actions">
+  <div>
+    <h1 class="page-title">Support</h1>
+    <p class="page-lead">Fragen oder Probleme? Schreib dem Support-Team ein Ticket.</p>
+  </div>
+  <a class="btn btn--primary" href="/support/new">Neues Ticket</a>
+</header>
+
+{{if .Tickets}}
+<div class="table-wrap">
+  <table class="table support-table">
+    <thead>
+      <tr>
+        <th>Nr.</th>
+        <th>Betreff</th>
+        <th>Status</th>
+        <th>Bearbeitet von</th>
+        <th>Letzte Aktivität</th>
+        <th><span class="visually-hidden">Aktionen</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Tickets}}
+      <tr class="table__row{{if .IsUnread}} is-unread{{end}}">
+        <td class="support-table__number">#{{.ID}}</td>
+        <td>
+          <a class="table__link" href="/support/{{.ID}}">{{.Subject}}</a>
+          {{if .IsUnread}}<span class="badge">Neu</span>{{end}}
+          {{with .CategoryName}}<span class="table__secondary">{{.}}</span>{{end}}
+        </td>
+        <td>{{template "support_status" .Status}}</td>
+        <td>{{if .AssigneeNickname}}{{.AssigneeNickname}}{{else}}<span class="text-muted">noch niemand</span>{{end}}</td>
+        <td>{{formatDate .LastActivityAt}}</td>
+        <td class="table__actions"><a class="btn btn--small" href="/support/{{.ID}}">Öffnen</a></td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{template "pagination" .Pagination}}
+{{else}}
+<p class="empty-state">Du hast noch keine Tickets geschrieben. <a href="/support/new">Neues Ticket</a></p>
+{{end}}
+{{end}}
+{{end}}

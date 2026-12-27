@@ -1,0 +1,11 @@
+{{/* Notification mail: the next match begins (internal/notifications, kind next_match), subject and
+   plain text. Data: notifications.TournamentEmailData (Match always set). */}}
+{{define "subject"}}Dein nächstes Spiel in {{.Data.Tournament}}{{end}}
+{{define "content"}}Hallo,
+
+dein nächstes Spiel im Turnier „{{.Data.Tournament}}“: {{.Data.Match.Team}} gegen {{.Data.Match.Opponent}} ({{.Data.Match.Label}}), ab {{.Data.Match.StartsAt}}.
+{{- if .Data.Match.Note}}
+
+Hinweis der Orga: {{.Data.Match.Note}}{{end}}
+
+Zum Turnier: {{.Data.Link}}{{end}}

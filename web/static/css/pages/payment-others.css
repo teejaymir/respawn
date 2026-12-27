@@ -1,0 +1,89 @@
+/*
+ * The page "Clan-Anmeldung" (package internal/payments): the event, the list of
+ * the people to pay for with the field to add one, and the sum with the button to PayPal.
+ * Layout: one column; list rows and the add row wrap on narrow screens.
+ */
+
+/* ---------- Event and body ---------- */
+
+.payment-others {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.payment-others__event-name {
+  margin-block-end: var(--space-2);
+}
+
+.payment-others__people {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.payment-others__form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.payment-others__empty {
+  color: var(--color-text-muted);
+}
+
+/* ---------- List of people ---------- */
+
+.payment-others__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Nickname grows, amount and button keep their size; a long nickname breaks anywhere */
+.payment-others__person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.payment-others__nickname {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.payment-others__amount {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Adding ---------- */
+
+.payment-others__add-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.payment-others__add-row input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+/* ---------- Sum and payment ---------- */
+
+.payment-others__summary {
+  font-size: var(--text-lg);
+}
+
+.payment-others__pay {
+  display: flex;
+  justify-content: flex-end;
+}

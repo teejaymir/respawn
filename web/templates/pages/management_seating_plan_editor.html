@@ -1,0 +1,214 @@
+{{/* GET /management/locations/{id}/seating-plans/{planID} – editor of a seating plan.
+   seating-editor.js builds the grid from data-plan (JSON in the attribute, not in
+   a <script> – html/template would mask it there as JavaScript).
+   Saving happens via fetch to data-save-url; response as toast.
+   Data: locations.seatingPlanEditorData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="{{.LocationURL}}">Zurück zur Location</a>
+    <header class="admin__header">
+      <h1 class="page-title">Sitzplan · {{.Location.Name}}</h1>
+    </header>
+
+    <div class="seating-editor" data-plan="{{.PlanJSON}}" data-save-url="{{.SaveURL}}">
+            {{/* ---------- Bar: name, size, zoom, undo, seats, save ---------- */}}
+      <div class="card seating-editor__bar">
+        <div class="field seating-editor__name">
+          <label for="seating-editor-name">Name</label>
+          <input id="seating-editor-name" name="name" type="text" maxlength="{{.Limits.MaxNameLength}}" required value="{{.Plan.Name}}">
+        </div>
+
+        <div class="seating-editor__size">
+          <div class="field">
+            <label for="seating-editor-width">Breite</label>
+            <input id="seating-editor-width" name="width" type="number" min="{{.Limits.MinGridSize}}" max="{{.Limits.MaxGridSize}}" value="{{.Plan.Width}}">
+          </div>
+          <span class="seating-editor__times" aria-hidden="true">×</span>
+          <div class="field">
+            <label for="seating-editor-height">Höhe</label>
+            <input id="seating-editor-height" name="height" type="number" min="{{.Limits.MinGridSize}}" max="{{.Limits.MaxGridSize}}" value="{{.Plan.Height}}">
+          </div>
+          <button class="btn" type="button" data-editor-action="resize">Größe ändern</button>
+        </div>
+
+        <div class="seating-editor__group" role="group" aria-label="Zoom">
+          <button class="btn" type="button" data-editor-action="zoom-out" aria-label="Verkleinern" title="Verkleinern">−</button>
+          <button class="btn" type="button" data-editor-action="zoom-in" aria-label="Vergrößern" title="Vergrößern">+</button>
+        </div>
+
+        <button class="btn" type="button" data-editor-action="undo" title="Rückgängig (Strg+Z)" disabled>Rückgängig</button>
+
+                {{/* "ohne Gruppe" and "gesperrt" are counted by seating-editor.js on start */}}
+        <p class="seating-editor__seat-count">Plätze: <strong data-seat-count>{{.Plan.SeatCount}}</strong>
+          · ohne Gruppe: <strong data-ungrouped-seat-count>–</strong>
+          · gesperrt: <strong data-blocked-seat-count>–</strong></p>
+
+        <div class="seating-editor__save">
+          <p class="seating-editor__dirty-hint" role="status">Ungespeicherte Änderungen</p>
+          <button class="btn btn--primary" type="button" data-editor-action="save" title="Speichern (Strg+S)">Speichern</button>
+        </div>
+      </div>
+
+      <div class="seating-editor__body">
+                {{/* ---------- Tools ---------- */}}
+        <div class="card seating-editor__tools">
+          <fieldset class="segmented seating-editor__modes">
+            <legend class="visually-hidden">Werkzeug</legend>
+            <label><input type="radio" name="tool_mode" value="paint" checked><span>Malen</span></label>
+            <label><input type="radio" name="tool_mode" value="rectangle"><span>Rechteck</span></label>
+          </fieldset>
+
+                    {{/* Cell types from the catalog (locations.TileTypes); the preview carries
+             the same classes as a cell in the grid. The lines of wall (as a cross),
+             window and door (horizontal) are set by seating-editor.js on start –
+             with the same functions as in the grid.
+             Eraser = floor. */}}
+          <div class="seating-editor__tile-types" role="group" aria-label="Feldtyp">
+            {{range .TileTypes}}
+            <button class="seating-tool" type="button" data-tile-type="{{.Code}}" data-direction-kind="{{.DirectionKind}}"
+                    data-has-text="{{.HasText}}" data-has-icon="{{.HasIcon}}" aria-pressed="{{if eq .Code "seat"}}true{{else}}false{{end}}">
+              <span class="seating-cell seating-cell--{{.Code}}{{if eq .DirectionKind "arrow"}} seating-cell--up{{end}} seating-tool__preview" aria-hidden="true">
+                {{- if .HasIcon}}<svg class="seating-cell__icon"><use href="{{staticURL "img/seating-icons.svg"}}#{{.Code}}"></use></svg>{{end -}}
+                {{- if .HasText}}A{{end -}}
+              </span>
+              <span class="seating-tool__label">{{.Label}}</span>
+            </button>
+            {{end}}
+            <button class="seating-tool" type="button" data-tile-type="floor" data-direction-kind="" data-has-text="false"
+                    data-has-icon="false" aria-pressed="false">
+              <span class="seating-cell seating-cell--floor seating-tool__preview" aria-hidden="true"></span>
+              <span class="seating-tool__label">Radierer</span>
+            </button>
+          </div>
+
+                    {{/* Seat tools: no cell type, only act on existing seats.
+             "Gruppe zuweisen" gives seats (painting or rectangle) the active
+             group, "Nummer ändern" asks for a new number on click, "Sperren" and
+             "Entsperren" set and remove the block of a seat (see the block options below). */}}
+          <div class="seating-editor__tile-types" role="group" aria-label="Platz-Werkzeuge">
+            <button class="seating-tool" type="button" data-tool="assign-group" aria-pressed="false">
+              <span class="seating-cell seating-cell--seat seating-cell--group-1 seating-tool__preview" aria-hidden="true"></span>
+              <span class="seating-tool__label">Gruppe zuweisen</span>
+            </button>
+            <button class="seating-tool" type="button" data-tool="edit-number" aria-pressed="false">
+              <span class="seating-cell seating-cell--seat seating-cell--group-1 seating-tool__preview" aria-hidden="true"><span class="seating-cell__number">7</span></span>
+              <span class="seating-tool__label">Nummer ändern</span>
+            </button>
+            <button class="seating-tool" type="button" data-tool="block-seat" aria-pressed="false">
+              <span class="seating-cell seating-cell--seat seating-cell--blocked seating-tool__preview" aria-hidden="true"></span>
+              <span class="seating-tool__label">Sperren</span>
+            </button>
+            <button class="seating-tool" type="button" data-tool="unblock-seat" aria-pressed="false">
+              <span class="seating-cell seating-cell--seat seating-tool__preview" aria-hidden="true"></span>
+              <span class="seating-tool__label">Entsperren</span>
+            </button>
+          </div>
+
+                    {{/* Block options: only visible when "Sperren" is selected (CSS :has()) */}}
+          <div class="seating-editor__option seating-editor__block-options">
+            <div class="field">
+              <label for="seating-editor-block-note">Grund <span class="optional">optional</span></label>
+              <input id="seating-editor-block-note" name="block_note" type="text" maxlength="{{.Limits.MaxBlockNoteLength}}" placeholder="z. B. Orga-Tisch">
+            </div>
+            <p class="field__hint">Gesperrte Plätze kann in laufenden und kommenden Events niemand wählen. Der Grund steht auf der Event-Seite für alle, die eingeloggt sind. Wer den Platz schon hat, behält ihn. Die Orga kann gesperrte Plätze in der Platzvergabe trotzdem vergeben.</p>
+          </div>
+
+                    {{/* Direction: only visible when the arrow is selected (CSS :has()) */}}
+          <div class="seating-editor__option seating-editor__arrow-directions" role="group" aria-label="Richtung des Pfeils">
+            <span class="field__label">Richtung</span>
+            <div class="seating-editor__group">
+              <button class="btn" type="button" data-direction-group="arrow" data-direction="up" aria-pressed="true" title="nach oben">↑</button>
+              <button class="btn" type="button" data-direction-group="arrow" data-direction="right" aria-pressed="false" title="nach rechts">→</button>
+              <button class="btn" type="button" data-direction-group="arrow" data-direction="down" aria-pressed="false" title="nach unten">↓</button>
+              <button class="btn" type="button" data-direction-group="arrow" data-direction="left" aria-pressed="false" title="nach links">←</button>
+            </div>
+          </div>
+
+                    {{/* Text: only visible when "Text" is selected; one character per cell */}}
+          <div class="seating-editor__option seating-editor__text-options">
+            <div class="field">
+              <label for="seating-editor-text">Text</label>
+              <input id="seating-editor-text" name="label_text" type="text" maxlength="40" placeholder="z. B. ORGA">
+            </div>
+            <fieldset class="segmented">
+              <legend class="visually-hidden">Schreibrichtung</legend>
+              <label><input type="radio" name="text_orientation" value="horizontal" checked><span>waagerecht</span></label>
+              <label><input type="radio" name="text_orientation" value="vertical"><span>senkrecht</span></label>
+            </fieldset>
+            <p class="field__hint">Klick auf ein Feld schreibt den Text ab dort – ein Zeichen pro Feld, Leerzeichen werden Boden.</p>
+          </div>
+
+          <p class="field__hint">Klicken und ziehen zum Malen. Tasten: R dreht die Richtung, Strg+Z macht rückgängig, Strg+S speichert.</p>
+
+                    {{/* ---------- Groups: seating-editor.js builds the rows from the plan's groups ---------- */}}
+          <section class="seating-groups" aria-labelledby="seating-groups-title">
+            <h2 class="seating-groups__title" id="seating-groups-title">Gruppen</h2>
+            <div class="seating-groups__list" data-group-list></div>
+            <button class="btn btn--small" type="button" data-editor-action="add-group">Gruppe hinzufügen</button>
+            <p class="field__hint">Neue Plätze kommen in die gewählte Gruppe und bekommen deren nächste freie Nummer.</p>
+          </section>
+        </div>
+
+                {{/* ---------- Grid (scrolls within its frame) ---------- */}}
+        <div class="seating-editor__canvas">
+          <div class="seating-grid" style="--seating-width: {{.Plan.Width}}; --seating-height: {{.Plan.Height}}"></div>
+        </div>
+      </div>
+    </div>
+    {{/* UI texts for seating-editor.js (helper editorMessage("key", {placeholder: value})):
+       German texts live only in templates. Must come before the script tag.
+       Limits ({min}, {max}) are filled in by the editor from data-plan (locations.planLimits). */}}
+    <script type="application/json" id="seating-editor-messages">{
+      "grid_size_invalid": "Bitte eine Größe von {min} bis {max} Feldern angeben.",
+      "group_full": "Gruppe {group} ist voll ({max} Plätze).",
+      "seat_without_group": "Platz ohne Gruppe",
+      "seat_blocked": "{seat} – gesperrt",
+      "seat_blocked_with_reason": "{seat} – gesperrt ({reason})",
+      "seat_has_no_group": "Dieser Platz hat keine Gruppe.",
+      "new_number_prompt": "Neue Nummer für {seat}:",
+      "number_invalid": "Bitte eine Zahl von 1 bis {max} angeben.",
+      "seat_number_taken": "{seat} ist schon vergeben.",
+      "label_text_missing": "Bitte zuerst den Text eingeben.",
+      "confirm_remove_outside_cells": "{count} Felder liegen außerhalb und werden entfernt. Fortfahren?",
+      "plan_saved": "Sitzplan gespeichert.",
+      "not_saved_login_expired": "Nicht gespeichert – bitte in einem anderen Tab neu anmelden und erneut speichern.",
+      "http_error": "Fehler {status}",
+      "server_unreachable": "Server nicht erreichbar.",
+      "seats_without_group": "Plätze ohne Gruppe",
+      "group_name_label": "Name der Gruppe",
+      "group_active_label": "Gruppe {group} aktiv",
+      "seats_in_group": "Plätze in der Gruppe",
+      "group_delete_label": "Gruppe {group} löschen",
+      "delete": "Löschen",
+      "numbering_order_label": "Reihenfolge der Nummern",
+      "renumber": "Nummerieren",
+      "too_many_groups": "Höchstens {max} Gruppen.",
+      "group_name_invalid": "Gruppenname „{name}“: 1–5 Buchstaben oder Ziffern.",
+      "group_name_taken": "Die Gruppe „{name}“ gibt es schon.",
+      "confirm_renumber": "Plätze der Gruppe {group} neu durchnummerieren ({numbering})? Bisherige Nummern ändern sich.",
+      "confirm_delete_group": "Gruppe {group} löschen? Ihre {count} Plätze bleiben, verlieren aber Gruppe und Nummer.",
+      "numbering_rows": "zeilenweise",
+      "numbering_columns": "spaltenweise",
+      "without_group": "ohne Gruppe"
+    }</script>
+    <script src="{{staticURL "js/seating-editor.js"}}" defer></script>
+
+    <section class="card danger-zone">
+      <h2 class="card__title">Sitzplan löschen</h2>
+      <div class="danger-zone__row">
+        {{if .CanDelete}}
+        <p>Entfernt den Sitzplan endgültig.</p>
+        <button class="btn btn--danger" type="button" hx-delete="{{.SaveURL}}?from=editor"
+                hx-confirm="Sitzplan „{{.Plan.Name}}“ wirklich löschen?">Löschen</button>
+        {{else}}
+        <p>Der Sitzplan wird von einem Event benutzt und kann nicht gelöscht werden.</p>
+        {{end}}
+      </div>
+    </section>
+    {{end}}
+  </section>
+</div>
+{{end}}

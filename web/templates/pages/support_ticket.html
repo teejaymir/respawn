@@ -1,0 +1,35 @@
+{{/* GET /support/{id} – a ticket for its author: details, public posts (never internal
+   notes), answer and "Erledigt". Data: support.ownTicketPageData */}}
+{{define "content"}}
+{{with .Data}}
+<div class="page-narrow">
+  <a class="back-link" href="/support">Meine Tickets</a>
+  <header class="page-header">
+    <h1 class="page-title"><span class="support-number">#{{.Ticket.ID}}</span> {{.Ticket.Subject}}</h1>
+  </header>
+
+  <section class="card support-summary">
+    <dl class="support-facts">
+      <div><dt>Status</dt><dd>{{template "support_status" .Ticket.Status}}</dd></div>
+      <div><dt>Bearbeitet von</dt><dd>{{if .Ticket.AssigneeNickname}}{{.Ticket.AssigneeNickname}}{{else}}Noch nicht zugewiesen{{end}}</dd></div>
+      {{with .Ticket.CategoryName}}<div><dt>Kategorie</dt><dd>{{.}}</dd></div>{{end}}
+      {{with .Ticket.EventName}}<div><dt>Event</dt><dd>{{.}}</dd></div>{{end}}
+      <div><dt>Geschrieben</dt><dd>{{formatDate .Ticket.CreatedAt}}</dd></div>
+    </dl>
+    {{if not .Ticket.IsClosed}}
+    <form class="support-summary__action" action="/support/{{.Ticket.ID}}/close" method="post"
+          hx-post="/support/{{.Ticket.ID}}/close" hx-confirm="Ticket als erledigt markieren?" hx-disabled-elt="find button[type=submit]">
+      <button class="btn btn--small" type="submit">Erledigt – Ticket schließen</button>
+    </form>
+    {{end}}
+  </section>
+
+  <div class="support-timeline">
+    {{range .Posts}}{{template "support_post" .}}{{end}}
+  </div>
+
+  {{if .Ticket.IsClosed}}<p class="alert alert--info">Dieses Ticket ist erledigt. Eine neue Antwort öffnet es wieder.</p>{{end}}
+  {{template "support_post_form" .ReplyForm}}
+</div>
+{{end}}
+{{end}}

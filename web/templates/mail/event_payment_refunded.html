@@ -1,0 +1,18 @@
+{{/* Notification mail: the orga refunded the entry fee of an event via PayPal
+   (internal/notifications, kind event_payment_refunded, to the participant), HTML part.
+   Data: notifications.EventPaymentEmailData. IsPaidByOther: somebody else paid, Payer is
+   their nickname ("" for a deleted account). PaidAmount is only set if less than that went back. */}}
+{{define "content"}}
+<p style="{{template "mail_style_paragraph_compact"}}">Hallo,</p>
+{{if .Data.IsPaidByOther -}}
+<p style="{{template "mail_style_paragraph"}}">die Orga hat {{if .Data.PaidAmount}}von deinem Eintritt über {{.Data.PaidAmount}} für das Event <strong>{{.Data.Event}}</strong> <strong>{{.Data.Amount}}</strong> per PayPal erstattet.{{else}}deinen Eintritt über <strong>{{.Data.Amount}}</strong> für das Event <strong>{{.Data.Event}}</strong> per PayPal erstattet.{{end}} Das Geld geht an {{if .Data.Payer}}<strong>{{.Data.Payer}}</strong>{{else}}die Person, die bezahlt hat,{{end}} zurück. Deine Anmeldung gilt jetzt wieder als nicht bezahlt.</p>
+{{- else -}}
+<p style="{{template "mail_style_paragraph"}}">die Orga hat {{if .Data.PaidAmount}}von deiner Zahlung über {{.Data.PaidAmount}} für das Event <strong>{{.Data.Event}}</strong> <strong>{{.Data.Amount}}</strong> per PayPal erstattet.{{else}}deine Zahlung über <strong>{{.Data.Amount}}</strong> für das Event <strong>{{.Data.Event}}</strong> per PayPal erstattet.{{end}} Das Geld geht auf dem Weg zurück, auf dem du bezahlt hast. Deine Anmeldung gilt jetzt wieder als nicht bezahlt.</p>
+{{- end}}
+<table role="presentation" cellpadding="0" cellspacing="0" style="{{template "mail_style_detail_table"}}">
+<tr><td class="mail-muted" style="{{template "mail_style_detail_label"}}">Wann</td><td>{{.Data.Period}}</td></tr>
+<tr><td class="mail-muted" style="{{template "mail_style_detail_label"}}">Betrag</td><td>{{.Data.Amount}}{{with .Data.PaidAmount}} von {{.}}{{end}}</td></tr>
+</table>
+<p style="{{template "mail_style_paragraph"}}"><a class="mail-button" href="{{.Data.Link}}" style="{{template "mail_style_button"}}">Zum Event</a></p>
+<p class="mail-muted" style="{{template "mail_style_paragraph_last"}}{{template "mail_style_muted"}}">Link: <a class="mail-link" href="{{.Data.Link}}" style="{{template "mail_style_link"}}{{template "mail_style_long_url"}}">{{.Data.Link}}</a></p>
+{{end}}

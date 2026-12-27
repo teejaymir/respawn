@@ -1,0 +1,282 @@
+/*
+ * Sponsors: the public sidebar (layout block site_sidebar) and, in Verwaltung → Sponsoren,
+ * the filter tabs of the list, the form and the page of a sponsor. Tables, cards and logo
+ * selection use the shared building blocks (admin.css, components.css for .photo-picker).
+ */
+
+/* ---------- Public sidebar ---------- */
+
+/* Card with the active sponsors: below the content on narrow screens, as a column to the right
+   of it from 1100 px (.site-body in layout.css) */
+.sponsor-sidebar {
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.sponsor-sidebar__title {
+  margin-block-end: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* Narrow: tiles side by side as a grid; wide: one column */
+.sponsor-sidebar__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 68.75rem) {
+  .sponsor-sidebar__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The list item stretches to the row height; the tile fills it, so all tiles of a row are equally high */
+.sponsor-sidebar__list > li {
+  display: flex;
+}
+
+/* One sponsor: a link (with website) or a plain tile. Name only: text on the raised surface;
+   with logo: the logo on the light logo backdrop */
+.sponsor-sidebar__tile {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 4.5rem;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.sponsor-sidebar__tile:has(> .sponsor-sidebar__logo) {
+  background: var(--color-logo-backdrop);
+}
+
+a.sponsor-sidebar__tile:hover {
+  box-shadow: var(--glow-accent);
+}
+
+.sponsor-sidebar__logo {
+  display: block;
+  max-width: 100%;
+  max-height: 4rem;
+  object-fit: contain;
+}
+
+/* ---------- Management ---------- */
+
+/* ---------- List ---------- */
+
+/* Filter tabs as in team planning: bottom edge as a line, active tab emphasized */
+.sponsor-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-block-end: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sponsor-tabs__tab {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.sponsor-tabs__tab:hover {
+  color: var(--color-heading);
+}
+
+.sponsor-tabs__tab[aria-current="page"] {
+  border-bottom-color: var(--color-accent-line);
+  color: var(--color-heading);
+}
+
+/* Logo as a small preview image; without a logo an empty box of the same size.
+   contain instead of cover: logos must not be cropped */
+.sponsor-thumbnail {
+  display: block;
+  width: 3rem;
+  height: 2rem;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+
+/* ---------- Formular ---------- */
+
+/* Two fields side by side, one below the other on narrow screens */
+.sponsor-form__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-4);
+}
+
+/* ---------- Manage sponsor levels ---------- */
+
+/* Forms in the table without the spacing of normal fields */
+.sponsor-levels .table .field {
+  margin: 0;
+}
+
+/* Order: three-digit number, not a full field */
+.sponsor-levels__position {
+  max-width: 6rem;
+}
+
+/* Inline form "Speichern" sits next to "Löschen" in the actions cell */
+.sponsor-levels .table__actions form {
+  display: inline;
+}
+
+.sponsor-levels__new {
+  margin-block-start: var(--space-4);
+}
+
+.sponsor-levels__count-label {
+  display: none;
+}
+
+/* Smartphone: input fields need space – each level becomes a block instead of a
+   table row: name across the full width, below it order and number of sponsors,
+   then the buttons. The table header is dropped, the number gets its label instead. */
+@media (max-width: 48rem) {
+  .sponsor-levels .table thead {
+    display: none;
+  }
+
+  .sponsor-levels .table tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .sponsor-levels .table td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .sponsor-levels .table td:first-child,
+  .sponsor-levels .table .table__actions {
+    grid-column: 1 / -1;
+  }
+
+  .sponsor-levels__count-label {
+    display: inline;
+    color: var(--color-text-muted);
+  }
+}
+
+/* ---------- Page of a sponsor ---------- */
+
+/* Large logo on the left, key facts next to it; one below the other under 48rem */
+.sponsor-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  margin-block-end: var(--space-4);
+}
+
+.sponsor-overview__logo {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.sponsor-overview__logo--empty {
+  display: grid;
+  place-items: center;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* .facts brings spacing upwards that the card does not need */
+.sponsor-facts {
+  margin: 0;
+}
+
+/* Long addresses (website, email) wrap instead of widening the page */
+.sponsor-link {
+  overflow-wrap: anywhere;
+}
+
+/* Contact and notes side by side, one below the other on narrow screens */
+.sponsor-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-4);
+  margin-block: var(--space-4);
+}
+
+.sponsor-contact {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.sponsor-contact dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.sponsor-contact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Notes are plain text: keep line breaks from the input */
+.sponsor-notes {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* Logo area: current logo with actions in one row (wrapping) */
+.sponsor-logo {
+  margin-block-end: var(--space-4);
+}
+
+.sponsor-logo__current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.sponsor-logo__preview {
+  width: 8rem;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+@media (max-width: 48rem) {
+  .sponsor-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sponsor-overview__logo {
+    max-width: 16rem;
+  }
+}

@@ -1,0 +1,292 @@
+/*
+ * Support tickets: lists of the members (/support) and the orga (Verwaltung → Support),
+ * the conversation of a ticket, the side panel of the orga and the category management.
+ * Tables, cards and forms use the shared building blocks (components.css).
+ */
+
+/* ---------- Lists ---------- */
+
+/* Ticket number: narrow column in the same width for every row */
+.support-table__number,
+.support-number {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Something new since the viewer last opened the ticket: subject emphasized */
+.support-table .is-unread .table__link {
+  font-weight: 700;
+}
+
+/* Long words in subjects (URLs …) may break instead of widening the table */
+.support-table .table__link {
+  overflow-wrap: break-word;
+}
+
+/* Tabs of the orga list (like the sponsor tabs) with the number per tab */
+.support-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-block-end: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.support-tabs__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.support-tabs__tab:hover {
+  color: var(--color-heading);
+}
+
+.support-tabs__tab[aria-current="page"] {
+  border-bottom-color: var(--color-accent-line);
+  color: var(--color-heading);
+}
+
+.support-tabs__count {
+  min-width: var(--pill-count-min-width);
+  padding: var(--pill-count-padding);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+/* Filters: search wide, the three selections next to it; one below the other when narrow */
+.support-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-block-end: var(--space-4);
+}
+
+.support-filters__search {
+  width: 100%;
+}
+
+/* ---------- Ticket ---------- */
+
+/* Facts of the ticket (status, assignee …) in a wrapping row */
+.support-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-block-end: var(--space-5);
+}
+
+.support-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  margin: 0;
+}
+
+.support-facts dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.support-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Conversation: posts and history entries one below the other */
+.support-timeline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin-block-end: var(--space-5);
+}
+
+.support-post {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+/* Answers of the orga: accent line on the left */
+.support-post--staff {
+  border-inline-start: 3px solid var(--color-accent-2);
+}
+
+/* Internal notes: clearly different – warning color as frame and tinted background */
+.support-post--note {
+  border: 1px dashed var(--color-warning);
+  border-inline-start: 3px solid var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 8%, var(--color-surface));
+}
+
+.support-post__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-end: var(--space-2);
+}
+
+.support-post__author {
+  color: var(--color-heading);
+  font-weight: 700;
+}
+
+.support-post__time {
+  margin-inline-start: auto;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Plain text: keep the line breaks of the input, wrap long words and addresses */
+.support-post__body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* History entry: a quiet line between the posts */
+.support-event {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding-inline: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.support-event__text {
+  overflow-wrap: anywhere;
+}
+
+.support-post-form {
+  margin-block-end: var(--space-4);
+}
+
+.support-post-form--note {
+  border-color: var(--color-warning);
+}
+
+/* Orga page: conversation on the left, side panel on the right; one below the other when narrow */
+.support-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 18rem);
+  gap: var(--space-5);
+  align-items: start;
+  margin-block-start: var(--space-4);
+}
+
+.support-layout__side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+
+/* ---------- Categories ---------- */
+
+/* Forms in the table without the spacing of normal fields */
+.support-categories .table .field {
+  margin: 0;
+}
+
+/* Name and description take the free width of the row – with their default size the
+   inputs cut off longer values. The "1 % trick": the small columns shrink to their
+   content, the table hands the rest to the text cell. */
+.support-categories__compact-column {
+  inline-size: 1%;
+  white-space: nowrap;
+}
+
+.support-categories .table input[type="text"] {
+  inline-size: 100%;
+}
+
+/* Description below the name in the same cell */
+.support-categories__text-cell .field + .field {
+  margin-block-start: var(--space-2);
+}
+
+/* Order: handle and arrow buttons side by side in an inner element – the cell itself stays a
+   table cell (display: flex on the <td> would misalign it). Never wraps, so the column stays
+   narrow; the forms of the arrows are only the frame of a button. */
+.support-categories__order {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.support-categories__order form {
+  display: inline;
+}
+
+/* No way further up on the first row and down on the last: the arrow disappears, its space stays
+   so that the column does not jump (as in the team list) */
+.support-categories__order button:disabled {
+  visibility: hidden;
+}
+
+/* Inline form "Speichern" sits next to "Löschen" in the actions cell */
+.support-categories .table__actions form {
+  display: inline;
+}
+
+.support-categories__new {
+  margin-block-start: var(--space-4);
+}
+
+.support-categories__count-label {
+  display: none;
+}
+
+/* ---------- Narrow screens ---------- */
+
+@media (max-width: 64rem) {
+  .support-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .support-filters {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  }
+}
+
+/* Smartphone: each category becomes a block instead of a table row (as with the sponsor levels) */
+@media (max-width: 48rem) {
+  .support-categories .table thead {
+    display: none;
+  }
+
+  .support-categories .table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .support-categories .table td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .support-categories__count-label {
+    display: inline;
+    color: var(--color-text-muted);
+  }
+}

@@ -1,0 +1,101 @@
+{{/* Fragments of the support area shared by the member pages and the orga pages. */}}
+
+{{/* Label of a ticket status (support.Status…); expects the status value. */}}
+{{define "support_status_label"}}
+{{- if eq . "open"}}Offen{{else if eq . "waiting"}}Wartet auf Antwort{{else if eq . "closed"}}Erledigt{{else}}{{.}}{{end -}}
+{{end}}
+
+{{/* Status as a colored dot with label; expects the status value. Open = the orga has to
+   act (warning color), waiting = muted, closed = done (green). */}}
+{{define "support_status"}}
+<span class="status {{if eq . "open"}}status--scheduled{{else if eq . "waiting"}}status--draft{{else}}status--ok{{end}}">{{template "support_status_label" .}}</span>
+{{end}}
+
+{{/* One post of a ticket (support.Post). Internal notes only ever reach this fragment on
+   the orga page – the member pages do not load them. The text is plain text; CSS keeps
+   its line breaks (white-space: pre-wrap), so nothing may stand between the tags and the text. */}}
+{{define "support_post"}}
+<article id="post-{{.ID}}" class="support-post{{if .IsInternalNote}} support-post--note{{else if not .IsFromTicketAuthor}} support-post--staff{{end}}">
+  <header class="support-post__header">
+    <span class="support-post__author">{{if .AuthorNickname}}{{.AuthorNickname}}{{else}}Gelöschtes Konto{{end}}</span>
+    {{if .IsInternalNote}}<span class="badge badge--warning">Interne Notiz</span>
+    {{else if not .IsFromTicketAuthor}}<span class="badge">Support-Team</span>{{end}}
+    <time class="support-post__time" datetime="{{isoDate .CreatedAt}}">{{formatDate .CreatedAt}}</time>
+  </header>
+  <p class="support-post__body">{{.Body}}</p>
+</article>
+{{end}}
+
+{{/* Form of an answer or internal note (support.postFormData). Kind chooses the words:
+   member-reply (member), staff-reply (public orga answer), internal-note. On errors HTMX
+   replaces the form; after saving the page reloads (HX-Redirect). */}}
+{{define "support_post_form"}}
+<form id="support-{{.Kind}}-form" class="card form support-post-form{{if eq .Kind "internal-note"}} support-post-form--note{{end}}"
+      action="{{.Action}}" method="post" hx-post="{{.Action}}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+  <h2 class="form__title">
+    {{- if eq .Kind "internal-note"}}Interne Notiz{{else if eq .Kind "staff-reply"}}Antwort an den Nutzer{{else}}Antworten{{end -}}
+  </h2>
+  <div class="field{{if .Errors.body}} has-error{{end}}">
+    <label class="visually-hidden" for="support-{{.Kind}}-body">Text</label>
+    <textarea id="support-{{.Kind}}-body" name="body" rows="5" maxlength="{{.MaxBodyLength}}" required>{{.Body}}</textarea>
+    {{if eq .Kind "internal-note"}}<p class="field__hint">Nur für das Support-Team sichtbar – der Nutzer sieht diese Notiz nie.</p>
+    {{else if eq .Kind "staff-reply"}}<p class="field__hint">Der Nutzer sieht die Antwort mit deinem Nickname; das Ticket wartet danach auf ihn.</p>{{end}}
+    {{with .Errors.body}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+  <div class="form__actions">
+    <button class="btn{{if ne .Kind "internal-note"}} btn--primary{{end}}" type="submit">
+      {{- if eq .Kind "internal-note"}}Notiz speichern{{else}}Antwort senden{{end -}}
+    </button>
+  </div>
+</form>
+{{end}}
+
+{{/* Form "Neues Ticket" (support.ticketFormData). Category only when the orga maintains
+   active ones; events: running, upcoming and those of the last 30 days. */}}
+{{define "support_ticket_form"}}
+<form id="support-ticket-form" class="card form" action="/support/new" method="post"
+      hx-post="/support/new" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+  {{with .Errors.form}}<p class="alert alert--error" role="alert">{{.}}</p>{{end}}
+  <p class="alert alert--info">Dein Ticket geht an das Support-Team. Du siehst die Antworten hier unter Support.</p>
+  <div class="field{{if .Errors.subject}} has-error{{end}}">
+    <label for="support-subject">Betreff</label>
+    <input id="support-subject" name="subject" type="text" minlength="3" maxlength="{{.MaxSubjectLength}}" required value="{{.Values.Subject}}">
+    {{with .Errors.subject}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+  <div class="form__grid">
+    {{if .Categories}}
+    <div class="field{{if .Errors.category_id}} has-error{{end}}">
+      <label for="support-category">Kategorie</label>
+      <select id="support-category" name="category_id" required>
+        <option value="">– bitte wählen –</option>
+        {{range .Categories}}
+        <option value="{{.ID}}"{{if eq .ID $.Values.CategoryID}} selected{{end}}>{{.Name}}</option>
+        {{end}}
+      </select>
+      {{with .Errors.category_id}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    {{end}}
+    <div class="field{{if .Errors.event_id}} has-error{{end}}">
+      <label for="support-event">Event <span class="optional">optional</span></label>
+      <select id="support-event" name="event_id">
+        <option value="">– kein Event –</option>
+        {{range .Events}}
+        <option value="{{.ID}}"{{if eq .ID $.Values.EventID}} selected{{end}}>{{.Name}}</option>
+        {{end}}
+      </select>
+      {{with .Errors.event_id}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </div>
+  <div class="field{{if .Errors.body}} has-error{{end}}">
+    <label for="support-body">Deine Nachricht</label>
+    <textarea id="support-body" name="body" rows="8" maxlength="{{.MaxBodyLength}}" required>{{.Values.Body}}</textarea>
+    <p class="field__hint">Reiner Text, höchstens {{.MaxBodyLength}} Zeichen. Bitte keine Passwörter schreiben.</p>
+    {{with .Errors.body}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+  <div class="form__actions">
+    <a class="btn btn--ghost" href="/support">Abbrechen</a>
+    <button class="btn btn--primary" type="submit">Ticket senden</button>
+  </div>
+</form>
+{{end}}
+

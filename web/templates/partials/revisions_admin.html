@@ -1,0 +1,75 @@
+{{/* Fragments of the versioning that only the Orga uses (internal/revisions). A *_admin.html
+   file, so theme folders cannot replace it – it contains the restore form. */}}
+
+{{/* One version compared with the previous one, shared by the pages admin_revision and
+   management_revision. Data: revisions.comparisonData. Green = added, red = removed. */}}
+{{define "admin_revision_comparison"}}
+<a class="back-link" href="{{.EditorURL}}">Zurück zum Editor</a>
+<header class="admin__header revision-header">
+  <div>
+    <h1 class="page-title">Version {{.Revision.Version}}{{if .IsLatest}} <span class="badge">aktuell</span>{{end}}</h1>
+    <p class="revision-header__details">
+      „{{.CurrentTitle}}“ · gespeichert {{formatDate .Revision.CreatedAt}}{{with .Revision.CreatedByName}} von {{.}}{{end}}
+      {{if .Previous}}· verglichen mit Version {{.Previous.Version}}{{end}}
+    </p>
+  </div>
+  <nav class="revision-header__navigation" aria-label="Versionen blättern">
+    {{if .OlderURL}}<a class="btn btn--small" href="{{.OlderURL}}">← Version {{.OlderVersion}}</a>{{end}}
+    {{if .NewerURL}}<a class="btn btn--small" href="{{.NewerURL}}">Version {{.NewerVersion}} →</a>{{end}}
+  </nav>
+</header>
+
+{{/* Summary incl. changed settings (status, address …) */}}
+<section class="card">
+  <h2 class="card__title">Änderungen</h2>
+  <p>{{template "revision_summary" .Changes}}</p>
+</section>
+
+{{/* Title: old → new, otherwise only the title of this version */}}
+<section class="card">
+  <h2 class="card__title">Titel</h2>
+  {{if and .Previous .Changes.TitleChanged}}
+  <div class="diff">
+    <div class="diff__line diff__line--removed">{{.Previous.Title}}</div>
+    <div class="diff__line diff__line--added">{{.Revision.Title}}</div>
+  </div>
+  {{else}}
+  <p>{{.Revision.Title}}</p>
+  {{end}}
+</section>
+
+{{/* Text line by line; long unchanged stretches are collapsed.
+   The modifier of the line is its kind (unchanged, added, removed). */}}
+<section class="card">
+  <h2 class="card__title">Text{{if not .Previous}} (erste Version){{end}}</h2>
+  {{if .Blocks}}
+  <div class="diff" aria-label="Textvergleich">
+    {{range .Blocks}}
+      {{if .HiddenCount}}
+      <div class="diff__gap">… {{.HiddenCount}} unveränderte Zeile{{if ne .HiddenCount 1}}n{{end}} …</div>
+      {{else}}
+        {{range .Lines}}
+        <div class="diff__line diff__line--{{.Kind}}">{{if .Text}}{{.Text}}{{else}}&nbsp;{{end}}</div>
+        {{end}}
+      {{end}}
+    {{end}}
+  </div>
+  {{else}}
+  <p class="field__hint">Kein Text.</p>
+  {{end}}
+</section>
+
+{{/* Restore: only title and text, settings stay as they are now.
+   Without JavaScript a normal form, with HTMX including a confirmation prompt. */}}
+{{if not .IsLatest}}
+<section class="card">
+  <h2 class="card__title">Wiederherstellen</h2>
+  <form class="revision-restore" method="post" action="{{.RestoreURL}}" autocomplete="off"
+        hx-post="{{.RestoreURL}}" hx-confirm="Titel und Text von Version {{.Revision.Version}} wiederherstellen? Der aktuelle Stand bleibt als Version erhalten." hx-disabled-elt="find button[type=submit]">
+    {{template "form_version" .FormVersion}}
+    <p>Übernimmt Titel und Text dieser Version in den Editor. Status und weitere Einstellungen bleiben, wie sie aktuell sind. Dabei entsteht eine neue Version – nichts geht verloren.</p>
+    <button class="btn btn--primary" type="submit">Diese Version wiederherstellen</button>
+  </form>
+</section>
+{{end}}
+{{end}}

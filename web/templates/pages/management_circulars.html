@@ -1,0 +1,35 @@
+{{/* GET /management/circulars – list of the circular mails. Data: circulars.listData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <header class="admin__header">
+      <h1 class="page-title">Rundmails</h1>
+      {{if .CanManage}}
+      <div class="admin__header-actions">
+        <a class="btn btn--ghost" href="/management/circular-groups">Gruppen</a>
+        <a class="btn btn--primary" href="/management/circulars/new">Rundmail schreiben</a>
+      </div>
+      {{end}}
+    </header>
+
+    <form class="toolbar" action="/management/circulars" method="get" role="search"
+          hx-get="/management/circulars" hx-trigger="input delay:300ms, submit"
+          hx-target="#circular-results" hx-push-url="true">
+      <input class="toolbar__search" type="search" name="q" value="{{.Query}}"
+             placeholder="Betreff …" aria-label="Rundmails suchen">
+      <select name="status" aria-label="Nach Status filtern">
+        <option value="">Alle</option>
+        <option value="draft"{{if eq .Status "draft"}} selected{{end}}>Entwürfe</option>
+        <option value="scheduled"{{if eq .Status "scheduled"}} selected{{end}}>Geplant</option>
+        <option value="sent"{{if eq .Status "sent"}} selected{{end}}>Gesendet</option>
+      </select>
+      <noscript><button class="btn" type="submit">Filtern</button></noscript>
+    </form>
+
+    <div id="circular-results">{{template "admin_circular_results" .}}</div>
+    {{end}}
+  </section>
+</div>
+{{end}}

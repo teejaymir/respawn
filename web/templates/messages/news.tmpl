@@ -1,0 +1,47 @@
+{{/* Messages of the news (package internal/news). */}}
+
+{{/* ---------- Page titles ---------- */}}
+
+{{define "news.page_title"}}News{{end}}
+{{define "news.management_title"}}News verwalten{{end}}
+{{define "news.new_title"}}News schreiben{{end}}
+
+{{/* ---------- Permissions (Admin → Rollen & Rechte) ---------- */}}
+
+{{define "news.permission_group"}}News{{end}}
+{{define "news.permission_create"}}News verfassen{{end}}
+{{define "news.permission_create_description"}}Neue News schreiben, veröffentlichen und anpinnen. Das Veröffentlichen kann eine Push- und Discord-Nachricht auslösen.{{end}}
+{{define "news.permission_edit"}}News bearbeiten{{end}}
+{{define "news.permission_edit_description"}}Beliebige News bearbeiten, veröffentlichen und zurückziehen. Das Veröffentlichen kann eine Push- und Discord-Nachricht auslösen.{{end}}
+{{define "news.permission_delete"}}News löschen{{end}}
+{{define "news.permission_delete_description"}}Beliebige News löschen.{{end}}
+
+{{/* ---------- Form ---------- */}}
+
+{{define "news.not_found"}}Diese News gibt es nicht (mehr).{{end}}
+{{define "news.body_required"}}Bitte einen Text eingeben.{{end}}
+{{define "news.publish_at_required"}}Bitte Datum und Uhrzeit angeben.{{end}}
+{{define "news.publish_at_in_past"}}Der Zeitpunkt muss in der Zukunft liegen.{{end}}
+{{/* Hint below the editor when images can be uploaded */}}
+{{define "news.editor_note"}}Das erste Bild wird zum Titelbild.{{end}}
+
+{{/* ---------- Saving and deleting ---------- */}}
+
+{{/* Data: date and time of publication (web.FormatDateTime) */}}
+{{define "news.scheduled"}}Veröffentlichung geplant für {{.}}.{{end}}
+{{define "news.published"}}News veröffentlicht.{{end}}
+{{define "news.draft_saved"}}Entwurf gespeichert.{{end}}
+{{define "news.unpublished"}}News zurückgezogen – sie ist jetzt ein Entwurf.{{end}}
+{{define "news.schedule_cancelled"}}Planung aufgehoben – die News ist jetzt ein Entwurf.{{end}}
+{{/* Data: title of the news post */}}
+{{define "news.deleted"}}News „{{.}}“ gelöscht.{{end}}
+
+{{/* ---------- Versions (settings of a news post, see revisionSnapshot) ---------- */}}
+
+{{define "news.setting_pinned"}}Angepinnt{{end}}
+{{/* Data: true if pinned */}}
+{{define "news.setting_pinned_value"}}{{if .}}ja{{else}}nein{{end}}{{end}}
+{{define "news.setting_publication"}}Veröffentlichung{{end}}
+{{define "news.setting_draft"}}Entwurf{{end}}
+{{/* Data: date and time of publication */}}
+{{define "news.setting_published_from"}}ab {{.}}{{end}}

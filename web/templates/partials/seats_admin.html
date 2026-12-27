@@ -1,0 +1,183 @@
+{{/* Fragments of the seat assignment of the organizers (package internal/seats, Verwaltung →
+   Events → Platzvergabe): the card on the management page of the event and the content of the
+   seat assignment. The seats are picked on a page of their own (pages/management_event_seat_pick.html).
+   This file ends in _admin.html, so it is locked for theme folders (web/template_sets.go); the seat
+   map itself (seat_map, legend) stays public in seats.html. */}}
+
+{{/* Card "Platzvergabe" on the management page of the event (seats.Summary): counts, window
+   and the link – the link only with seats.manage (CanManage). */}}
+{{define "admin_event_seats_summary"}}
+<section class="card seat-summary">
+  <h2 class="card__title">Platzvergabe</h2>
+  <div class="seat-summary__row">
+    <p>
+      {{.ReservedCount}} von {{.SeatCount}} Plätzen vergeben
+      {{- with .BlockedCount}} · {{.}} gesperrt{{with $.PlanBlockedCount}} (davon {{.}} aus dem Sitzplan){{end}}{{end}}
+      · {{.HolderCount}} mit Anspruch (bezahlt oder Orga)
+      <span class="table__secondary">{{template "seat_window_text" .}}</span>
+    </p>
+    {{if .CanManage}}<a class="btn btn--primary" href="/management/events/{{.EventID}}/seats">Platzvergabe öffnen</a>{{end}}
+  </div>
+</section>
+{{end}}
+
+{{/* State of the seat selection window in one line (anything with .Phase, .OpensAtLabel,
+   .ClosesAtLabel). */}}
+{{define "seat_window_text"}}
+{{- if eq .Phase "off"}}Platzwahl aus – nur die Orga vergibt Plätze.
+{{- else if eq .Phase "pending"}}Platzwahl ab {{.OpensAtLabel}}{{with .ClosesAtLabel}} bis {{.}}{{end}}.
+{{- else if eq .Phase "open"}}Platzwahl läuft{{with .ClosesAtLabel}} bis {{.}}{{end}}.
+{{- else}}Platzwahl vorbei – die Plätze stehen fest.{{end}}
+{{- end}}
+
+{{/* Content of the seat assignment (seats.assignmentData). Releasing, unblocking and freeing everything
+   replace this section (hx-target="#seat-assignment") and keep the filter of the list
+   (?{{.ListQuery}}); search and paging replace only #seat-holder-results. Assigning and blocking
+   happen on the page of the seat picking (links "Zuweisen"/"Umsetzen" and "Platz sperren"), which
+   leads back here with a message. */}}
+{{define "management_event_seats_content"}}
+<div id="seat-assignment" class="seat-assignment">
+  <dl class="card facts">
+    <div><dt>Vergeben</dt><dd>{{.Summary.ReservedCount}} von {{.Summary.SeatCount}} Plätzen</dd></div>
+    <div><dt>Gesperrt</dt><dd>{{.Summary.BlockedCount}}{{with .Summary.PlanBlockedCount}} (davon {{.}} aus dem Sitzplan){{end}}</dd></div>
+    <div><dt>Mit Anspruch</dt><dd>{{.Summary.HolderCount}} (bezahlt oder Orga)</dd></div>
+    <div><dt>Platzwahl</dt><dd>{{template "seat_window_text" .Summary}}</dd></div>
+  </dl>
+
+  {{if .MissingSeats}}
+  <p class="alert alert--info" role="status">Diese Plätze gibt es im Sitzplan nicht mehr:
+    {{range $index, $reservation := .MissingSeats}}{{if $index}}, {{end}}{{.Label}} ({{if .IsBlock}}gesperrt{{else}}{{.Nickname}}{{end}}){{end}}.</p>
+  {{end}}
+
+  {{template "management_event_seat_map_card" .}}
+
+  {{/* Who may hold a seat, with search and filter */}}
+  <section id="seat-holders" class="card">
+    <h2 class="card__title">Teilnehmer und Orga</h2>
+    <form class="toolbar" action="/management/events/{{.Event.ID}}/seats" method="get" role="search"
+          hx-get="/management/events/{{.Event.ID}}/seats" hx-trigger="input delay:300ms, submit"
+          hx-target="#seat-holder-results" hx-push-url="true">
+      <input class="toolbar__search" type="search" name="q" value="{{.Query}}"
+             placeholder="Nickname, Name oder Clan …" aria-label="Personen suchen">
+      <select name="seat" aria-label="Nach Platz filtern">
+        <option value="">Alle</option>
+        <option value="with"{{if eq .SeatFilter "with"}} selected{{end}}>mit Platz</option>
+        <option value="without"{{if eq .SeatFilter "without"}} selected{{end}}>ohne Platz</option>
+      </select>
+      <noscript><button class="btn" type="submit">Filtern</button></noscript>
+    </form>
+    <div id="seat-holder-results">{{template "management_event_seat_holders" .}}</div>
+  </section>
+
+  {{/* Always shown, so that "Platz sperren" is always at the same place: top right of the card */}}
+  <section id="seat-blocks" class="card">
+    <header class="seat-blocks__header">
+      <h2 class="card__title">Gesperrte Plätze</h2>
+      <a class="btn" href="{{.BlockPickURL}}">Platz sperren</a>
+    </header>
+    {{if .Blocks}}
+    <div class="table-wrap">
+      <table class="table seat-blocks">
+        <thead>
+          <tr>
+            <th>Platz</th>
+            <th>Grund</th>
+            <th>Herkunft</th>
+            <th><span class="visually-hidden">Aktionen</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Blocks}}
+          <tr>
+            <td class="seat-blocks__seat"><span class="event-seats__label">{{.Label}}</span></td>
+            <td class="seat-blocks__note">{{with .BlockNote}}{{.}}{{else}}<span class="text-muted">ohne Grund</span>{{end}}</td>
+            <td class="seat-blocks__origin"><span class="tag">{{if .IsPlanBlock}}im Sitzplan{{else}}im Event{{end}}</span></td>
+            <td class="table__actions">
+              {{/* A block of the seating plan is only lifted for this event – the plan and other events keep it */}}
+              <button class="btn btn--small" type="button"
+                      hx-delete="/management/events/{{$.Event.ID}}/seats/blocks/{{.Label}}?{{$.ListQuery}}"
+                      hx-target="#seat-assignment" hx-swap="outerHTML"
+                      {{- if .IsPlanBlock}} hx-confirm="Platz {{.Label}} nur für dieses Event entsperren? Der Sitzplan und andere Events behalten die Sperre."{{end}}>Entsperren</button>
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="empty-state">Noch kein Platz gesperrt.</p>
+    {{end}}
+  </section>
+
+  {{/* Free everything: needed before the event gets another seating plan */}}
+  {{if or .Summary.ReservedCount .Summary.EventBlockedCount .Summary.LiftedPlanBlockCount .MissingSeats}}
+  <section class="card danger-zone">
+    <h2 class="card__title">Alle Plätze freigeben</h2>
+    <div class="danger-zone__row">
+      <p>Hebt alle Reservierungen und Sperren dieses Events auf – nötig, bevor das Event einen anderen Sitzplan bekommt.
+        Sperren aus dem Sitzplan bleiben und gelten danach auch dort wieder, wo sie aufgehoben waren.</p>
+      <button class="btn btn--danger" type="button"
+              hx-delete="/management/events/{{.Event.ID}}/seats?{{.ListQuery}}" hx-target="#seat-assignment" hx-swap="outerHTML"
+              hx-confirm="Alle {{.Summary.ReservedCount}} Reservierungen und {{.Summary.EventBlockedCount}} Sperren von „{{.Event.Name}}“ aufheben?{{if .Summary.LiftedPlanBlockCount}} {{.Summary.LiftedPlanBlockCount}} aufgehobene {{if eq .Summary.LiftedPlanBlockCount 1}}Sperre{{else}}Sperren{{end}} aus dem Sitzplan {{if eq .Summary.LiftedPlanBlockCount 1}}gilt{{else}}gelten{{end}} danach wieder.{{end}}">Alle freigeben</button>
+    </div>
+  </section>
+  {{end}}
+</div>
+{{end}}
+
+{{/* Card "Sitzplan" of the seat assignment (seats.assignmentData): the map with nicknames and blocks, only
+   to look at. Seats are picked on the page of their own (management_event_seat_pick). There is exactly
+   one map per page (seat_map has the fixed id seat-map). */}}
+{{define "management_event_seat_map_card"}}
+<section id="seat-map-card" class="card">
+  <h2 class="card__title">Sitzplan</h2>
+  {{template "seat_map" .Map}}
+  {{template "seat_map_legend" .Map}}
+</section>
+{{end}}
+
+{{/* Result list of the seat assignment (seats.assignmentData): people with status paid or orga
+   and their seat; "Zuweisen"/"Umsetzen" opens the page on which the seat of the person is picked,
+   "Freigeben" frees the seat at any time. */}}
+{{define "management_event_seat_holders"}}
+<p class="results-meta">{{.Total}} Personen</p>
+{{if .Rows}}
+<div class="table-wrap">
+  <table class="table seat-holders">
+    <thead>
+      <tr>
+        <th>Person</th>
+        <th>Status</th>
+        <th>Platz</th>
+        <th><span class="visually-hidden">Aktionen</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Rows}}
+      <tr>
+        <td class="seat-holders__person">{{.Nickname}}<span class="table__secondary">{{.FullName}}</span></td>
+        <td class="seat-holders__status">{{if eq .Status "orga"}}Orga{{else}}bezahlt{{end}}</td>
+        <td class="seat-holders__seat">{{with .SeatLabel}}{{.}}{{else}}<span class="text-muted">–</span>{{end}}
+          {{- if $.IsHolderSeatMissing .}} <span class="tag">nicht mehr im Plan</span>{{end}}</td>
+        <td class="table__actions">
+          {{/* A plain link to the page of the seat picking; it keeps search, filter and page of the list */}}
+          <a class="btn btn--small" href="{{$.AssignPickURL .}}">{{if .HasSeat}}Umsetzen{{else}}Zuweisen{{end}}</a>
+          {{if .HasSeat}}
+          <button class="btn btn--small" type="button"
+                  hx-delete="/management/events/{{$.Event.ID}}/seats/{{.UserID}}?{{$.ListQuery}}"
+                  hx-target="#seat-assignment" hx-swap="outerHTML"
+                  hx-confirm="Platz {{.SeatLabel}} von {{.Nickname}} freigeben?">Freigeben</button>
+          {{end}}
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{template "pagination" (paginationInto .Pagination "#seat-holder-results")}}
+{{else if or .Query .SeatFilter}}
+<p class="empty">Niemand passt zur Suche.</p>
+{{else}}
+<p class="empty">Noch niemand mit Status bezahlt oder Orga.</p>
+{{end}}
+{{end}}

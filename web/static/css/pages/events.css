@@ -1,0 +1,392 @@
+/*
+ * Events: cards (home page, /events, event page) and sections of the
+ * overview. Management uses the shared admin building blocks (admin.css).
+ */
+
+/* ---------- List and sections ---------- */
+
+.event-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.event-section + .event-section {
+  margin-block-start: var(--space-7);
+}
+
+.event-section__title {
+  margin-block-end: var(--space-4);
+  font-size: var(--text-xl);
+}
+
+/* ---------- Card: the event as an admission ticket ---------- */
+
+/* Two parts side by side: the body (what the event is) and the stub (what it means for you: your
+   status, your seat, the buttons). Between them a perforation with a half-round notch at the top
+   and at the bottom. Below 40rem the stub slides under the body and the perforation runs sideways.
+
+   How the notches are made: no image and no background colour that could differ from the page.
+   Each part cuts its own two corners out with a mask (radial-gradient) and draws the outline of
+   the cut with ::before and ::after, one ring per corner. Together the two parts show one
+   half-round notch, and the page – with its violet glow – shines through. A part is a box on its
+   own, so the same works when they are stacked. The ring is a little larger than the cut
+   (--ticket-ring) so the mask does not eat half of its line. */
+.event-card {
+  --ticket-border: var(--color-border);
+  --ticket-ring: calc(var(--ticket-notch-radius) + 1.5px);
+  display: flex;
+  align-items: stretch;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.event-card:hover {
+  --ticket-border: color-mix(in srgb, var(--color-link) 55%, var(--color-border));
+}
+
+/* Running now: the border takes on the LED green */
+.event-card.is-running {
+  --ticket-border: color-mix(in srgb, var(--color-success) 55%, var(--color-border));
+}
+
+/* Over: subdued */
+.event-card.has-ended {
+  opacity: 0.75;
+}
+
+.event-card__body,
+.event-card__actions {
+  position: relative;
+  padding: var(--space-5);
+  border: 1px solid var(--ticket-border);
+  transition: border-color var(--duration-base) var(--ease);
+}
+
+/* The rings of the notches (see above): empty circles with a one pixel line, half of each one is
+   outside the part and cut away by its mask */
+.event-card__body::before,
+.event-card__body::after,
+.event-card__actions::before,
+.event-card__actions::after {
+  content: "";
+  position: absolute;
+  width: calc(2 * var(--ticket-ring));
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border: 1px solid var(--ticket-border);
+  border-radius: 50%;
+  pointer-events: none;
+  transition: border-color var(--duration-base) var(--ease);
+}
+
+.event-card__body {
+  display: grid;
+  flex: 1 1 auto;
+  gap: var(--space-1);
+  align-content: start;
+  justify-items: start;
+  min-width: 0; /* long names wrap instead of widening the card */
+  background: var(--color-surface);
+  border-right: 0;
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  mask:
+    radial-gradient(circle at 100% 0, #0000 var(--ticket-notch-radius), #000 calc(var(--ticket-notch-radius) + 0.5px)) top / 100% 51% no-repeat,
+    radial-gradient(circle at 100% 100%, #0000 var(--ticket-notch-radius), #000 calc(var(--ticket-notch-radius) + 0.5px)) bottom / 100% 51% no-repeat;
+}
+
+.event-card__body::before {
+  top: calc(-1px - var(--ticket-ring));
+  right: calc(-1 * var(--ticket-ring));
+}
+
+.event-card__body::after {
+  bottom: calc(-1px - var(--ticket-ring));
+  right: calc(-1 * var(--ticket-ring));
+}
+
+/* A card without stub (an event that is over): one closed box, nothing to cut out */
+.event-card__body:only-child {
+  border-right: 1px solid var(--ticket-border);
+  border-radius: var(--radius-lg);
+  mask: none;
+}
+
+.event-card__body:only-child::before,
+.event-card__body:only-child::after {
+  display: none;
+}
+
+/* The stub: a touch of violet in its surface, the perforation as its dashed left border (the
+   notches cut it off at both ends) */
+.event-card__actions {
+  display: grid;
+  flex: 0 0 var(--ticket-stub-width);
+  min-width: 0; /* the stub keeps its width whatever it holds, so the perforations of a list line up */
+  align-content: center;
+  justify-items: start;
+  gap: var(--space-3);
+  background: color-mix(in srgb, var(--brand-primary) 18%, var(--color-surface));
+  border-left: 2px dashed var(--ticket-border);
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  mask:
+    radial-gradient(circle at 0 0, #0000 var(--ticket-notch-radius), #000 calc(var(--ticket-notch-radius) + 0.5px)) top / 100% 51% no-repeat,
+    radial-gradient(circle at 0 100%, #0000 var(--ticket-notch-radius), #000 calc(var(--ticket-notch-radius) + 0.5px)) bottom / 100% 51% no-repeat;
+}
+
+.event-card__actions::before {
+  top: calc(-1px - var(--ticket-ring));
+  left: calc(-2px - var(--ticket-ring));
+}
+
+.event-card__actions::after {
+  bottom: calc(-1px - var(--ticket-ring));
+  left: calc(-2px - var(--ticket-ring));
+}
+
+/* Buttons and forms fill the stub, so the stub looks the same whatever it holds. A long button text
+   wraps instead of widening the stub. */
+.event-card__actions > .btn,
+.event-card__actions > form,
+.event-card__actions > form .btn {
+  width: 100%;
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Narrow: the stub below the body, the perforation runs sideways */
+@media (width < 40rem) {
+  .event-card {
+    flex-direction: column;
+  }
+
+  .event-card__body {
+    border-right: 1px solid var(--ticket-border);
+    border-bottom: 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    mask:
+      radial-gradient(circle at 0 100%, #0000 var(--ticket-notch-radius), #000 calc(var(--ticket-notch-radius) + 0.5px)) left / 51% 100% no-repeat,
+      radial-gradient(circle at 100% 100%, #0000 var(--ticket-notch-radius), #000 calc(var(--ticket-notch-radius) + 0.5px)) right / 51% 100% no-repeat;
+  }
+
+  .event-card__body::before {
+    top: auto;
+    bottom: calc(-1 * var(--ticket-ring));
+    left: calc(-1px - var(--ticket-ring));
+    right: auto;
+  }
+
+  .event-card__body::after {
+    bottom: calc(-1 * var(--ticket-ring));
+    right: calc(-1px - var(--ticket-ring));
+  }
+
+  .event-card__body:only-child {
+    border-bottom: 1px solid var(--ticket-border);
+    border-radius: var(--radius-lg);
+  }
+
+  .event-card__actions {
+    flex-basis: auto;
+    border-left: 1px solid var(--ticket-border);
+    border-top: 2px dashed var(--ticket-border);
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    mask:
+      radial-gradient(circle at 0 0, #0000 var(--ticket-notch-radius), #000 calc(var(--ticket-notch-radius) + 0.5px)) left / 51% 100% no-repeat,
+      radial-gradient(circle at 100% 0, #0000 var(--ticket-notch-radius), #000 calc(var(--ticket-notch-radius) + 0.5px)) right / 51% 100% no-repeat;
+  }
+
+  .event-card__actions::before {
+    top: calc(-2px - var(--ticket-ring));
+    left: calc(-1px - var(--ticket-ring));
+    bottom: auto;
+  }
+
+  .event-card__actions::after {
+    top: calc(-2px - var(--ticket-ring));
+    bottom: auto;
+    left: auto;
+    right: calc(-1px - var(--ticket-ring));
+  }
+}
+
+.event-card__title {
+  font-size: var(--text-xl);
+  overflow-wrap: anywhere;
+}
+
+.event-card__title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.event-card__title a:hover {
+  color: var(--color-link);
+}
+
+.event-card__period {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+/* Location with address below the period: smaller and muted */
+.event-card__location {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* The status LED of a running event pulses slowly: the one thing on the page that moves by itself,
+   because it is the one thing that is happening right now */
+.event-card.is-running .status--ok::before {
+  box-shadow: 0 0 6px var(--color-success);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .event-card.is-running .status--ok::before {
+    animation: led-pulse 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes led-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-success) 65%, transparent);
+  }
+
+  70% {
+    box-shadow: 0 0 0 0.5em transparent;
+  }
+}
+
+/* "Du bist angemeldet" in the stub: the check mark and the text in the success colour, below it the
+   seat. A grid, so the seat stands on its own line whatever the length of the text. */
+.event-card__attending {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--color-success);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  /* "bezahlt von <nickname>": a long nickname must not widen the card */
+  overflow-wrap: anywhere;
+}
+
+/* The check mark as a stamp: the secondary green as a filled disc (white on it 4.6:1) */
+.event-card__attending::before {
+  content: "✓";
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--brand-secondary);
+  color: var(--color-accent-contrast);
+  font-size: var(--text-base);
+  line-height: 1;
+}
+
+/* The seat line: "Platz" small, the seat itself large like the number on a ticket. Empty without
+   a seat – the seat section replaces it after choosing or releasing (hx-swap-oob). */
+.event-card__seat {
+  display: grid;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.event-card__seat:empty {
+  display: none;
+}
+
+.event-card__seat-label {
+  color: var(--color-heading);
+  font-family: var(--font-heading);
+  font-size: var(--text-2xl);
+  font-weight: var(--heading-weight);
+  font-stretch: var(--heading-stretch);
+  line-height: 1.1;
+}
+
+/* Notice instead of a button (registration not open yet, minimum age not reached) */
+.event-card__note {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Page of an event ---------- */
+
+.event-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.event-detail__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.event-detail__bar .back-link {
+  margin: 0;
+}
+
+/* Note on a restricted event: who else sees it */
+.event-detail__audience {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* A long role name wraps here instead of pushing the page wider than a phone */
+.event-detail__audience .role-badge,
+.event-facts .role-badge {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Form: who sees the event ---------- */
+
+/* The fields around this section have no fieldset of their own: without a line above and below,
+   the tournament settings would read as part of it */
+.event-visibility {
+  padding-block: var(--space-4);
+  border-block: 1px solid var(--color-border);
+}
+
+.event-visibility__roles {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* The role choice only belongs to a restricted event */
+.event-visibility:not(:has(> .checkbox input:checked)) .event-visibility__roles {
+  display: none;
+}
+
+/* ---------- Verwaltung: Teilnehmerliste ---------- */
+
+.attendee-summary {
+  margin-block-end: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Status selection in the table: only as wide as necessary */
+.attendee-status {
+  width: auto;
+}
+
+/* ---------- Management: page of an event ---------- */
+
+/* Key facts as a card; .facts brings spacing upwards that the card does not need */
+.event-facts {
+  margin: 0;
+}
+
+/* The entries are flex items: without this a long, wrappable value keeps its full width */
+.event-facts > div {
+  min-width: 0;
+}

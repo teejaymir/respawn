@@ -1,0 +1,16 @@
+{{/* GET/POST /setup – initial setup: first administrator. Data: account.credentialsData */}}
+{{define "content"}}
+<section class="card auth-card auth-card--wide">
+  <span class="badge">Ersteinrichtung</span>
+  <h1 class="auth-card__title">Administrator anlegen</h1>
+  <p class="auth-card__lead">
+    Es gibt noch keine Nutzer. Das hier angelegte Konto erhält die Rolle
+    <strong>Administrator</strong> und damit alle Rechte.
+  </p>
+
+  <form class="form" action="/setup" method="post">
+    {{template "credential_fields" .Data}}
+    <button class="btn btn--primary btn--block" type="submit">Einrichtung abschließen</button>
+  </form>
+</section>
+{{end}}

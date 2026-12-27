@@ -1,0 +1,5 @@
+{{/* Test mail from Admin → E-Mail („Testmail an mich senden“), HTML part. */}}
+{{define "content"}}
+<p style="{{template "mail_style_paragraph_compact"}}">Hallo,</p>
+<p style="{{template "mail_style_paragraph_last"}}">das ist eine Testmail von {{.SiteTitle}}. Wenn du sie liest, ist der Mailserver richtig eingerichtet.</p>
+{{end}}

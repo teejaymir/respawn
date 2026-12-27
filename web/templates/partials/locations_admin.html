@@ -1,0 +1,89 @@
+{{/* Fragments of the location management. */}}
+
+{{/* Form for name, address and website of a location (locations.locationFormData).
+   On errors HTMX replaces the form; after saving it goes to the page
+   of the location. */}}
+{{define "admin_location_form"}}
+{{$action := "/management/locations"}}{{if not .IsNew}}{{$action = printf "/management/locations/%d" .Location.ID}}{{end}}
+<form id="location-form" class="card form" action="{{$action}}" method="post"{{if not .IsNew}} autocomplete="off"{{end}}
+      hx-post="{{$action}}" hx-target="this" hx-swap="outerHTML"
+      hx-disabled-elt="find button[type=submit]">
+  {{if not .IsNew}}{{template "form_version" .FormVersion}}{{end}}
+  <div class="field{{if .Errors.name}} has-error{{end}}">
+    <label for="location-name">Name</label>
+    <input id="location-name" name="name" type="text" maxlength="100" required
+           value="{{.Values.Name}}" placeholder="z. B. Bürgerhaus Musterstadt">
+    {{with .Errors.name}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <div class="field{{if .Errors.street}} has-error{{end}}">
+    <label for="location-street">Straße und Hausnummer</label>
+    <input id="location-street" name="street" type="text" maxlength="200" required value="{{.Values.Street}}">
+    {{with .Errors.street}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+    {{/* Postal code narrow, city wide (like the address in the profile) */}}
+  <div class="location-form__address">
+    <div class="field{{if .Errors.postal_code}} has-error{{end}}">
+      <label for="location-postal-code">PLZ</label>
+      <input id="location-postal-code" name="postal_code" type="text" maxlength="10" required value="{{.Values.PostalCode}}">
+      {{with .Errors.postal_code}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.city}} has-error{{end}}">
+      <label for="location-city">Ort</label>
+      <input id="location-city" name="city" type="text" maxlength="100" required value="{{.Values.City}}">
+      {{with .Errors.city}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </div>
+
+  {{/* Optional: the name of the location links there on the event card, the event page and "Meine LAN" */}}
+  <div class="field{{if .Errors.website_url}} has-error{{end}}">
+    <label for="location-website-url">Website <span class="optional">optional</span></label>
+    <input id="location-website-url" name="website_url" type="url" maxlength="500" value="{{.Values.WebsiteURL}}"
+           placeholder="https://…">
+    <p class="field__hint">Besucher kommen vom Namen der Location dorthin – z. B. zu Anfahrt, Parken oder Hausordnung.</p>
+    {{with .Errors.website_url}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <div class="form__actions">
+    {{if not .IsNew}}
+    <a class="btn btn--ghost" href="/management/locations/{{.Location.ID}}">Abbrechen</a>
+    {{end}}
+    <button class="btn btn--primary" type="submit">{{if .IsNew}}Anlegen{{else}}Speichern{{end}}</button>
+  </div>
+</form>
+{{end}}
+
+{{/* Form "Sitzplan anlegen" on the location's page
+   (locations.seatingPlanFormData). On errors HTMX replaces the form;
+   after creating it, the editor opens (HX-Redirect). */}}
+{{define "admin_seating_plan_form"}}
+{{$action := printf "/management/locations/%d/seating-plans" .LocationID}}
+<form id="seating-plan-form" class="form seating-plan-form" action="{{$action}}" method="post"
+      hx-post="{{$action}}" hx-target="this" hx-swap="outerHTML"
+      hx-disabled-elt="find button[type=submit]">
+  <h3 class="seating-plan-form__title">Sitzplan anlegen</h3>
+    {{/* Name wide, width and height narrow next to it */}}
+  <div class="seating-plan-form__fields">
+    <div class="field seating-plan-form__name{{if .Errors.name}} has-error{{end}}">
+      <label for="seating-plan-name">Name</label>
+      <input id="seating-plan-name" name="name" type="text" maxlength="{{.Limits.MaxNameLength}}" required
+             value="{{.Name}}" placeholder="z. B. Halle">
+      {{with .Errors.name}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.width}} has-error{{end}}">
+      <label for="seating-plan-width">Breite (Felder)</label>
+      <input id="seating-plan-width" name="width" type="number" min="{{.Limits.MinGridSize}}" max="{{.Limits.MaxGridSize}}" required value="{{.WidthValue}}">
+      {{with .Errors.width}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.height}} has-error{{end}}">
+      <label for="seating-plan-height">Höhe (Felder)</label>
+      <input id="seating-plan-height" name="height" type="number" min="{{.Limits.MinGridSize}}" max="{{.Limits.MaxGridSize}}" required value="{{.HeightValue}}">
+      {{with .Errors.height}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </div>
+  <div class="form__actions">
+    <button class="btn btn--primary" type="submit">Anlegen und Editor öffnen</button>
+  </div>
+</form>
+{{end}}

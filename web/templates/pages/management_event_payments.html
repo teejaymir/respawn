@@ -1,0 +1,118 @@
+{{/* GET /management/events/{id}/payments – every PayPal payment of an event, the newest first,
+   50 per page, with a status filter (plain GET form, works without JavaScript).
+   Data: payments.adminPaymentsPageData; each row is a payments.PaymentRow with its people
+   (Shares). The button "Erstatten" only for a paid person whose account was deleted; the others are
+   refunded in the participant list. "In PayPal erstattet" for every paid person and for a payment with
+   stranded money: it opens the page that records what went back at PayPal. */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/management/events/{{.EventID}}">{{.EventName}}</a>
+    <header class="admin__header">
+      <h1 class="page-title">PayPal-Zahlungen</h1>
+    </header>
+
+    {{if not .IsPayPalReady}}
+    <p class="alert alert--info" role="status">PayPal ist ausgeschaltet oder nicht eingerichtet – es können gerade keine Zahlungen beginnen oder erstattet werden.</p>
+    {{end}}
+    {{template "admin_payment_marks_notice" .Summary}}
+
+    <section class="card" aria-label="Zähler">
+      <dl class="facts">
+        <div><dt>Bezahlt (Personen)</dt><dd>{{.Summary.CompletedCount}} · {{formatEuro .Summary.CompletedCents}}</dd></div>
+        <div><dt>Erstattet (Personen)</dt><dd>{{.Summary.RefundedCount}} · {{formatEuro .Summary.RefundedCents}}</dd></div>
+        <div><dt>Offen</dt><dd>{{.Summary.OpenCount}}</dd></div>
+        <div><dt>Alle Versuche</dt><dd>{{.Summary.TotalCount}}</dd></div>
+      </dl>
+    </section>
+
+    <form class="toolbar" action="/management/events/{{.EventID}}/payments" method="get">
+      <select name="status" aria-label="Nach Status filtern">
+        <option value="">Alle Status</option>
+        {{range .Statuses}}<option value="{{.}}"{{if eq . $.Data.StatusFilter}} selected{{end}}>{{template "payment_status_option" .}}</option>{{end}}
+      </select>
+      <button class="btn" type="submit">Filtern</button>
+    </form>
+
+    <p class="results-meta">{{.Total}} Zahlungen</p>
+    {{if .Rows}}
+    <div class="table-wrap">
+      {{/* No clickable rows: the link leads to the payer, not to the payment, and the PayPal IDs
+         of the row are there to be selected and copied */}}
+      <table class="table table--without-row-link payments-table">
+        <thead>
+          <tr>
+            <th>Zeit</th>
+            <th>Zahler</th>
+            <th>Personen</th>
+            <th>Summe</th>
+            <th>Status</th>
+            <th>PayPal</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Rows}}
+          {{$hasOnlyPayer := .HasOnlyPayer}}
+          {{$hasUnexpectedAmount := .HasUnexpectedAmount}}
+          <tr id="payment-{{.ID}}">
+            <td>
+              {{formatDate .CreatedAt}}
+              {{with .CompletedAt}}<span class="table__secondary">bezahlt {{formatDate .}}</span>{{end}}
+            </td>
+            <td>{{if .Nickname}}<a class="table__link" href="/admin/users/{{.PayerUserID}}">{{.Nickname}}</a>{{else}}<span class="text-muted">gelöschtes Konto</span>{{end}}</td>
+            <td>
+              <ul class="payments-table__people">
+                {{range .Shares}}
+                <li class="payments-table__person">
+                  <span class="payments-table__person-name">
+                    {{if $hasOnlyPayer}}<span class="text-muted">für sich selbst</span>{{else if .Nickname}}{{.Nickname}}{{else}}<span class="text-muted">gelöschtes Konto</span>{{end}}
+                    · {{formatEuro .AmountCents}}
+                  </span>
+                  {{if eq .Status "refunded"}}
+                  <span class="table__secondary">{{if .IsPartOnlyRefunded}}{{formatEuro .RefundedCents}} von {{formatEuro .AmountCents}} {{end}}
+                    {{- if .IsRefundRecorded}}in PayPal erstattet, eingetragen{{else}}erstattet{{end}}{{with .RefundedAt}} {{formatDate .}}{{end}}{{with .RefundedByNickname}} von {{.}}{{end}}</span>
+                  {{else if .IsRefundableHere}}
+                    {{if $.Data.CanRefund}}
+                    <button class="btn btn--small" type="button"
+                            hx-post="/management/events/{{$.Data.EventID}}/payments/shares/{{.ID}}/refund?{{$.Data.FilterQuery}}"
+                            hx-confirm="{{formatEuro .AmountCents}} per PayPal an den Zahler erstatten? Das Konto der Person wurde gelöscht.{{template "refund_amount_warning" $hasUnexpectedAmount}}">Erstatten</button>
+                    {{end}}
+                  {{else if .IsCompleted}}
+                  <a class="table__secondary" href="/management/events/{{$.Data.EventID}}#event-attendees">Erstattung über die Teilnehmerliste</a>
+                  {{end}}
+                  {{if and .IsCompleted $.Data.CanRefund}}{{template "admin_paypal_refund_link" ($.Data.RefundLink .PaymentID .ID)}}{{end}}
+                </li>
+                {{end}}
+              </ul>
+            </td>
+            <td>{{formatEuro .AmountCents}}</td>
+            <td>
+              {{if .IsPartlyRefunded}}<span class="status status--scheduled">teilweise erstattet</span>{{else}}{{template "payment_status" .Payment}}{{end}}
+              {{if .HasStrandedCapture}}<span class="badge badge--warning">Geld eingezogen, bitte in PayPal erstatten</span>
+              {{if $.Data.CanRefund}}{{template "admin_paypal_refund_link" ($.Data.RefundLink .ID 0)}}{{end}}{{end}}
+              {{if .IsAmountToCheck}}<span class="badge badge--warning payments-table__mark">Betrag weicht ab – bitte in PayPal prüfen</span>{{end}}
+              {{if .IsCaptureUnknown}}<span class="badge badge--warning payments-table__mark">PayPal kennt die Abbuchung nicht – bitte in PayPal prüfen</span>{{end}}
+            </td>
+            <td><div class="payments-table__ids">
+              {{if .OrderID}}<span>Order {{.OrderID}}</span>{{else}}<span class="text-muted">keine Order</span>{{end}}
+              {{with .CaptureID}}<span>Capture {{.}}</span>{{end}}
+              {{range .Shares}}{{with .RefundID}}<span>Refund {{.}}</span>{{end}}{{end}}
+              {{if .IsSandbox}}<span class="badge badge--muted">Sandbox</span>{{end}}
+            </div></td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{template "pagination" .Pagination}}
+    {{else if .StatusFilter}}
+    <p class="empty-state">Keine Zahlungen mit diesem Status.</p>
+    {{else}}
+    <p class="empty-state">Noch keine Zahlungen.</p>
+    {{end}}
+    {{end}}
+  </section>
+</div>
+{{end}}

@@ -1,0 +1,14 @@
+{{/* Fragments of the confirmation of e-mail addresses (package internal/emailconfirm). */}}
+
+{{/* Form "Bestätigungsmail erneut senden" for accounts that wait for the confirmation of their
+     registration (refused login, page after the registration). Data: the address to prefill
+     (may be empty). The answer never tells whether an account exists. */}}
+{{define "confirm_email_request_form"}}
+<form class="form" action="/account/confirm-email/request" method="post">
+  <div class="field">
+    <label for="confirm-request-email">E-Mail</label>
+    <input id="confirm-request-email" name="email" type="email" value="{{.}}" maxlength="254" required autocomplete="email">
+  </div>
+  <button class="btn btn--block" type="submit">Bestätigungsmail erneut senden</button>
+</form>
+{{end}}

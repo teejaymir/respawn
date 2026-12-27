@@ -1,0 +1,79 @@
+{{/* Messages of the Discord connection (package internal/discord): permission and the field errors of the setup steps. */}}
+
+{{/* ---------- Permission (Admin → Rollen & Rechte) ---------- */}}
+
+{{define "discord.permission_group"}}Discord{{end}}
+{{define "discord.permission_manage_label"}}Discord-Anbindung verwalten{{end}}
+{{define "discord.permission_manage_description"}}Discord-Anbindung ansehen, ein- und ausschalten, Rollen zuordnen, abgleichen, Discord-Banner einstellen und Verknüpfungen anderer Konten lösen. Bot, Server, Client Secret und Kanäle ändern nur Administratoren.{{end}}
+
+{{/* ---------- Field errors of the setup steps ---------- */}}
+
+{{define "discord.too_long"}}Höchstens {{.}} Zeichen erlaubt.{{end}}
+{{define "discord.bot_token_required"}}Bitte das Bot-Token angeben.{{end}}
+{{define "discord.bot_token_invalid"}}Das Bot-Token darf keine Leerzeichen enthalten – bitte vollständig neu kopieren.{{end}}
+{{define "discord.bot_token_rejected"}}Discord lehnt dieses Bot-Token ab. Bitte im Developer Portal unter „Bot“ ein neues Token erzeugen und einfügen.{{end}}
+{{define "discord.guild_required"}}Bitte einen Server auswählen.{{end}}
+{{define "discord.guild_invalid"}}Bitte einen Server aus der Liste auswählen.{{end}}
+{{define "discord.guild_unknown"}}Der Bot ist nicht auf diesem Server. Bitte zuerst über den Einladungslink hinzufügen.{{end}}
+{{define "discord.client_secret_required"}}Bitte das Client Secret angeben.{{end}}
+{{define "discord.client_secret_invalid"}}Das Client Secret darf keine Leerzeichen enthalten – bitte vollständig neu kopieren.{{end}}
+{{define "discord.client_secret_rejected"}}Discord lehnt dieses Client Secret ab. Bitte im Developer Portal unter „OAuth2“ prüfen.{{end}}
+{{define "discord.bot_required"}}Bitte zuerst das Bot-Token speichern.{{end}}
+{{define "discord.announcement_channel_invalid"}}Bitte einen Kanal aus der Liste auswählen.{{end}}
+{{define "discord.announcement_channel_unknown"}}Diesen Text- oder Ankündigungskanal gibt es auf dem Server nicht.{{end}}
+{{define "discord.guild_required_first"}}Bitte zuerst einen Server auswählen.{{end}}
+{{define "discord.ticket_channel_invalid"}}Bitte einen Kanal aus der Liste auswählen.{{end}}
+{{define "discord.ticket_channel_unknown"}}Diesen Text- oder Ankündigungskanal gibt es auf dem Server nicht.{{end}}
+{{define "discord.news_channel_invalid"}}Bitte einen Kanal aus der Liste auswählen.{{end}}
+{{define "discord.news_channel_unknown"}}Diesen Text- oder Ankündigungskanal gibt es auf dem Server nicht.{{end}}
+{{define "discord.invite_channel_invalid"}}Bitte einen Kanal aus der Liste auswählen.{{end}}
+{{define "discord.server_card_header_invalid"}}Bitte eine der Möglichkeiten auswählen.{{end}}
+{{define "discord.invite_channel_unknown"}}Zu diesem Kanal gibt es auf dem Server keine Einladung (Kategorien und Threads gehen nicht).{{end}}
+{{define "discord.invite_channel_forbidden"}}Der Bot darf in diesem Kanal keine Einladung erstellen. Er braucht dort „Kanal ansehen“ und „Einladung erstellen“ – bitte die Kanal-Berechtigungen in Discord anpassen oder einen anderen Kanal wählen.{{end}}
+{{define "discord.ticket_mention_role_invalid"}}Bitte eine Rolle aus der Liste auswählen.{{end}}
+{{define "discord.ticket_mention_role_unknown"}}Diese Rolle gibt es auf dem Server nicht (Rollen von Bots und @everyone gehen nicht).{{end}}
+{{define "discord.news_mention_role_invalid"}}Bitte eine Rolle aus der Liste auswählen.{{end}}
+{{define "discord.news_mention_role_unknown"}}Diese Rolle gibt es auf dem Server nicht (Rollen von Bots und @everyone gehen nicht).{{end}}
+{{define "discord.role_unknown"}}Diese Discord-Rolle gibt es auf dem Server nicht oder der Bot darf sie nicht vergeben – bitte eine Rolle aus der Liste wählen.{{end}}
+{{define "discord.form_invalid"}}Das Formular ließ sich nicht lesen. Bitte die Seite neu laden.{{end}}
+{{define "discord.enable_incomplete"}}Die Einrichtung ist noch nicht vollständig: Bot-Token, Server, Adresse und Client Secret werden gebraucht.{{end}}
+
+{{/* ---------- Admin → Discord: page, success and error messages ---------- */}}
+
+{{define "discord.admin_title"}}Discord{{end}}
+{{define "discord.bot_saved"}}Bot-Token gespeichert.{{end}}
+{{define "discord.guild_saved"}}Server gespeichert.{{end}}
+{{define "discord.login_saved"}}Anmeldung mit Discord gespeichert.{{end}}
+{{define "discord.options_saved"}}Ankündigungen gespeichert.{{end}}
+{{define "discord.server_card_saved"}}Discord-Banner gespeichert.{{end}}
+{{define "discord.roles_saved"}}Rollen-Zuordnung gespeichert.{{end}}
+{{define "discord.role_created"}}Discord-Rolle „{{.}}“ angelegt und zugeordnet.{{end}}
+{{define "discord.role_not_found"}}Diese Rolle gibt es nicht (mehr).{{end}}
+{{define "discord.role_already_mapped"}}Diese Rolle ist schon einer Discord-Rolle zugeordnet. Für eine neue zuerst „nicht übertragen“ wählen und speichern.{{end}}
+{{define "discord.administrative_role_restricted"}}Discord-Rollen mit Verwaltungsrechten dürfen nur Administratoren zuordnen. Nichts gespeichert.{{end}}
+{{define "discord.roles_forbidden"}}Discord verweigert das. Der Bot braucht das Recht „Rollen verwalten“ – bitte neu einladen (Schritt 3) oder seiner Rolle in Discord das Recht geben.{{end}}
+{{define "discord.enabled"}}Discord-Anbindung eingeschaltet.{{end}}
+{{define "discord.disabled"}}Discord-Anbindung ausgeschaltet.{{end}}
+{{define "discord.intent_enabled"}}Server Members Intent eingeschaltet.{{end}}
+{{define "discord.intent_forbidden"}}Discord erlaubt das Einschalten hier nicht – Bots auf 100 oder mehr Servern brauchen dafür eine Verifizierung. Bitte im Developer Portal unter „Bot“ den Server Members Intent einschalten.{{end}}
+{{define "discord.secret_key_missing"}}Die Umgebungsvariable APP_SECRET_KEY ist nicht gesetzt – ohne sie lassen sich Bot-Token und Client Secret nicht speichern.{{end}}
+{{define "discord.not_configured"}}Dafür fehlt noch ein früherer Schritt der Einrichtung (Bot-Token oder Server).{{end}}
+{{define "discord.unavailable"}}Discord ist gerade nicht erreichbar. Bitte in einer Minute noch einmal versuchen.{{end}}
+{{define "discord.stored_token_rejected"}}Discord lehnt das gespeicherte Bot-Token ab. Bitte in Schritt 1 ein neues Token speichern.{{end}}
+{{define "discord.request_refused"}}Discord verweigert diese Anfrage. Bitte die Prüfliste oben ansehen.{{end}}
+
+{{/* ---------- Linking under Mein Konto and in the user management ---------- */}}
+
+{{define "discord.link_locked_during_impersonation"}}Während einer Übernahme lässt sich die Discord-Verknüpfung nicht ändern.{{end}}
+{{define "discord.link_disabled"}}Die Discord-Anbindung ist nicht eingeschaltet.{{end}}
+{{define "discord.link_state_invalid"}}Die Verknüpfung ist abgelaufen oder wurde in einem anderen Fenster oder Konto gestartet. Bitte unter Mein Konto erneut auf „Mit Discord verknüpfen“ klicken.{{end}}
+{{define "discord.link_code_rejected"}}Discord hat die Anmeldung nicht bestätigt. Bitte unter Mein Konto erneut auf „Mit Discord verknüpfen“ klicken.{{end}}
+{{define "discord.link_taken"}}Dieses Discord-Konto ist schon mit einem anderen Respawn-Konto verknüpft. Bitte dort zuerst die Verknüpfung lösen oder ein anderes Discord-Konto wählen.{{end}}
+{{define "discord.link_missing"}}Dieses Konto ist nicht mit Discord verknüpft.{{end}}
+{{define "discord.link_unavailable"}}Discord ist gerade nicht erreichbar. Bitte in einer Minute noch einmal verknüpfen.{{end}}
+{{define "discord.link_cancelled"}}Verknüpfung mit Discord abgebrochen.{{end}}
+{{define "discord.linked"}}Mit Discord verknüpft – du bist jetzt auf dem Discord-Server.{{end}}
+{{define "discord.linked_without_guild"}}Mit Discord verknüpft, aber der Beitritt zum Discord-Server ist fehlgeschlagen. Bitte später erneut verknüpfen oder die Orga fragen.{{end}}
+{{define "discord.unlinked"}}Verknüpfung mit Discord gelöst.{{end}}
+{{define "discord.member_unlinked"}}Discord-Verknüpfung des Kontos gelöst.{{end}}
+{{define "discord.user_not_found"}}Nutzer nicht gefunden.{{end}}

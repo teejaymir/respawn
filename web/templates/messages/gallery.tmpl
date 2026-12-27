@@ -1,0 +1,40 @@
+{{/* Messages of the gallery (package internal/gallery). */}}
+
+{{/* ---------- Permissions ---------- */}}
+
+{{define "gallery.permission_group"}}Galerie{{end}}
+{{define "gallery.permission_manage"}}Galerie verwalten{{end}}
+{{define "gallery.permission_manage_description"}}Alben anlegen, bearbeiten, veröffentlichen und löschen sowie Bilder zuordnen.{{end}}
+
+{{/* ---------- Page titles ---------- */}}
+
+{{define "gallery.title"}}Galerie{{end}}
+{{define "gallery.create_title"}}Album anlegen{{end}}
+{{/* Page title of one photo: album title and position of the photo in the album. */}}
+{{define "gallery.photo_title"}}{{.Title}} – Bild {{.Number}}{{end}}
+
+{{/* ---------- Form errors ---------- */}}
+
+{{define "gallery.title_too_long"}}Der Titel darf höchstens 120 Zeichen lang sein.{{end}}
+{{define "gallery.description_too_long"}}Die Beschreibung darf höchstens 2000 Zeichen lang sein.{{end}}
+{{define "gallery.date_invalid"}}Bitte ein gültiges Datum angeben.{{end}}
+{{define "gallery.too_many_images"}}So viele Bilder auf einmal gehen nicht: höchstens 500 hinzufügen oder 5.000 sortieren.{{end}}
+{{define "gallery.caption_too_long"}}Die Bildunterschrift darf höchstens 300 Zeichen lang sein.{{end}}
+{{define "gallery.not_found"}}Dieses Album oder Bild gibt es nicht (mehr).{{end}}
+
+{{/* ---------- Notices ---------- */}}
+
+{{/* Data: title of the album */}}
+{{define "gallery.created"}}Album „{{.}}“ angelegt – jetzt Bilder hinzufügen.{{end}}
+{{define "gallery.saved"}}Album gespeichert.{{end}}
+{{define "gallery.published"}}Album veröffentlicht – es ist jetzt für alle sichtbar.{{end}}
+{{define "gallery.unpublished"}}Album zurückgezogen – es ist jetzt ein Entwurf.{{end}}
+{{/* Data: title of the album */}}
+{{define "gallery.deleted"}}Album „{{.}}“ gelöscht. Die Bilder sind weiterhin in der Mediathek.{{end}}
+{{define "gallery.no_new_images"}}Keine neuen Bilder ausgewählt.{{end}}
+{{/* Data: image count as text, e.g. "3 Bilder" */}}
+{{define "gallery.images_added"}}{{.}} hinzugefügt.{{end}}
+{{define "gallery.order_saved"}}Reihenfolge gespeichert.{{end}}
+{{define "gallery.cover_set"}}Titelbild gesetzt.{{end}}
+{{define "gallery.caption_saved"}}Bildunterschrift gespeichert.{{end}}
+{{define "gallery.image_removed"}}Bild aus dem Album entfernt (bleibt in der Mediathek).{{end}}

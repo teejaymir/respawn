@@ -1,0 +1,27 @@
+{{/* GET /events/{id}/payment/others (and POST, without HTMX) – "Clan-Anmeldung": the
+   payer builds the list of the people to pay for, sees the sum and goes on to PayPal. The list
+   itself is the fragment payment_others (partials/payment_others.html), which HTMX swaps.
+   Data: payments.othersPageData */}}
+{{define "content"}}
+<div class="page-narrow payment-others">
+  <a class="back-link" href="/events/{{.Data.EventID}}">Zurück zum Event</a>
+  <header class="page-header">
+    <h1 class="page-title">Clan-Anmeldung</h1>
+    <p class="page-lead">Bezahle den Eintritt für deinen Clan oder deine Freunde in einer PayPal-Zahlung. Alle, für die du
+      zahlst, müssen sich vorher selbst für das Event angemeldet haben.</p>
+  </header>
+  {{with .Data}}
+  <section class="card payment-others__event" aria-label="Event">
+    <h2 class="payment-others__event-name">{{.EventName}}</h2>
+    <dl class="facts">
+      <div><dt>Zeitraum</dt><dd><time datetime="{{isoDate .StartsAt}}">{{formatPeriod .StartsAt .EndsAt}}</time></dd></div>
+      <div><dt>Eintritt je Person</dt><dd>{{formatEuro .EntryFeeCents}}</dd></div>
+      <div><dt>Freie Plätze</dt><dd>{{.FreeSeats}}</dd></div>
+    </dl>
+  </section>
+  <section class="card payment-others__body" aria-label="Personen">
+    {{template "payment_others" .}}
+  </section>
+  {{end}}
+</div>
+{{end}}

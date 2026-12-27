@@ -1,0 +1,17 @@
+{{/* Notification mail: the orga assigned, moved or released the recipient's seat
+   (internal/notifications, kind event_seat_changed), HTML part. Seat is the seat now; empty =
+   the seat was released. Reason is the optional explanation of the orga. Data: notifications.SeatEmailData. */}}
+{{define "content"}}
+<p style="{{template "mail_style_paragraph_compact"}}">Hallo,</p>
+{{if .Data.Seat}}
+<p style="{{template "mail_style_paragraph"}}">die Orga hat dir für das Event <strong>{{.Data.Event}}</strong> einen Platz gegeben: Du sitzt auf Platz <strong>{{.Data.Seat}}</strong>.</p>
+{{else}}
+<p style="{{template "mail_style_paragraph"}}">die Orga hat deinen Platz beim Event <strong>{{.Data.Event}}</strong> freigegeben. Du hast dort gerade keinen Platz.</p>
+{{end}}
+<table role="presentation" cellpadding="0" cellspacing="0" style="{{template "mail_style_detail_table"}}">
+<tr><td class="mail-muted" style="{{template "mail_style_detail_label"}}">Wann</td><td>{{.Data.Period}}</td></tr>
+{{with .Data.Reason}}<tr><td class="mail-muted" style="{{template "mail_style_detail_label"}}">Grund</td><td>{{.}}</td></tr>
+{{end}}</table>
+<p style="{{template "mail_style_paragraph"}}"><a class="mail-button" href="{{.Data.Link}}" style="{{template "mail_style_button"}}">Zum Sitzplan</a></p>
+<p class="mail-muted" style="{{template "mail_style_paragraph_last"}}{{template "mail_style_muted"}}">Link: <a class="mail-link" href="{{.Data.Link}}" style="{{template "mail_style_link"}}{{template "mail_style_long_url"}}">{{.Data.Link}}</a></p>
+{{end}}

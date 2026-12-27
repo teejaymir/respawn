@@ -1,0 +1,77 @@
+{{/* GET /admin/media/{id} – detail page of an image. Data: media.itemPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/admin/media">Alle Medien</a>
+    <header class="admin__header">
+      <h1 class="page-title media-title">{{.Item.Filename}}</h1>
+    </header>
+
+    <div class="media-detail">
+      <figure class="card media-detail__preview">
+        <img src="{{.Item.URL}}" alt="{{.Item.Filename}}">
+        <figcaption class="media-detail__caption">Webansicht · <a href="{{.Item.OriginalURL}}" target="_blank" rel="noopener">Original öffnen</a></figcaption>
+      </figure>
+
+      <div class="media-detail__side">
+        <section class="card">
+          <h2 class="card__title">Details</h2>
+          <dl class="facts facts--stacked">
+            <div><dt>Auflösung</dt><dd>{{.Item.Width}} × {{.Item.Height}} px</dd></div>
+            <div><dt>Hochgeladen</dt><dd>{{formatDate .Item.CreatedAt}}{{with .Item.UploadedByName}} von {{.}}{{end}}</dd></div>
+          </dl>
+          <table class="versions">
+            <caption class="visually-hidden">Gespeicherte Fassungen (ohne EXIF)</caption>
+            {{range .Item.Versions}}
+            <tr>
+              <th scope="row"><a href="{{.URL}}" target="_blank" rel="noopener">{{.Label}}</a></th>
+              <td>{{.Width}}×{{.Height}}</td>
+              <td>{{.Size}}</td>
+            </tr>
+            {{end}}
+          </table>
+          <p class="field__hint">Alle Fassungen sind ohne EXIF-Daten (Kamera, GPS …) gespeichert.</p>
+          <div class="field media-snippet">
+            <label for="media-markdown">Markdown zum Einfügen in eine News</label>
+            <input id="media-markdown" type="text" readonly value="{{.Item.Markdown}}" data-select-on-focus>
+          </div>
+        </section>
+
+        {{template "admin_media_tags" .TagForm}}
+
+        <section class="card">
+          <h2 class="card__title">Verwendet in</h2>
+          {{if .Item.Usages}}
+          <ul class="usage-list">
+            {{range .Item.Usages}}
+            {{/* Without a permission in that area .URL is empty and .Label names only the kind */}}
+            <li><span class="tag">{{.SourceType}}</span> {{if .URL}}<a href="{{.URL}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}</li>
+            {{end}}
+          </ul>
+          {{else}}
+          <p class="text-muted">Dieses Bild wird nirgends verwendet.</p>
+          {{end}}
+        </section>
+
+        {{if .CanManage}}
+        <section class="card danger-zone">
+          <h2 class="card__title">Bild löschen</h2>
+          {{if .Item.Usages}}
+          <p class="field__hint">Das Bild wird noch verwendet. Entferne es zuerst aus allen oben genannten Stellen.</p>
+          {{else}}
+          <div class="danger-zone__row">
+            <p>Entfernt das Bild endgültig.</p>
+            <button class="btn btn--danger" type="button" hx-delete="/admin/media/{{.Item.ID}}"
+                    hx-confirm="„{{.Item.Filename}}“ wirklich löschen?">Löschen</button>
+          </div>
+          {{end}}
+        </section>
+        {{end}}
+      </div>
+    </div>
+    {{end}}
+  </section>
+</div>
+{{end}}

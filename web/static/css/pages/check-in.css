@@ -1,0 +1,212 @@
+/* The check-in desk (Verwaltung → Check-in, pages/management_check_in.html): a tool for a laptop
+   or tablet at the entrance, shown without header and footer. A top bar, below it the search and
+   the list, the person panel beside the list from 1100 px. */
+
+/* ---------- Frame ---------- */
+
+/* The desk uses the whole window, not the reading width of the site. :has() reaches the container
+   also with a theme's own "base" layout. */
+.site-body:has(.check-in-desk) {
+  width: min(100% - 2 * var(--space-4), 110rem);
+  padding-block-start: var(--space-4);
+}
+
+.check-in-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-content: start;
+}
+
+/* ---------- Top bar ---------- */
+
+.check-in-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  padding-block-end: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.check-in-bar__title {
+  min-width: 0;
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+
+.check-in-bar__counts {
+  color: var(--color-text-muted);
+}
+
+.check-in-bar__counts strong {
+  font-size: var(--text-xl);
+  color: var(--color-success);
+}
+
+.check-in-bar__actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+/* Only where the browser can go full screen (app.js sets the class) */
+.check-in-bar__full-screen {
+  display: none;
+}
+
+.can-full-screen .check-in-bar__full-screen {
+  display: inline-flex;
+}
+
+/* ---------- Search ---------- */
+
+/* The most used field of the desk: larger than an ordinary filter */
+.check-in-search {
+  margin: 0;
+}
+
+.check-in-search .toolbar__search {
+  font-size: var(--text-lg);
+}
+
+/* ---------- List and person panel ---------- */
+
+.check-in-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.check-in-layout__list {
+  min-width: 0;
+}
+
+/* Narrow: the open person above the list, where it is seen at once; without one no hint */
+.check-in-layout__person {
+  order: -1;
+  min-width: 0;
+}
+
+.check-in-layout__person:has(> .check-in-person__empty) {
+  display: none;
+}
+
+@media (width >= 68.75rem) {
+  .check-in-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+  }
+
+  .check-in-layout__person,
+  .check-in-layout__person:has(> .check-in-person__empty) {
+    display: block;
+    order: 0;
+    position: sticky;
+    top: var(--space-3);
+    max-height: calc(100dvh - 2 * var(--space-3));
+    overflow-y: auto;
+  }
+}
+
+/* ---------- List ---------- */
+
+.check-in-table td {
+  vertical-align: middle;
+}
+
+/* The hint "no registration found" and the accounts below it */
+.check-in-layout__list .empty-state + .search-hits {
+  margin-block-start: var(--space-2);
+}
+
+.check-in-row--done td {
+  background: color-mix(in srgb, var(--color-success) 8%, transparent);
+}
+
+/* ---------- Person panel ---------- */
+
+.check-in-person {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.check-in-person__header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.check-in-person__header .card__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The orga's note stands out above the details, in the warning colour of both modes */
+.check-in-person__note {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border-inline-start: 3px solid var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+}
+
+.check-in-person__note-title {
+  font-size: var(--text-sm);
+  color: var(--color-warning);
+}
+
+/* A long note must not push the button of the next step out of sight: about five lines, the rest
+   scrolls. The line that is cut in half shows that there is more, also on touch screens, which
+   hide the scroll bar until somebody scrolls. */
+.check-in-person__note .internal-note__text {
+  max-height: 5.5lh;
+  overflow-y: auto;
+}
+
+.check-in-person__facts {
+  margin: 0;
+  gap: var(--space-3) var(--space-5);
+  overflow-wrap: anywhere;
+}
+
+.check-in-person__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.check-in-person__form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-block-start: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.check-in-person__form-title {
+  font-size: var(--text-base);
+}
+
+/* ---------- Confirmation dialog ---------- */
+
+/* The reset removes all margins; margin: auto centres the modal dialog again */
+.check-in-confirm {
+  margin: auto;
+  width: min(28rem, 100% - 2 * var(--space-4));
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.check-in-confirm::backdrop {
+  background: var(--color-overlay-soft);
+}
+
+.check-in-confirm p {
+  margin-block-end: var(--space-4);
+}

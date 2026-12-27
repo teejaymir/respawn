@@ -1,0 +1,26 @@
+{{/* GET /management/circular-groups/{id} – one group with its members. Data: circulars.groupPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/management/circular-groups">Alle Gruppen</a>
+    <header class="admin__header">
+      <h1 class="page-title">{{.Group.Name}}</h1>
+    </header>
+
+    {{template "admin_circular_group_name_form" .}}
+    {{template "admin_circular_group_members" .}}
+
+    <section class="card danger-zone">
+      <h2 class="card__title">Gruppe löschen</h2>
+      <div class="danger-zone__row">
+        <p>Die Konten bleiben. Rundmail-Entwürfe, die die Gruppe nutzen, erreichen sie dann nicht mehr.</p>
+        <button class="btn btn--danger" type="button" hx-delete="/management/circular-groups/{{.Group.ID}}?from=group"
+                hx-confirm="Gruppe „{{.Group.Name}}“ wirklich löschen?">Löschen</button>
+      </div>
+    </section>
+    {{end}}
+  </section>
+</div>
+{{end}}

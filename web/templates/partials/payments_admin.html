@@ -1,0 +1,150 @@
+{{/* Fragments of the PayPal payments in the admin (package internal/payments): the card on the
+   admin page of an event and the words for the status of a payment. */}}
+
+{{/* Card "PayPal-Zahlungen" on the admin page of an event (payments.Summary): paid count and
+   sum, refunded, open, the link to the full list and what the orga has to do at PayPal. */}}
+{{define "admin_event_payments_summary"}}
+<section class="card payments-summary">
+  <h2 class="card__title">PayPal-Zahlungen</h2>
+  <div class="payments-summary__row">
+    {{if .TotalCount}}
+    <p>Bezahlt {{.CompletedCount}} ({{formatEuro .CompletedCents}}) · Erstattet {{.RefundedCount}} ({{formatEuro .RefundedCents}}) · Offen {{.OpenCount}}</p>
+    {{else}}
+    <p>Noch keine Zahlungen.</p>
+    {{end}}
+    <a class="btn" href="/management/events/{{.EventID}}/payments">Alle Zahlungen</a>
+  </div>
+  {{template "admin_payment_marks_notice" .}}
+</section>
+{{end}}
+
+{{/* Payments the orga has to refund or look up at PayPal, on the card and above the full list; expects a
+   payments.Summary. The rows of the list carry the same marks. */}}
+{{define "admin_payment_marks_notice"}}
+{{if .StrandedCount}}
+<p class="alert alert--error" role="status">{{.StrandedCount}} {{if eq .StrandedCount 1}}Zahlung wurde{{else}}Zahlungen wurden{{end}} eingezogen, obwohl Respawn sie nicht annehmen konnte – in der Zahlungsliste mit „Geld eingezogen“ markiert. Bitte in PayPal erstatten und danach in der Liste mit „In PayPal erstattet“ eintragen (mit dem Recht „PayPal-Zahlungen erstatten“).</p>
+{{end}}
+{{if .UnknownCaptureCount}}
+<p class="alert alert--warning" role="status">{{.UnknownCaptureCount}} {{if eq .UnknownCaptureCount 1}}Zahlung{{else}}Zahlungen{{end}}, deren Abbuchung PayPal nicht kennt – bitte in PayPal prüfen.</p>
+{{end}}
+{{if .UnexpectedAmountCount}}
+<p class="alert alert--warning" role="status">{{.UnexpectedAmountCount}} {{if eq .UnexpectedAmountCount 1}}Zahlung{{else}}Zahlungen{{end}}, deren Betrag in PayPal abweicht – bitte in PayPal prüfen.</p>
+{{end}}
+{{end}}
+
+{{/* Button "In PayPal erstattet" in the payment list: opens the page that asks PayPal what went back. Expects EventID,
+   PaymentID, ShareID (0 for a payment with stranded money) and FilterQuery. */}}
+{{define "admin_paypal_refund_link"}}
+<a class="btn btn--small" href="/management/events/{{.EventID}}/payments/{{.PaymentID}}/paypal-refund?share_id={{.ShareID}}{{with .FilterQuery}}&amp;{{.}}{{end}}">In PayPal erstattet</a>
+{{end}}
+
+{{/* The card of the page "In PayPal erstattet" (events.payPalRefundFormData): what PayPal says, what gets recorded, and
+   the button. After invalid input HTMX replaces the whole card, because PayPal's answer may have changed. */}}
+{{define "admin_paypal_refund_form"}}
+{{$preview := .Preview}}
+<form id="paypal-refund" class="card form" action="{{.ActionURL}}" method="post" autocomplete="off"
+      hx-post="{{.ActionURL}}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+  <dl class="facts">
+    <div><dt>Bezahlt am</dt><dd>{{with $preview.Payment.CompletedAt}}{{formatDate .}}{{else}}–{{end}}</dd></div>
+    <div><dt>Summe</dt><dd>{{formatEuro $preview.Payment.AmountCents}}</dd></div>
+    <div><dt>Status</dt><dd>{{template "payment_status" $preview.Payment}}</dd></div>
+  </dl>
+  {{with .ErrorMessage}}<p class="alert alert--error" role="alert">{{.}}</p>{{end}}
+
+  {{if eq $preview.Outcome "everything"}}
+    {{if $preview.Payment.HasStrandedCapture}}
+    <p>PayPal hat das Geld vollständig zurückgezahlt. Die Zahlung wird als <strong>erstattet</strong> eingetragen. Der Status der Personen bleibt, wie er ist, und niemand bekommt eine Nachricht.</p>
+    {{else}}
+    <p>PayPal hat diese Zahlung vollständig zurückgezahlt. Als <strong>erstattet</strong> eingetragen {{if eq (len $preview.People) 1}}wird{{else}}werden{{end}}:</p>
+    <ul>
+      {{range $preview.People}}<li>{{template "admin_paypal_refund_person" .}}: {{formatEuro .RefundedCents}}{{if .IsPartOnlyRefunded}} von {{formatEuro .AmountCents}}{{end}}</li>{{end}}
+    </ul>
+    <p>Wer den Status bezahlt hat, wird auf <strong>angemeldet</strong> gesetzt und verliert Platz und Turniere in der Anmeldephase. {{template "admin_paypal_refund_messages_note"}}</p>
+    {{end}}
+  {{else if eq $preview.Outcome "part"}}
+    {{$person := $preview.Person}}
+    <p>In PayPal gingen <strong>{{formatEuro $preview.UnassignedCents}}</strong> zurück, die noch keiner Person zugeordnet sind. PayPal sagt nicht, für wen das Geld war.{{if $preview.PendingCents}} Weitere {{formatEuro $preview.PendingCents}} sind dort noch nicht abgeschlossen.{{end}}</p>
+    {{if .IsAmountTooSmall}}
+    <p class="alert alert--warning" role="status">Das reicht nicht für den ganzen Eintritt von {{template "admin_paypal_refund_person" $person}} ({{formatEuro $person.AmountCents}}). Trägst du es ein, gilt die Person trotzdem als erstattet, und den Rest kann Respawn ihr nicht mehr erstatten.</p>
+    {{end}}
+    <div class="field{{if .Errors.amount}} has-error{{end}}">
+      <label for="paypal-refund-amount">Davon für {{template "admin_paypal_refund_person" $person}} in €</label>
+      <input id="paypal-refund-amount" name="amount" type="text" inputmode="decimal" maxlength="12" required
+             value="{{.AmountValue}}" aria-describedby="paypal-refund-amount-hint">
+      {{with .Errors.amount}}<p class="field__error">{{.}}</p>{{end}}
+      <p class="field__hint" id="paypal-refund-amount-hint">Bezahlt wurden {{formatEuro $person.AmountCents}}. Trage ein, was davon in PayPal zurückging.</p>
+    </div>
+    <p>Hat die Person den Status bezahlt, wird sie auf <strong>angemeldet</strong> gesetzt und verliert Platz und Turniere in der Anmeldephase. {{template "admin_paypal_refund_messages_note"}}</p>
+  {{else if eq $preview.Outcome "declined"}}
+    <p>PayPal hat die Abbuchung am Ende abgelehnt: Es floss kein Geld, und es gibt nichts zu erstatten. Die Zahlung wird als <strong>abgelehnt</strong> eingetragen. Niemand bekommt eine Nachricht.</p>
+  {{else if eq $preview.Outcome "rest"}}
+    <p class="alert alert--info" role="status">In PayPal gingen {{formatEuro $preview.UnassignedCents}} zurück, {{formatEuro $preview.RemainingCents}} liegen noch dort. Erstatte in PayPal auch den Rest. Danach lässt sich die Zahlung hier eintragen.</p>
+  {{else if eq $preview.Outcome "pending"}}
+    <p class="alert alert--info" role="status">PayPal ist mit dieser Zahlung noch nicht fertig{{if $preview.PendingCents}}: Eine Erstattung über {{formatEuro $preview.PendingCents}} läuft noch{{end}}. Sieh später noch einmal nach.</p>
+  {{else if eq $preview.Outcome "unknown"}}
+    <p class="alert alert--warning" role="status">PayPal meldet eine teilweise Erstattung, nennt aber keinen Betrag. Respawn trägt deshalb nichts ein. Sieh später noch einmal nach. Bleibt es dabei, lässt sich die Zahlung erst eintragen, wenn sie in PayPal ganz erstattet ist.</p>
+  {{else if eq $preview.Outcome "nothing"}}
+    <p class="alert alert--info" role="status">{{if $preview.Payment.HasStrandedCapture}}In PayPal ist für diese Zahlung noch nichts erstattet. Erstatte sie dort ganz, danach lässt sie sich hier eintragen.
+      {{- else}}In PayPal gibt es für diese Zahlung keine Erstattung, die noch niemandem zugeordnet ist. {{if $preview.RecordedCents}}{{formatEuro $preview.RecordedCents}} sind schon eingetragen. Waren sie in Wirklichkeit für diese Person, klick nicht auf „Erstatten“, sonst geht das Geld ein zweites Mal hinaus. Setz sie stattdessen in der Teilnehmerliste auf angemeldet. Hat sie noch nichts zurückbekommen, nutze „Erstatten“.
+      {{- else}}Erstatte zuerst dort oder nutze „Erstatten“.{{end}}{{end}}</p>
+  {{end}}
+
+  <div class="form__actions">
+    {{if or (eq $preview.Outcome "everything") (eq $preview.Outcome "declined")}}
+    <input type="hidden" name="share_id" value="{{.ShareID}}">
+    <input type="hidden" name="is_whole_payment" value="true">
+    <button class="btn btn--primary" type="submit">{{if eq $preview.Outcome "declined"}}Als abgelehnt eintragen{{else}}Als erstattet eintragen{{end}}</button>
+    {{else if eq $preview.Outcome "part"}}
+    <input type="hidden" name="share_id" value="{{.ShareID}}">
+    <button class="btn btn--primary" type="submit">Als erstattet eintragen</button>
+    {{end}}
+    <a class="btn" href="{{.ListURL}}">Zurück zur Liste</a>
+  </div>
+</form>
+{{end}}
+
+{{/* Nickname of a person of a payment (payments.ShareRow) */}}
+{{define "admin_paypal_refund_person"}}{{if .Nickname}}{{.Nickname}}{{else}}ein gelöschtes Konto{{end}}{{end}}
+
+{{/* Who hears about a recorded refund */}}
+{{define "admin_paypal_refund_messages_note"}}Respawn überweist nichts und benachrichtigt die Person und den Zahler wie nach „Erstatten“.{{end}}
+
+{{/* Addition to the confirmation of both buttons "Erstatten" (participant list, payment list); expects
+   HasUnexpectedAmount of the payment. A part may have been refunded at PayPal already, and PayPal accepts
+   another refund as long as enough of the payment is left. */}}
+{{define "refund_amount_warning"}}{{if .}} Achtung: Der Betrag dieser Zahlung weicht in PayPal ab. Prüfe dort zuerst, ob schon etwas erstattet wurde.{{end}}{{end}}
+
+{{/* Status of a payment (payments.Status…); expects a payments.Payment. The reason of
+   "not_captured" follows in brackets. */}}
+{{define "payment_status"}}
+{{- if .IsCompleted}}<span class="status status--ok">bezahlt</span>
+{{- else if .IsPending}}<span class="status status--scheduled">PayPal prüft noch</span>
+{{- else if eq .Status "created"}}<span class="status status--draft">wartet auf Bestätigung</span>
+{{- else if eq .Status "refunded"}}<span class="status status--draft">erstattet</span>
+{{- else if eq .Status "declined"}}<span class="status status--off">abgelehnt</span>
+{{- else if eq .Status "not_captured"}}<span class="status status--off">nicht abgebucht</span>
+  <span class="table__secondary">{{template "payment_not_captured_reason" .NotCapturedReason}}</span>
+{{- else if eq .Status "expired"}}<span class="status status--off">abgelaufen</span>
+{{- else}}{{.Status}}{{end -}}
+{{end}}
+
+{{/* Reason why Respawn did not capture (payments.Reason…) */}}
+{{define "payment_not_captured_reason"}}
+{{- if eq . "event_full"}}ausgebucht
+{{- else if eq . "event_ended"}}Event vorbei
+{{- else if eq . "not_registered"}}nicht mehr angemeldet
+{{- else if eq . "already_paid"}}schon bezahlt
+{{- else}}{{.}}{{end -}}
+{{end}}
+
+{{/* Label of a status in the filter (payments.Statuses) */}}
+{{define "payment_status_option"}}
+{{- if eq . "completed"}}bezahlt
+{{- else if eq . "pending"}}PayPal prüft noch
+{{- else if eq . "created"}}wartet auf Bestätigung
+{{- else if eq . "refunded"}}erstattet
+{{- else if eq . "declined"}}abgelehnt
+{{- else if eq . "not_captured"}}nicht abgebucht
+{{- else if eq . "expired"}}abgelaufen
+{{- else}}{{.}}{{end -}}
+{{end}}

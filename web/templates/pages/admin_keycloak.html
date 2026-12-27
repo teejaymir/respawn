@@ -1,0 +1,32 @@
+{{/* GET /admin/settings/keycloak – Keycloak connection: settings and connection test. Data: keycloak.pageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <header class="admin__header">
+      <h1 class="page-title">Keycloak</h1>
+    </header>
+
+    {{if not .HasSecretKey}}
+    <p class="alert alert--error" role="alert">
+      Die Umgebungsvariable <code>APP_SECRET_KEY</code> ist nicht gesetzt. Ohne sie lässt sich das
+      Client-Secret nicht speichern. Bitte zuerst in der <code>.env</code> eintragen
+      (<code>openssl rand -hex 32</code>) und die App neu starten.
+    </p>
+    {{end}}
+    {{if and .IsSecretUnreadable .CanChangeSettings}}{{template "secret_unreadable_alert" "Das gespeicherte Client-Secret"}}
+    {{else if .IsSecretUnreadable}}{{template "secret_unreadable_notice" "Das gespeicherte Client-Secret"}}{{end}}
+
+    <p>Nutzer melden sich wie gewohnt mit E-Mail und Passwort an. Nur Team-Mitglieder (Rolle mit der Eigenschaft „Team“)
+      bekommen ein Keycloak-Konto; bei verknüpften Konten prüft Respawn die Zugangsdaten im Hintergrund bei Keycloak.</p>
+
+    {{template "keycloak_settings_form" .}}
+    {{template "keycloak_test_form" .}}
+    {{/* The transfer actions are for administrators only (the server answers others with 403) */}}
+    {{if and .IsUsable .CanChangeSettings}}{{template "keycloak_transfer_card" .}}{{end}}
+    {{if .IsUsable}}{{template "keycloak_sync_card" .}}{{end}}
+    {{end}}
+  </section>
+</div>
+{{end}}

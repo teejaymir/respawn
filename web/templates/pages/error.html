@@ -1,0 +1,10 @@
+{{/* Error page (404, 403, 500 …). Data: web.ErrorData */}}
+{{define "content"}}
+{{with .Data}}
+<section class="card error-page">
+  <p class="error-page__code">{{.Status}}</p>
+  <p class="error-page__message">{{.Message}}</p>
+  <a class="btn btn--primary" href="/">Zur Startseite</a>
+</section>
+{{end}}
+{{end}}

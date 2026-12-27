@@ -1,0 +1,101 @@
+{{/* Messages of Web Push (packages internal/webpush and internal/notifications, internal/account):
+   the admin page, the devices on Mein Konto and the texts of the push messages themselves. */}}
+
+{{define "push.admin_title"}}Web-Push{{end}}
+
+{{/* ---------- Permission (Admin → Rollen & Rechte) ---------- */}}
+
+{{define "push.permission_group"}}Web-Push{{end}}
+{{define "push.permission_manage_label"}}Web-Push verwalten{{end}}
+{{define "push.permission_manage_description"}}Push-Nachrichten ein- und ausschalten, den Kontakt eintragen, neue Schlüssel erzeugen und Testnachrichten senden.{{end}}
+
+{{/* ---------- Saving ---------- */}}
+
+{{define "push.settings_saved"}}Web-Push-Einstellungen gespeichert.{{end}}
+{{define "push.contact_required"}}Bitte einen Kontakt angeben (mailto:-Adresse oder https-Adresse).{{end}}
+{{define "push.contact_invalid"}}Bitte mit „mailto:“ und einer E-Mail-Adresse (mailto:orga@example.org) oder mit einer https-Adresse (https://example.org) angeben.{{end}}
+{{define "push.too_long"}}Höchstens {{.}} Zeichen erlaubt.{{end}}
+{{define "push.secret_key_missing"}}APP_SECRET_KEY ist nicht gesetzt – der private Schlüssel kann nicht gespeichert werden.{{end}}
+{{define "push.keys_regenerated"}}Neue Schlüssel erzeugt. Alle Geräte wurden entfernt – die Mitglieder müssen sie unter Mein Konto neu hinzufügen.{{end}}
+
+{{/* ---------- Test message ---------- */}}
+
+{{define "push.test_title"}}Testnachricht{{end}}
+{{define "push.test_body"}}So melden sich Benachrichtigungen von Respawn. Tippe darauf, um dein Konto zu öffnen.{{end}}
+{{define "push.test_sent"}}Testnachricht an {{.}} {{if eq . 1}}Gerät{{else}}Geräte{{end}} gesendet.{{end}}
+{{define "push.test_failed"}}Testnachricht konnte nicht gesendet werden: {{.}}{{end}}
+{{define "push.test_not_configured"}}Web-Push ist nicht vollständig eingerichtet (Kontakt und Schlüssel fehlen).{{end}}
+{{define "push.test_no_device"}}Du hast kein Gerät hinzugefügt. Aktiviere Push unter Mein Konto → Benachrichtigungen.{{end}}
+
+{{/* ---------- Errors of sending (DescribeError) ---------- */}}
+
+{{define "push.error_connection"}}Der Push-Dienst ist nicht erreichbar. Internetverbindung des Servers prüfen.{{end}}
+{{define "push.error_temporary"}}Der Push-Dienst ist gerade überlastet oder gestört. Respawn versucht es später erneut.{{end}}
+{{define "push.error_rejected"}}Der Push-Dienst hat die Nachricht abgelehnt. Kontakt und Schlüssel prüfen; im Zweifel neue Schlüssel erzeugen.{{end}}
+{{define "push.error_delivery"}}Die Nachricht konnte nicht zugestellt werden.{{end}}
+
+{{/* ---------- Devices on Mein Konto ---------- */}}
+
+{{define "push.unavailable"}}Push-Nachrichten sind nicht eingerichtet.{{end}}
+{{define "push.device_added"}}Dieses Gerät erhält jetzt Push-Nachrichten.{{end}}
+{{define "push.device_removed"}}Gerät entfernt.{{end}}
+{{define "push.device_not_found"}}Dieses Gerät gibt es nicht (mehr).{{end}}
+{{define "push.device_invalid"}}Die Angaben des Geräts sind ungültig. Bitte versuche es noch einmal.{{end}}
+{{define "push.device_limit"}}Du hast schon {{.}} Geräte. Entferne zuerst eines, um ein neues hinzuzufügen.{{end}}
+{{define "push.locked_during_impersonation"}}Während einer Übernahme lassen sich keine Geräte hinzufügen.{{end}}
+
+{{/* ---------- The push messages (internal/notifications/push_texts.go) ----------
+   Title and text of each kind; the data is the one of the mail of that kind. A tournament,
+   event or ticket subject is plain text here – a notification shows no markup. Tickets carry
+   no excerpt: a notification may show on a lock screen. */}}
+
+{{define "push.tournament_started_title"}}{{if .IsHighscore}}{{.Tournament}} läuft{{else}}{{.Tournament}} hat begonnen{{end}}{{end}}
+{{define "push.tournament_started_body"}}{{if .IsHighscore}}Du kannst jetzt Werte einreichen{{with .SubmissionsEndAt}} – bis {{.}}{{end}}.{{else if .Match}}Dein erstes Spiel: {{.Match.Team}} gegen {{.Match.Opponent}} ({{.Match.Label}}), ab {{.Match.StartsAt}}.{{else}}Dein erstes Spiel steht noch nicht fest.{{end}}{{end}}
+
+{{define "push.next_match_title"}}Dein nächstes Spiel in {{.Tournament}}{{end}}
+{{define "push.next_match_body"}}{{.Match.Team}} gegen {{.Match.Opponent}} ({{.Match.Label}}), ab {{.Match.StartsAt}}.{{with .Match.Note}} Hinweis: {{.}}{{end}}{{end}}
+
+{{define "push.tournament_team_dissolved_title"}}Dein Team wurde aufgelöst{{end}}
+{{define "push.tournament_team_dissolved_body"}}Der Kapitän hat {{.Team}} in {{.Tournament}} aufgelöst. Deine Tokens sind erstattet.{{end}}
+
+{{define "push.tournament_member_removed_title"}}Du wurdest aus dem Team entfernt{{end}}
+{{define "push.tournament_member_removed_body"}}Der Kapitän hat dich aus {{.Team}} in {{.Tournament}} entfernt. Deine Tokens sind erstattet.{{end}}
+
+{{define "push.tournament_captain_assigned_title"}}Du bist jetzt Kapitän{{end}}
+{{define "push.tournament_captain_assigned_body"}}Du führst {{.Team}} in {{.Tournament}} an: Du meldest die Ergebnisse und siehst das Team-Passwort.{{end}}
+
+{{define "push.ticket_assigned_title"}}Ticket #{{.Number}} wurde dir zugewiesen{{end}}
+{{define "push.ticket_assigned_body"}}{{.Subject}}{{end}}
+
+{{define "push.ticket_user_reply_title"}}Neue Antwort im Ticket #{{.Number}}{{end}}
+{{define "push.ticket_user_reply_body"}}{{.Subject}}{{end}}
+
+{{define "push.ticket_staff_reply_title"}}Antwort auf dein Ticket #{{.Number}}{{end}}
+{{define "push.ticket_staff_reply_body"}}{{.Subject}}{{end}}
+
+{{define "push.support_team_ticket_created_title"}}Neues Support-Ticket #{{.Number}}{{end}}
+{{define "push.support_team_ticket_created_body"}}{{.Subject}}{{with .Category}} · {{.}}{{end}}{{end}}
+
+{{define "push.event_registered_title"}}Du bist angemeldet{{end}}
+{{define "push.event_registered_body"}}{{.Event}} · {{.Period}} · Status: {{.Status}}{{end}}
+
+{{define "push.event_payment_completed_title"}}Zahlung eingegangen{{end}}
+{{define "push.event_payment_completed_body"}}{{.Amount}} für {{.Event}}.{{if .IsOnlyPayer}} Du bist jetzt als bezahlt eingetragen.{{else}} Bezahlt für: {{range $index, $nickname := .People}}{{if $index}}, {{end}}{{$nickname}}{{end}}.{{end}}{{end}}
+
+{{define "push.event_payment_received_title"}}Dein Eintritt wurde bezahlt{{end}}
+{{define "push.event_payment_received_body"}}{{if .Payer}}{{.Payer}} hat{{else}}Jemand hat{{end}} deinen Eintritt für {{.Event}} bezahlt ({{.Amount}}). Du bist jetzt als bezahlt eingetragen.{{end}}
+
+{{define "push.event_payment_refunded_title"}}Zahlung erstattet{{end}}
+{{define "push.event_payment_refunded_body"}}{{.Amount}}{{with .PaidAmount}} von {{.}}{{end}} für {{.Event}} wurden per PayPal erstattet.{{if .IsPaidByOther}} Das Geld geht an {{if .Payer}}{{.Payer}}{{else}}die zahlende Person{{end}} zurück.{{end}}{{end}}
+
+{{define "push.event_payment_refunded_to_payer_title"}}Erstattung an dich{{end}}
+{{define "push.event_payment_refunded_to_payer_body"}}Der Eintritt von {{if .Participant}}{{.Participant}}{{else}}einer Person{{end}} für {{.Event}} {{if .PaidAmount}}wurde teilweise erstattet ({{.Amount}} von {{.PaidAmount}}){{else}}({{.Amount}}) wurde erstattet{{end}}; das Geld geht an dein PayPal-Konto zurück.{{end}}
+
+{{define "push.event_seat_selection_opened_title"}}Platzwahl geöffnet{{end}}
+{{define "push.event_seat_selection_opened_body"}}{{.Event}}: Such dir einen freien Platz aus{{with .ClosesAt}} – bis {{.}}{{end}}.{{end}}
+
+{{define "push.event_seat_changed_title"}}{{if .Seat}}Dein Platz: {{.Seat}}{{else}}Platz freigegeben{{end}}{{end}}
+{{define "push.event_seat_changed_body"}}{{if .Seat}}Die Orga hat dir bei {{.Event}} Platz {{.Seat}} gegeben.{{else}}Die Orga hat deinen Platz bei {{.Event}} freigegeben.{{end}}{{with .Reason}} Grund: {{.}}{{end}}{{end}}
+
+{{define "push.news_published_title"}}Neue News{{end}}
+{{define "push.news_published_body"}}{{.Title}}{{with .Excerpt}} – {{.}}{{end}}{{end}}

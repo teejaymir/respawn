@@ -1,0 +1,30 @@
+{{/* Mail layout of the example theme "Signal" (see docs/betrieb/theme.md, section "Mails").
+
+   It only redefines the colour blocks of web/templates/mail/layout.html; frame and styles of the
+   mails stay built in, so nothing has to be compared after an update. The values are the tokens of
+   theme.css (internal/theme/example_test.go compares them and checks the contrast). Orange carries
+   anthracite text: white on it would only reach 3.3:1. */}}
+
+{{/* ---------- By day: "Daylight" ---------- */}}
+{{define "mail_color_background"}}#ffffff{{end}}
+{{define "mail_color_surface"}}#ffffff{{end}}
+{{define "mail_color_surface_raised"}}#f2f4f7{{end}}
+{{define "mail_color_border"}}#d5dbe1{{end}}
+{{define "mail_color_text"}}#121417{{end}}
+{{define "mail_color_text_muted"}}#5a6577{{end}}
+{{define "mail_color_link"}}#c23a00{{end}}
+{{define "mail_color_accent"}}#ff4d00{{end}}
+{{define "mail_color_accent_contrast"}}#121417{{end}}
+{{define "mail_color_accent_line"}}#ff4d00{{end}}
+
+{{/* ---------- At night: "Night-Ops" ---------- */}}
+{{define "mail_color_dark_background"}}#0d0f12{{end}}
+{{define "mail_color_dark_surface"}}#161a20{{end}}
+{{define "mail_color_dark_surface_raised"}}#1f242d{{end}}
+{{define "mail_color_dark_border"}}#2a313c{{end}}
+{{define "mail_color_dark_text"}}#f2f4f7{{end}}
+{{define "mail_color_dark_text_muted"}}#8b95a5{{end}}
+{{define "mail_color_dark_link"}}#ff5c1a{{end}}
+{{define "mail_color_dark_accent"}}#ff5c1a{{end}}
+{{define "mail_color_dark_accent_contrast"}}#0d0f12{{end}}
+{{define "mail_color_dark_accent_line"}}#ff5c1a{{end}}

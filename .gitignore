@@ -1,0 +1,12 @@
+/tmp/
+/bin/
+/data/
+.env
+*.log
+.DS_Store
+.idea/
+.vscode/
+# Worktrees of Claude Code agents (created by the Agent tool, removed afterwards)
+/.claude/worktrees/
+# Knowledge graph built locally by graphify (/graphify), not shared
+/graphify-out/

@@ -1,0 +1,22 @@
+{{/* GET /news/{id} – single news post; drafts/scheduled only for the editors. Data: news.Post */}}
+{{define "content"}}
+{{with .Data}}
+<article class="card news-detail page-narrow{{if .IsPinned}} is-pinned{{end}}">
+  <div class="news-detail__bar">
+    <a class="back-link" href="/news">Alle News</a>
+    {{if $.User.Can "news.edit"}}<a class="btn btn--small" href="/management/news/{{.ID}}">Bearbeiten</a>{{end}}
+  </div>
+  {{if .IsScheduled}}
+  <p class="alert alert--info">Geplant für {{formatDate .PublishedAt}} – bis dahin nur für die Redaktion sichtbar.</p>
+  {{else if not .IsPublished}}
+  <p class="alert alert--info">Entwurf – nur für die Redaktion sichtbar.</p>
+  {{end}}
+  <header class="news-detail__header">
+    {{if .IsPinned}}<span class="badge">Angepinnt</span>{{end}}
+    <h1 class="news-detail__title">{{.Title}}</h1>
+    {{template "news_byline" .}}
+  </header>
+  <div class="prose">{{.HTML}}</div>
+</article>
+{{end}}
+{{end}}

@@ -1,0 +1,50 @@
+{{/* Messages of the articles (package internal/articles). */}}
+
+{{/* ---------- Placement ---------- */}}
+
+{{/* Where an article is linked. Data: articles.Placement* ("none", "footer", "info_menu") */}}
+{{define "articles.placement_label"}}
+  {{- if eq . "footer"}}Fußleiste{{else if eq . "info_menu"}}Menü „Infos“{{else}}Nicht verlinkt{{end -}}
+{{end}}
+
+{{/* ---------- Versions (settings of an article, see revisionSnapshot) ---------- */}}
+
+{{define "articles.setting_status"}}Status{{end}}
+{{/* Data: true if published */}}
+{{define "articles.setting_status_value"}}{{if .}}Veröffentlicht{{else}}Entwurf{{end}}{{end}}
+{{define "articles.setting_address"}}Adresse{{end}}
+{{define "articles.setting_placement"}}Verlinkung{{end}}
+
+{{/* ---------- Permissions ---------- */}}
+
+{{define "articles.permission_group"}}Artikel{{end}}
+{{define "articles.permission_edit"}}Artikel bearbeiten{{end}}
+{{define "articles.permission_edit_description"}}Artikel (z. B. Impressum, AGBs, FAQ) anlegen, bearbeiten und veröffentlichen.{{end}}
+{{define "articles.permission_delete"}}Artikel löschen{{end}}
+{{define "articles.permission_delete_description"}}Artikel endgültig löschen.{{end}}
+
+{{/* ---------- Page titles ---------- */}}
+
+{{define "articles.info_title"}}Infos{{end}}
+{{define "articles.admin_title"}}Artikel{{end}}
+{{define "articles.create_title"}}Artikel anlegen{{end}}
+
+{{/* ---------- Form errors ---------- */}}
+
+{{define "articles.slug_invalid"}}Nur Kleinbuchstaben, Ziffern und Bindestriche (max. 80 Zeichen).{{end}}
+{{define "articles.body_required"}}Ein veröffentlichter Artikel braucht Text.{{end}}
+{{define "articles.placement_invalid"}}Bitte eine gültige Verlinkung wählen.{{end}}
+{{define "articles.slug_taken"}}Diese Kurzadresse wird schon von einem anderen Artikel verwendet.{{end}}
+{{define "articles.slug_taken_by_other"}}Die Kurzadresse wird inzwischen von einem anderen Artikel verwendet.{{end}}
+
+{{/* ---------- Notices ---------- */}}
+
+{{define "articles.not_found"}}Diesen Artikel gibt es nicht (mehr).{{end}}
+{{/* Data: title of the article */}}
+{{define "articles.created"}}Artikel „{{.}}“ angelegt.{{end}}
+{{define "articles.saved"}}Artikel gespeichert.{{end}}
+{{/* Data: public address of the article */}}
+{{define "articles.published"}}Artikel veröffentlicht – er ist jetzt unter {{.}} erreichbar.{{end}}
+{{define "articles.unpublished"}}Artikel zurückgezogen – er ist jetzt ein Entwurf.{{end}}
+{{/* Data: title of the article */}}
+{{define "articles.deleted"}}Artikel „{{.}}“ gelöscht.{{end}}

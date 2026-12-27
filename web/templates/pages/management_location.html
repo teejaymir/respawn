@@ -1,0 +1,98 @@
+{{/* GET /management/locations/{id} – page of a location in the management area: address and website (change
+   only via "Bearbeiten"), seating plans (list + "Sitzplan anlegen"), events at
+   this location and delete.
+   Data: locations.locationPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/management/locations">Alle Locations</a>
+    <header class="admin__header">
+      <h1 class="page-title">{{.Location.Name}}</h1>
+      <div class="admin__header-actions">
+        <a class="btn btn--primary" href="/management/locations/{{.Location.ID}}/edit">Bearbeiten</a>
+      </div>
+    </header>
+
+    {{with .Location}}
+    <dl class="card facts location-facts">
+      <div><dt>Adresse</dt><dd>{{.Street}}<br>{{.PostalCode}} {{.City}}</dd></div>
+      <div><dt>Website</dt><dd>{{with .WebsiteURL}}<a href="{{.}}" target="_blank" rel="noopener noreferrer">{{.}}</a>{{else}}–{{end}}</dd></div>
+    </dl>
+    {{end}}
+
+    <section class="card">
+      <h2 class="card__title">Sitzpläne</h2>
+      {{if .SeatingPlans}}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Größe</th>
+              <th>Plätze</th>
+              <th>Zuletzt geändert</th>
+              <th><span class="visually-hidden">Aktionen</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .SeatingPlans}}
+            <tr id="seating-plan-{{.ID}}" class="table__row">
+              <td><a class="table__link" href="/management/locations/{{.LocationID}}/seating-plans/{{.ID}}">{{.Name}}</a></td>
+              <td>{{.Width}} × {{.Height}}</td>
+              <td>{{.SeatCount}}</td>
+              <td>{{formatDate .UpdatedAt}}</td>
+              <td class="table__actions">
+                <a class="btn btn--small" href="/management/locations/{{.LocationID}}/seating-plans/{{.ID}}">Editor öffnen</a>
+                                {{/* Seating plans used by an event cannot be deleted */}}
+                {{if .CanDelete}}
+                <button class="btn btn--small btn--danger" type="button"
+                        hx-delete="/management/locations/{{.LocationID}}/seating-plans/{{.ID}}" hx-target="#seating-plan-{{.ID}}"
+                        hx-swap="outerHTML swap:250ms" hx-confirm="Sitzplan „{{.Name}}“ wirklich löschen?">Löschen</button>
+                {{end}}
+              </td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      {{else}}
+      <p class="empty-state">Noch kein Sitzplan.</p>
+      {{end}}
+
+      {{template "admin_seating_plan_form" .NewSeatingPlanForm}}
+    </section>
+
+    <section class="card">
+      <h2 class="card__title">Events an dieser Location</h2>
+      {{if .Events}}
+      <ul class="location-events">
+        {{range .Events}}
+        <li class="location-events__item">
+          <a href="/management/events/{{.ID}}">{{.Name}}</a>
+          <span class="location-events__date">{{formatDate .StartsAt}}</span>
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="empty-state">Noch kein Event.</p>
+      {{end}}
+    </section>
+
+    <section class="card danger-zone">
+      <h2 class="card__title">Location löschen</h2>
+      <div class="danger-zone__row">
+        {{if .Location.CanDelete}}
+        <p>Entfernt die Location endgültig – ihre Sitzpläne gehen dabei verloren.</p>
+        <button class="btn btn--danger" type="button" hx-delete="/management/locations/{{.Location.ID}}?from=page"
+                hx-confirm="Location „{{.Location.Name}}“ mit allen Sitzplänen wirklich löschen?">Löschen</button>
+        {{else}}
+        <p>Die Location wird von Events benutzt und kann nicht gelöscht werden.</p>
+        {{end}}
+      </div>
+    </section>
+    {{end}}
+  </section>
+</div>
+{{end}}

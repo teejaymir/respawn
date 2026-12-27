@@ -1,0 +1,49 @@
+{{/* The Discord server card (package internal/discord, server_card.go): the top of the card, name, icon,
+   member counts and one button of the Discord server, in the sidebar of the public pages above the
+   sponsors (block site_sidebar of layouts/base.html) and as a preview in Admin → Discord. Expects a
+   web.DiscordCard. Dressed in Discord's own colours (--color-discord-… in tokens.css), so visitors
+   recognise it at once. The top is what the administrator chose (DiscordCard.Header): the white or the
+   blurple Discord logo on the card's grey, or the server's banner image. Name and counts come from
+   Discord, the images from Respawn itself (the server downloads them, so visitors never contact
+   Discord – the logos are static files of Respawn, too). The name only appears through html/template. */}}
+
+{{/* The buttons by DiscordCard.Action: "join" and "open" are links to Discord (new tab), "connect" and
+   "reconnect" a plain POST form like the one under Mein Konto (the answer redirects the whole browser
+   to Discord, so no HTMX). No Action: no button. */}}
+{{define "discord_server_card"}}
+<aside class="discord-card" aria-labelledby="discord-card-title">
+  {{/* Exactly one top: the banner (the server only sets BannerURL together with Header "banner") or a
+     logo – the blurple one when chosen, otherwise the white one (also for an empty Header). width/height
+     are the logo's size at the displayed height, so nothing jumps while it loads. */}}
+  {{if and (eq .Header "banner") .BannerURL}}
+  <img class="discord-card__banner" src="{{.BannerURL}}" alt="" loading="lazy" decoding="async">
+  {{else}}
+  <div class="discord-card__brand">
+    <img class="discord-card__logo" src="{{if eq .Header "logo_blurple"}}{{staticURL "img/discord-logo-blurple.svg"}}{{else}}{{staticURL "img/discord-logo-white.svg"}}{{end}}" alt="Discord" width="164" height="24">
+  </div>
+  {{end}}
+  <div class="discord-card__body">
+    <div class="discord-card__header">
+      {{with .IconURL}}<img class="discord-card__icon" src="{{.}}" alt="" width="48" height="48" loading="lazy" decoding="async">{{end}}
+      <h2 id="discord-card-title" class="discord-card__title">{{.Name}}</h2>
+    </div>
+    <p class="discord-card__counts">
+      {{if .OnlineCount}}<span class="discord-card__count"><span class="discord-card__dot discord-card__dot--online" aria-hidden="true"></span>{{.OnlineCount}} online</span>{{end}}
+      <span class="discord-card__count"><span class="discord-card__dot discord-card__dot--members" aria-hidden="true"></span>{{.MemberCount}} {{if eq .MemberCount 1}}Mitglied{{else}}Mitglieder{{end}}</span>
+    </p>
+    {{if eq .Action "join"}}
+    <a class="btn discord-card__button" href="{{.ActionURL}}" target="_blank" rel="noopener">Discord beitreten<span class="visually-hidden"> (öffnet in einem neuen Tab)</span></a>
+    {{else if eq .Action "open"}}
+    <a class="btn discord-card__button" href="{{.ActionURL}}" target="_blank" rel="noopener">Server öffnen<span class="visually-hidden"> (öffnet in einem neuen Tab)</span></a>
+    {{else if eq .Action "connect"}}
+    <form action="/account/discord/connect" method="post">
+      <button class="btn discord-card__button" type="submit">Mit Discord verknüpfen</button>
+    </form>
+    {{else if eq .Action "reconnect"}}
+    <form action="/account/discord/connect" method="post">
+      <button class="btn discord-card__button" type="submit">Erneut verknüpfen</button>
+    </form>
+    {{end}}
+  </div>
+</aside>
+{{end}}

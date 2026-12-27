@@ -1,0 +1,111 @@
+# Development environment with hot reload:
+#   podman compose -f compose.dev.yaml up --build
+#
+# App:     http://localhost:8080
+# Adminer: http://localhost:8081  (System: PostgreSQL, Server: db, User/password/DB: respawn)
+#
+# Keycloak: http://localhost:8180  (admin console: admin / admin; realm "respawn", imported from
+#   deploy/keycloak/realm-dev.json). Lives in Keycloak: orga06…orga10 (linked to their
+#   Respawn accounts) and keycloak01…keycloak05 (no Respawn account until their first login);
+#   password respawn123. The app starts without Keycloak; the connection is enabled by the sample data.
+#
+# Mailpit:  http://localhost:8025  (catches every mail the app sends – nothing leaves the machine).
+#   The sample data points Admin → E-Mail at it: host mailpit, port 1025, no encryption.
+#
+# On the first start (empty database) test accounts are created – admin, orga01…orga10,
+# teilnehmer01…teilnehmer20, password respawn123 – plus a news post that explains them
+# (APP_SAMPLE_DATA, internal/sampledata). To start over: make dev-reset.
+
+# Only the app is reachable from other devices (to try it on a phone). Database, Keycloak, Mailpit and
+# Adminer listen on 127.0.0.1: their passwords stand in this file, and Mailpit shows every mail with its
+# links to anybody - none of that belongs in the network the computer happens to be in.
+
+name: respawn-dev
+
+services:
+  app:
+    build:
+      context: .
+      target: dev
+    environment:
+      APP_ENV: development
+      APP_SAMPLE_DATA: "true"
+      # Development key only (encrypts the Keycloak client secret in the dev database) - never use it in production
+      APP_SECRET_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      APP_ADDR: ":8080"
+      APP_TIMEZONE: Europe/Berlin
+      DATABASE_URL: postgres://respawn:respawn@db:5432/respawn?sslmode=disable
+      MEDIA_DIR: /data/media
+      # Sample data enables the Keycloak connection (public issuer as the browser sees it, internal
+      # address over the compose network)
+      APP_SAMPLE_KEYCLOAK_ISSUER_URL: http://localhost:8180/realms/respawn
+      APP_SAMPLE_KEYCLOAK_INTERNAL_URL: http://keycloak:8080/realms/respawn
+    ports:
+      - "8080:8080"
+    volumes:
+      - .:/src:z
+      - go-mod:/go/pkg/mod
+      - go-build:/root/.cache/go-build
+      - media-data-dev:/data/media
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: docker.io/library/postgres:18-alpine
+    environment:
+      POSTGRES_USER: respawn
+      POSTGRES_PASSWORD: respawn
+      POSTGRES_DB: respawn
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data-dev:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U respawn -d respawn"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.1
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HTTP_ENABLED: "true"
+      # Public address as the browser and the app settings see it; the app reaches Keycloak over the
+      # compose network (http://keycloak:8080) - BACKCHANNEL_DYNAMIC makes discovery on that address
+      # still announce the public issuer, which Respawn compares with its setting.
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      - keycloak-data-dev:/opt/keycloak/data
+      - ./deploy/keycloak/realm-dev.json:/opt/keycloak/data/import/realm-dev.json:ro,z
+
+  # Mail catcher for development: SMTP on port 1025 only inside the compose network (the app sends
+  # to mailpit:1025), the web interface with every received mail on http://localhost:8025.
+  # Accepts any sender and recipient without login and never relays anything.
+  mailpit:
+    image: docker.io/axllent/mailpit:v1.33.0
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  adminer:
+    image: docker.io/library/adminer:latest
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - "127.0.0.1:8081:8080"
+    depends_on:
+      - db
+
+volumes:
+  db-data-dev:
+  media-data-dev:
+  keycloak-data-dev:
+  go-mod:
+  go-build:

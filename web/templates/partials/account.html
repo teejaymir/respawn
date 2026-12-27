@@ -1,0 +1,331 @@
+{{/* Fragments around accounts: role badge, login fields, forms on "Mein Konto". */}}
+
+{{/* Role badge; the color comes as a CSS variable from the database. */}}
+{{define "role_badge"}}<span class="role-badge" style="--role-color: {{.Color}}">{{.Name}}</span>{{end}}
+
+{{/* Personal details (auth.Profile) without the email address – in
+   registration, initial setup, "Mein Konto" and Admin → Nutzer. The email
+   belongs to the access and is shown there (on "Mein Konto" in its own
+   form with repetition). Expects .Values (with the profile fields) and
+   .Errors. The IDs are fixed because each page has only one such form.
+   Everything except the clan is required; the autocomplete attributes let the
+   browser fill in name and address. */}}
+{{define "profile_fields"}}
+<div class="form__grid">
+  <div class="field{{if .Errors.nickname}} has-error{{end}}">
+    <label for="profile-nickname">Nickname</label>
+    <input id="profile-nickname" name="nickname" type="text" value="{{.Values.Nickname}}" maxlength="64" required autocomplete="nickname">
+    {{with .Errors.nickname}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+  <div class="field{{if .Errors.clan}} has-error{{end}}">
+    <label for="profile-clan">Clan <span class="optional">optional</span></label>
+    <input id="profile-clan" name="clan" type="text" value="{{.Values.Clan}}" maxlength="64">
+    {{with .Errors.clan}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+</div>
+
+<div class="form__grid">
+  <div class="field{{if .Errors.first_name}} has-error{{end}}">
+    <label for="profile-first-name">Vorname</label>
+    <input id="profile-first-name" name="first_name" type="text" value="{{.Values.FirstName}}" maxlength="100" required autocomplete="given-name">
+    {{with .Errors.first_name}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+  <div class="field{{if .Errors.last_name}} has-error{{end}}">
+    <label for="profile-last-name">Nachname</label>
+    <input id="profile-last-name" name="last_name" type="text" value="{{.Values.LastName}}" maxlength="100" required autocomplete="family-name">
+    {{with .Errors.last_name}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+</div>
+
+<div class="field{{if .Errors.street}} has-error{{end}}">
+  <label for="profile-street">Straße und Hausnummer</label>
+  <input id="profile-street" name="street" type="text" value="{{.Values.Street}}" maxlength="200" required autocomplete="street-address">
+  {{with .Errors.street}}<p class="field__error">{{.}}</p>{{end}}
+</div>
+
+{{/* Postal code narrow, city wide (profile-address in auth.css) */}}
+<div class="profile-address">
+  <div class="field{{if .Errors.postal_code}} has-error{{end}}">
+    <label for="profile-postal-code">PLZ</label>
+    <input id="profile-postal-code" name="postal_code" type="text" value="{{.Values.PostalCode}}" maxlength="10" required autocomplete="postal-code">
+    {{with .Errors.postal_code}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+  <div class="field{{if .Errors.city}} has-error{{end}}">
+    <label for="profile-city">Ort</label>
+    <input id="profile-city" name="city" type="text" value="{{.Values.City}}" maxlength="100" required autocomplete="address-level2">
+    {{with .Errors.city}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+</div>
+
+<div class="field{{if .Errors.birth_date}} has-error{{end}}">
+  <label for="profile-birth-date">Geburtsdatum</label>
+  <input id="profile-birth-date" class="profile-birth-date" name="birth_date" type="date" value="{{.Values.BirthDateValue}}" min="1900-01-01" required autocomplete="bday">
+  {{with .Errors.birth_date}}<p class="field__error">{{.}}</p>{{end}}
+</div>
+{{end}}
+
+{{/* Fields for initial setup and registration (credentialsData): personal
+   details and access. Email and password are asked twice – otherwise a
+   typo would mean you cannot log in. */}}
+{{define "credential_fields"}}
+<fieldset class="form__section">
+  <legend>Persönliche Angaben</legend>
+  {{template "profile_fields" .}}
+</fieldset>
+
+<fieldset class="form__section">
+  <legend>Zugang</legend>
+  <div class="form__grid">
+    <div class="field{{if .Errors.email}} has-error{{end}}">
+      <label for="email">E-Mail</label>
+      <input id="email" name="email" type="email" value="{{.Values.Email}}" maxlength="254" required autocomplete="email">
+      {{with .Errors.email}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.email_confirm}} has-error{{end}}">
+      <label for="email-confirm">E-Mail wiederholen</label>
+      <input id="email-confirm" name="email_confirm" type="email" maxlength="254" required autocomplete="off">
+      {{with .Errors.email_confirm}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </div>
+  <div class="form__grid">
+    <div class="field{{if .Errors.password}} has-error{{end}}">
+      <label for="password">Passwort</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" required minlength="8">
+      {{with .Errors.password}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.password_confirm}} has-error{{end}}">
+      <label for="password-confirm">Passwort wiederholen</label>
+      <input id="password-confirm" name="password_confirm" type="password" autocomplete="new-password" required>
+      {{with .Errors.password_confirm}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </div>
+</fieldset>
+{{end}}
+
+{{/* Form "Profil" on "Mein Konto" (account.profileForm). */}}
+{{define "account_profile_form"}}
+<form id="profile-form" class="card form" action="/account/profile" method="post"
+      hx-post="/account/profile" hx-target="this" hx-swap="outerHTML">
+  <h2 class="form__title">Profil</h2>
+  {{template "profile_fields" .}}
+  <div class="form__actions"><button class="btn btn--primary" type="submit">Speichern</button></div>
+</form>
+{{end}}
+
+{{/* The empty form behind "Bestätigung senden" in "E-Mail ändern" and "erneut senden" in "Benachrichtigungen", whose
+   buttons refer to it with form="…". The page calls it once, outside of both blocks: HTMX replaces those, so in there it
+   would be nested or doubled. It is always there, a new address makes the button appear without loading the page
+   again. It is a block of its own because a theme with its own page may not contain a form, only call this one. No data. */}}
+{{define "account_confirm_email_form"}}
+<form id="confirm-email-form" action="/account/confirm-email/resend" method="post"
+      hx-post="/account/confirm-email/resend" hx-swap="none" hidden></form>
+{{end}}
+
+{{/* Form "E-Mail ändern" on "Mein Konto" (account.emailForm): new address
+   twice and the current password, as with the password. Repetition and password are never
+   pre-filled – they are meant to be typed anew. */}}
+{{define "account_email_form"}}
+<form id="email-form" class="card form" action="/account/email" method="post"
+      hx-post="/account/email" hx-target="this" hx-swap="outerHTML">
+  <h2 class="form__title">E-Mail ändern</h2>
+  <p class="text-muted">Aktuell: <strong>{{.CurrentEmail}}</strong></p>
+  {{/* Confirmation status of the address. The button belongs to the form
+       #confirm-email-form of the page: Enter in a field presses the first submit button of a form, and
+       the typed password must not go to the route of the confirmation mail. */}}
+  <p class="account-email-status">
+    {{if .EmailConfirmedAt}}
+    <span class="status status--ok">E-Mail-Adresse bestätigt</span>
+    {{else}}
+    <span class="status status--draft">E-Mail-Adresse nicht bestätigt</span>
+    {{if .CanSendConfirmation}}
+    <button class="btn btn--small" type="submit" form="confirm-email-form">Bestätigung senden</button>
+    {{end}}
+    {{end}}
+  </p>
+  <div class="field{{if .Errors.email}} has-error{{end}}">
+    <label for="new-email">Neue E-Mail</label>
+    <input id="new-email" name="email" type="email" value="{{.Email}}" maxlength="254" required autocomplete="email">
+    {{with .Errors.email}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+  <div class="field{{if .Errors.email_confirm}} has-error{{end}}">
+    <label for="new-email-confirm">Neue E-Mail wiederholen</label>
+    <input id="new-email-confirm" name="email_confirm" type="email" maxlength="254" required autocomplete="off">
+    {{with .Errors.email_confirm}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+  {{/* The id differs from the one of the password form on the same page */}}
+  <div class="field{{if .Errors.current_password}} has-error{{end}}">
+    <label for="email-current-password">Aktuelles Passwort</label>
+    <input id="email-current-password" name="current_password" type="password" autocomplete="current-password" required>
+    {{with .Errors.current_password}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+  <div class="form__actions"><button class="btn btn--primary" type="submit">E-Mail ändern</button></div>
+</form>
+{{end}}
+
+{{/* Form "Passwort ändern" on "Mein Konto" (account.passwordForm). */}}
+{{define "account_password_form"}}
+<form id="password-form" class="card form" action="/account/password" method="post"
+      hx-post="/account/password" hx-target="this" hx-swap="outerHTML">
+  <h2 class="form__title">Passwort ändern</h2>
+  <div class="field{{if .Errors.current_password}} has-error{{end}}">
+    <label for="current-password">Aktuelles Passwort</label>
+    <input id="current-password" name="current_password" type="password" autocomplete="current-password" required>
+    {{with .Errors.current_password}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+  <div class="field{{if .Errors.password}} has-error{{end}}">
+    <label for="new-password">Neues Passwort</label>
+    <input id="new-password" name="password" type="password" autocomplete="new-password" required minlength="8">
+    {{with .Errors.password}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+  <div class="field{{if .Errors.password_confirm}} has-error{{end}}">
+    <label for="new-password-confirm">Neues Passwort wiederholen</label>
+    <input id="new-password-confirm" name="password_confirm" type="password" autocomplete="new-password" required>
+    {{with .Errors.password_confirm}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+  <div class="form__actions"><button class="btn btn--primary" type="submit">Passwort ändern</button></div>
+</form>
+{{end}}
+
+{{/* Block "Benachrichtigungen" on "Mein Konto" (account.notificationsSection): one row per
+   topic, one column per active channel (Discord, E-Mail, Push); a cell the account is not offered shows "–".
+   Discord not linked shows a hint to its section instead of a checkbox – the server ignores such
+   fields as well. Under the table the status of the address for e-mails; "erneut senden" belongs
+   to the form #confirm-email-form of the page, so Enter in a checkbox saves instead of sending a mail. One form for the whole
+   table; HTMX answers with a toast only. */}}
+{{define "account_notifications"}}
+<form id="notifications-form" class="card form" action="/account/notifications" method="post"
+      hx-post="/account/notifications" hx-swap="none">
+  <h2 class="form__title">Benachrichtigungen</h2>
+  <p class="text-muted">Worüber und wie möchtest du benachrichtigt werden?</p>
+  <div class="table-wrap">
+    <table class="table account-notifications__table">
+      <thead>
+        <tr>
+          <th scope="col">Thema</th>
+          {{range .Channels}}<th scope="col">{{template "account_notification_channel" .}}</th>{{end}}
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Rows}}
+        {{$topic := .Topic}}
+        <tr>
+          <th scope="row">{{template "account_notification_topic" .Topic}}</th>
+          {{range .Cells}}
+          <td>
+            {{if not .IsOffered}}–
+            {{else if .IsAvailable}}
+            <label class="checkbox">
+              <input type="checkbox" name="{{.FieldName}}"{{if .IsEnabled}} checked{{end}}>
+              <span class="visually-hidden">{{template "account_notification_topic" $topic}} über {{template "account_notification_channel" .Channel}}</span>
+            </label>
+            {{else}}
+            <a class="account-notifications__hint" href="#discord-section">Discord verknüpfen</a>
+            {{end}}
+          </td>
+          {{end}}
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{if .IsEmailShown}}
+  <p class="account-email-status">
+    E-Mail:
+    {{if .IsEmailConfirmed}}
+    <span class="status status--ok">Adresse bestätigt</span>
+    {{else}}
+    <span class="status status--draft">Bestätigung ausstehend</span>
+    <button class="btn btn--small" type="submit" form="confirm-email-form">erneut senden</button>
+    {{end}}
+  </p>
+  {{end}}
+  <p class="field__hint">Turniere: Turnierstart und nächstes Spiel. Support: Antworten auf deine Tickets, im Support-Team auch Zuweisungen und Antworten der User.
+    {{- if .IsEmailShown}} Neue Tickets: jedes neue Ticket an das Support-Team. Events: Bestätigung, wenn du dich anmeldest oder angemeldet wirst, und wenn deine PayPal-Zahlung eingegangen ist oder erstattet wurde. Rundmails: Ankündigungen der Orga, nur per E-Mail. E-Mails gehen nur an eine bestätigte Adresse.{{end}}
+    {{- if .Push}} News: eine neu veröffentlichte News, nur per Push. Push: kommt als Mitteilung auf den Geräten an, die du unter „Push auf deinen Geräten“ hinzugefügt hast.{{end}}</p>
+  {{if .HasSwitchableCell}}
+  <div class="form__actions"><button class="btn" type="submit">Speichern</button></div>
+  {{end}}
+</form>
+{{end}}
+
+{{/* Card "Farbschema" (internal/account/color_mode.go), only while the page has a light and a dark
+   mode (the built-in look, or a theme folder's theme.css with rules for both). The data is the stored colour mode. A plain form without HTMX: the answer redirects
+   to /account, because the whole page changes with the mode. */}}
+{{define "account_color_mode"}}
+<form id="color-mode-form" class="card form" action="/account/color-mode" method="post">
+  <h2 class="form__title">Farbschema</h2>
+  <div class="field">
+    <span class="field__label" id="color-mode-label">Farben der Seite</span>
+    <fieldset class="segmented" aria-labelledby="color-mode-label">
+      <legend class="visually-hidden">Farben der Seite</legend>
+      <label><input type="radio" name="color_mode" value="light"{{if eq . "light"}} checked{{end}}><span>Hell</span></label>
+      <label><input type="radio" name="color_mode" value="dark"{{if eq . "dark"}} checked{{end}}><span>Dunkel</span></label>
+      <label><input type="radio" name="color_mode" value="system"{{if eq . "system"}} checked{{end}}><span>System</span></label>
+    </fieldset>
+    <p class="field__hint">„System“ folgt der Einstellung deines Geräts. Die Wahl gehört zu deinem Konto und gilt
+      überall, wo du angemeldet bist.</p>
+  </div>
+  <div class="form__actions"><button class="btn" type="submit">Speichern</button></div>
+</form>
+{{end}}
+
+{{/* Name of a notification topic (notifications.Topic…) */}}
+{{define "account_notification_topic"}}
+{{- if eq . "tournaments"}}Turniere
+{{- else if eq . "support"}}Support
+{{- else if eq . "support_team"}}Neue Tickets (Support-Team)
+{{- else if eq . "events"}}Events (Anmeldung, Zahlung, Platzwahl)
+{{- else if eq . "circulars"}}Rundmails
+{{- else if eq . "news"}}News
+{{- else}}{{.}}{{end -}}
+{{end}}
+
+{{/* Name of a notification channel (notifications.Channel…) */}}
+{{define "account_notification_channel"}}
+{{- if eq . "discord"}}Discord
+{{- else if eq . "email"}}E-Mail
+{{- else if eq . "push"}}Push
+{{- else}}{{.}}{{end -}}
+{{end}}
+
+{{/* Devices of Web Push on "Mein Konto" (account.pushSection, placed by pages/account.html). The
+   button is invisible until app.js sets can-push on <html> (secure connection, service worker and push
+   supported); without it the hint explains why not. The script reads the public key from
+   data-push-public-key and posts the subscription to /account/push/subscriptions. The list is the
+   answer of a removal as well (HTMX replaces #push-devices). */}}
+{{define "account_push_devices"}}
+<section id="push-devices" class="card push-devices" data-push-public-key="{{.PublicKey}}">
+  <h2 class="card__title">Push auf deinen Geräten</h2>
+  <p class="text-muted">Mit Push erscheinen deine Benachrichtigungen als Mitteilung auf dem Gerät – auch wenn Respawn
+    gerade nicht geöffnet ist. Jedes Gerät schaltest du einzeln frei; sie bleiben, solange du angemeldet bist.</p>
+  {{if .IsImpersonating}}
+  <p class="alert alert--info">Während einer Übernahme gesperrt.</p>
+  {{else if .IsLimitReached}}
+  <p class="alert alert--info">Du hast {{.MaxDevices}} Geräte hinzugefügt – das ist das Maximum. Entferne eines, um ein anderes hinzuzufügen.</p>
+  {{else}}
+  <div class="push-devices__add">
+    <button class="btn btn--primary push-devices__button" type="button" data-push-subscribe>Auf diesem Gerät aktivieren</button>
+    <p class="field__hint push-devices__unsupported">Dieser Browser kann hier keine Push-Nachrichten empfangen. Push braucht eine
+      HTTPS-Verbindung; auf dem iPhone muss Respawn zuerst über „Teilen → Zum Home-Bildschirm“ als App hinzugefügt werden.</p>
+  </div>
+  {{end}}
+  {{if .Devices}}
+  <ul class="push-devices__list">
+    {{range .Devices}}
+    <li class="push-devices__item">
+      <div>
+        <strong>{{.Label}}</strong>{{if .IsThisBrowser}} <span class="status status--ok">dieses Gerät</span>{{end}}
+        <span class="table__secondary">hinzugefügt {{formatDate .CreatedAt}}{{with .LastSuccessAt}}, zuletzt erreicht {{formatDate .}}{{end}}</span>
+      </div>
+      <form action="/account/push/subscriptions/{{.ID}}/delete" method="post"
+            hx-post="/account/push/subscriptions/{{.ID}}/delete" hx-target="#push-devices" hx-swap="outerHTML">
+        <button class="btn btn--small" type="submit">Entfernen</button>
+      </form>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="empty-state">Noch kein Gerät hinzugefügt – Push-Nachrichten kommen erst an, wenn du eines freischaltest.</p>
+  {{end}}
+</section>
+{{end}}

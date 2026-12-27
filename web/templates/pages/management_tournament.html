@@ -1,0 +1,73 @@
+{{/* GET /management/events/{id}/tournaments/{tid} – tournament in the management area: key data,
+   editing and version switch (registration phase only), teams with "Turnier
+   starten" (bracket modes: "Auslosen", then the drawn bracket for the orga only and "Turnier starten"), after the start the bracket with confirm and "Verwalten" (match page;
+   in group mode before that the groups with tables and "K.-o.-Runde starten";
+   for highscore the ranking with open submissions and "Wert eintragen"),
+   tournament flow (schedule, pairings) and danger zone (reset, cancel, delete) and
+   at the very bottom the log of interventions.
+   Fragments in partials/tournaments_admin.html. Data: tournaments.tournamentPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+        {{/* Without events.manage the event page would return 403 – then to the tournament templates */}}
+    <a class="back-link" href="{{.BackURL}}">{{.BackLabel}}</a>
+    <header class="admin__header">
+      <h1 class="page-title">{{.Tournament.Name}}</h1>
+      <div class="admin__header-actions">
+        {{if .Tournament.IsInRegistration}}
+        <a class="btn btn--primary" href="/management/events/{{.Event.ID}}/tournaments/{{.Tournament.ID}}/edit">Bearbeiten</a>
+        {{end}}
+      </div>
+    </header>
+
+    {{if .Tournament.IsCancelled}}
+    <p class="alert alert--info">Dieses Turnier wurde abgebrochen – Ergebnisse, Teams und Hinweise lassen sich nicht mehr ändern. Es lässt sich nur noch löschen.</p>
+    {{end}}
+
+    {{with .Tournament}}
+    <dl class="card facts tournament-facts">
+      <div><dt>Vorlage</dt><dd><a href="/management/tournament-templates/{{.Version.TemplateID}}/versions/{{.Version.Version}}">{{.Version.Name}}</a> · Version {{.Version.Version}}</dd></div>
+      <div><dt>Start</dt><dd>{{$.Data.StartsAtLabel}}</dd></div>
+      <div><dt>Modus</dt><dd>{{.Version.FormatLabel}}</dd></div>
+      <div><dt>Teamgröße</dt><dd>{{.Version.TeamSizeLabel}}</dd></div>
+      {{if eq .Version.Format "highscore"}}
+      <div><dt>Einreichzeit</dt><dd>{{.Version.SubmissionMinutes}} Minuten{{with .SubmissionsEndAt}} · Ende {{$.Data.SubmissionsEndLabel}}{{end}}</dd></div>
+      {{else}}
+      <div><dt>Rundenzeit</dt><dd>{{.RoundMinutes}} Minuten</dd></div>
+      {{end}}
+      <div><dt>Max. Teams</dt><dd>{{.MaxTeams}}</dd></div>
+      <div><dt>Kosten</dt><dd>{{.TokenCostPerPersonLabel}}</dd></div>
+      <div><dt>Status</dt><dd>{{.StatusLabel}}</dd></div>
+    </dl>
+    {{end}}
+
+        {{/* Newer version of the template: switch to it as long as the tournament is not running */}}
+    {{with .NewerVersion}}
+    <section class="card tournament-upgrade">
+      <p>Von der Vorlage gibt es eine neuere Version ({{.Version}}{{if ne .TeamSize $.Data.Tournament.Version.TeamSize}}, {{.TeamSizeLabel}}{{end}}).</p>
+      <form action="/management/events/{{$.Data.Event.ID}}/tournaments/{{$.Data.Tournament.ID}}/upgrade" method="post"
+            hx-post="/management/events/{{$.Data.Event.ID}}/tournaments/{{$.Data.Tournament.ID}}/upgrade">
+        <button class="btn" type="submit">Auf Version {{.Version}} aktualisieren</button>
+      </form>
+    </section>
+    {{end}}
+
+    {{if .Tournament.IsDrawn}}
+    <p class="alert alert--info">Das Turnier ist ausgelost – nur die Orga sieht den Baum, für alle anderen ist die Anmeldung geschlossen. Es startet mit „Turnier starten“ in der Karte „Teams“.{{if .IsStartTimeOverdue}} Die Startzeit ist vorbei – das Turnier ist noch nicht gestartet.{{end}}</p>
+    {{end}}
+
+    {{with .Bracket}}{{template "admin_tournament_bracket" .}}{{end}}
+
+    {{template "admin_tournament_teams" .Teams}}
+
+    {{with .Schedule}}{{template "admin_tournament_schedule" .}}{{end}}
+
+    {{template "admin_tournament_control" .Control}}
+
+    {{template "admin_tournament_log" .Log}}
+    {{end}}
+  </section>
+</div>
+{{end}}

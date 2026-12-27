@@ -1,0 +1,174 @@
+{{/* Fragments of the personal page "Meine LAN" (dashboard.dashboardData). Everything here is
+   public-theme material: links and text only, no forms – reporting a result, picking a seat
+   or answering a ticket happens on the page the link leads to. The one button, "App installieren",
+   is a block of its own (a theme may call it, but not contain a button itself). */}}
+
+{{/* The button that installs the site as an app. Invisible until the browser says it can: app.js
+   remembers the "beforeinstallprompt" event, sets the class can-install-app on <html> (which the CSS
+   needs to show this block) and opens the browser's own dialog on a click. Browsers that cannot
+   install (no HTTPS, already installed, Safari) never show it. It stands outside dashboard_content,
+   so the 30-second refresh does not replace it. */}}
+{{define "dashboard_install_app"}}
+<div class="dashboard-install">
+  <button class="btn btn--primary" type="button" data-install-app>App installieren</button>
+  <span class="meta">Meine LAN öffnet sich dann wie eine App, ohne Adressleiste.</span>
+</div>
+{{end}}
+
+{{/* The whole content of the page. The element reloads itself every 30 seconds
+   (hx-trigger "every 30s"); the server answers that request with exactly this fragment, and
+   because the new element carries the same attributes, the polling continues. Data:
+   dashboard.dashboardData */}}
+{{define "dashboard_content"}}
+<div id="dashboard-content" hx-get="/dashboard" hx-trigger="every 30s" hx-target="this" hx-swap="outerHTML">
+  {{with .Event}}
+    {{template "dashboard_event" .}}
+  {{else}}
+  <section class="card dashboard-empty">
+    <h2 class="card__title">Kein Event in Sicht</h2>
+    <p>Du bist für kein laufendes oder kommendes Event angemeldet.</p>
+    <a class="btn btn--primary" href="/events">Zu den Events</a>
+  </section>
+  {{end}}
+
+  <div class="dashboard__grid">
+    {{with .Seat}}{{template "dashboard_seat" .}}{{end}}
+    {{with .Tournaments}}{{template "dashboard_tournaments" .}}{{end}}
+    {{if .Shifts}}{{template "dashboard_shifts" .}}{{end}}
+    {{if .Tickets}}{{template "dashboard_tickets" .Tickets}}{{end}}
+  </div>
+
+  <p class="meta dashboard__updated">Stand {{.UpdatedAtLabel}} Uhr · aktualisiert sich selbst</p>
+</div>
+{{end}}
+
+{{/* Head of the page: the event and how the viewer takes part (dashboard.eventSummary). */}}
+{{define "dashboard_event"}}
+<section class="card dashboard-event{{if .IsRunning}} is-running{{end}}">
+  <div class="dashboard-event__head">
+    {{if .IsRunning}}<span class="status status--ok">Läuft gerade</span>{{else}}<span class="status status--scheduled">Demnächst</span>{{end}}
+    <h2 class="dashboard-event__title"><a href="/events/{{.ID}}">{{.Name}}</a></h2>
+    <p class="dashboard-event__period"><time datetime="{{isoDate .StartsAt}}">{{formatPeriod .StartsAt .EndsAt}}</time></p>
+    {{if .LocationName}}<p class="meta">{{template "event_location_name" .}}</p>{{end}}
+  </div>
+  <p>Dein Status: <span class="tag">{{.StatusLabel}}</span>{{with .PaidByNickname}} <span class="meta">· bezahlt von {{.}}</span>{{end}}</p>
+  {{if .IsUnpaid}}
+  <p class="dashboard-event__note">Du bist noch nicht als bezahlt eingetragen. Platzwahl und Turniere gibt es erst danach –
+    <a href="/events/{{.ID}}">zur Event-Seite</a>.</p>
+  {{end}}
+</section>
+{{end}}
+
+{{/* Card "Dein Platz" (dashboard.seatCard). Situation says which words apply:
+   has_seat, can_choose, opens_later, needs_payment, selection_closed, orga_assigns. */}}
+{{define "dashboard_seat"}}
+<section class="card dashboard-card">
+  <h2 class="card__title">Dein Platz</h2>
+  {{if eq .Situation "has_seat"}}
+  <p class="dashboard-card__big">{{.SeatLabel}}</p>
+  <p class="meta"><a href="/events/{{.EventID}}">Sitzplan ansehen</a></p>
+  {{else if eq .Situation "can_choose"}}
+  <p>Die Platzwahl läuft{{with .ClosesAtLabel}} bis {{.}}{{end}}. Such dir jetzt einen Platz aus.</p>
+  <a class="btn btn--primary" href="/events/{{.EventID}}">Platz wählen</a>
+  {{else if eq .Situation "opens_later"}}
+  <p>Die Platzwahl öffnet am {{.OpensAtLabel}}.</p>
+  {{else if eq .Situation "needs_payment"}}
+  <p>Einen Platz wählen können nur Teilnehmer mit dem Status „bezahlt“{{with .OpensAtLabel}} (Platzwahl ab {{.}}){{end}}.</p>
+  {{else if eq .Situation "selection_closed"}}
+  <p>Die Platzwahl ist vorbei und du hast keinen Platz gewählt. Frag bei der Orga nach.</p>
+  {{else}}
+  <p>Du hast noch keinen Platz. Die Plätze vergibt die Orga.</p>
+  {{end}}
+</section>
+{{end}}
+
+{{/* Card "Meine Turniere" (dashboard.tournamentsCard): free tokens, then every tournament the
+   viewer is in. A running tournament shows the next match – time, opponent, round, note of the
+   orga – and, for the captain, a link to the tournament page where the result is reported. */}}
+{{define "dashboard_tournaments"}}
+<section class="card dashboard-card dashboard-card--wide">
+  <h2 class="card__title">Meine Turniere</h2>
+  {{if .HasTokenBalance}}<p class="dashboard-card__tokens">Deine Tokens: <strong>{{.FreeTokens}} von {{.MaxTokens}}</strong> frei</p>{{end}}
+  {{if .Rows}}
+  <ul class="dashboard-tournaments">
+    {{range .Rows}}
+    <li class="dashboard-tournament{{if .IsRunning}} is-running{{end}}">
+      <div class="dashboard-tournament__head">
+        <a class="dashboard-tournament__name" href="/events/{{.EventID}}/tournaments/{{.ID}}">{{.Name}}</a>
+        <span class="tag">{{.PublicStatusLabel}}</span>
+      </div>
+      {{if gt .Version.TeamSize 1}}
+      <p class="meta">Team {{.TeamLabel}}{{if .IsCaptain}} · Kapitän{{end}}{{if and .IsInRegistration (not .IsTeamComplete)}} · Team noch unvollständig{{end}}</p>
+      {{end}}
+      {{if .IsDisqualified}}
+      <p class="dashboard-tournament__warning">Dein Team wurde disqualifiziert.</p>
+      {{else if .IsRunning}}
+        {{if .IsHighscore}}
+      <p>Werte einreichen{{with .SubmissionsEndLabel}} bis {{.}}{{end}}.</p>
+        {{else if .NextMatch}}
+          {{$row := .}}
+          {{with .NextMatch}}
+      <div class="dashboard-match">
+        <p class="dashboard-match__when">Nächstes Spiel: <strong>{{with $row.NextMatchStartLabel}}{{.}}{{else}}Zeit noch offen{{end}}</strong></p>
+        <p class="dashboard-match__teams">{{with .OpponentLabel}}gegen <strong>{{.}}</strong>{{else}}Gegner steht noch nicht fest{{end}} · {{.Label}}</p>
+        {{with .Note}}<p class="dashboard-match__note">Hinweis der Orga: {{.}}</p>{{end}}
+        {{if .IsResultReported}}
+        <p class="meta">Ergebnis gemeldet – die Orga bestätigt es noch.</p>
+        {{else if .CanReportResult}}
+        <a class="btn btn--small btn--primary" href="/events/{{$row.EventID}}/tournaments/{{$row.ID}}">Ergebnis melden</a>
+        {{end}}
+      </div>
+          {{end}}
+        {{else}}
+      <p class="meta">Aktuell ist kein Spiel für dich angesetzt.</p>
+        {{end}}
+      {{else if or .IsInRegistration .IsDrawn}}
+      <p class="meta">Start {{.StartsAtLabel}}</p>
+      {{end}}
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="meta">
+    {{- if .HasTokenBalance}}Du bist noch in keinem Turnier angemeldet.
+    {{- else if .IsViewerUnpaid}}Zum Mitspielen brauchst du den Status „bezahlt“.
+    {{- else}}Du nimmst an keinem Turnier teil.{{end -}}
+  </p>
+  {{end}}
+  <p class="meta"><a href="/events/{{.EventID}}">Alle Turniere des Events</a></p>
+</section>
+{{end}}
+
+{{/* Card "Meine Schichten" for orga members (dashboard.dashboardData: Shifts and the event). */}}
+{{define "dashboard_shifts"}}
+<section class="card dashboard-card">
+  <h2 class="card__title">Meine Schichten</h2>
+  <ul class="dashboard-shifts">
+    {{range .Shifts}}
+    <li class="dashboard-shift{{if .IsRunning}} is-running{{end}}">
+      <strong>{{.TypeName}}</strong>
+      <span class="meta">{{.StartsAtLabel}} – {{.EndsAtLabel}} Uhr{{if .IsRunning}} · läuft gerade{{end}}</span>
+    </li>
+    {{end}}
+  </ul>
+  <p class="meta"><a href="/events/{{.Event.ID}}">Ganze Teamplanung</a></p>
+</section>
+{{end}}
+
+{{/* Card "Offene Tickets" (a list of dashboard.ticketRow): the viewer's support tickets that
+   are not closed; "Neu" marks an answer they have not read yet. */}}
+{{define "dashboard_tickets"}}
+<section class="card dashboard-card">
+  <h2 class="card__title">Offene Tickets</h2>
+  <ul class="dashboard-tickets">
+    {{range .}}
+    <li class="dashboard-ticket">
+      <a href="/support/{{.ID}}">#{{.ID}} {{.Subject}}</a>
+      {{if .IsUnread}}<span class="badge">Neu</span>{{end}}
+      {{template "support_status" .Status}}
+    </li>
+    {{end}}
+  </ul>
+  <p class="meta"><a href="/support">Alle Tickets</a></p>
+</section>
+{{end}}

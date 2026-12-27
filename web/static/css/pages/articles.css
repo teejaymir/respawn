@@ -1,0 +1,72 @@
+/*
+ * Articles: overview /info, the sortable list in Admin → Artikel and the link
+ * selection in the article editor.
+ * (The article page itself shares its styles with the news, see news.css.)
+ */
+
+/* ---------- Overview /info ---------- */
+
+.info-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The whole card is the link */
+.info-card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+
+.info-card:hover,
+.info-card:focus-visible {
+  border-color: var(--color-accent-line);
+}
+
+.info-card__title {
+  font-size: var(--text-lg);
+  color: var(--color-heading);
+}
+
+.info-card__excerpt {
+  margin-block-start: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Editor: linking ---------- */
+
+.placement-choice {
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* Linking only takes effect for published articles – dim it for "Entwurf"
+   (it stays usable so that it can be set in advance). */
+.content-editor__side:has(input[name="status"][value="draft"]:checked) .placement-choice .segmented {
+  opacity: 0.5;
+}
+
+/* ---------- Admin list: order ---------- */
+
+/* Handle and arrow buttons side by side; never wrap, so the column stays narrow */
+.article-row__order {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.article-row__move {
+  display: inline;
+}
+
+/* The address of an article may break anywhere – but only when the table gets too narrow: with the column of
+   the "Bearbeiten" button the list no longer fits at 1100 px, and a table that scrolls there is not wanted */
+.article-table .mono {
+  overflow-wrap: anywhere;
+}

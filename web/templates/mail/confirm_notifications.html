@@ -1,0 +1,9 @@
+{{/* Double opt-in for notification mails (internal/emailconfirm), HTML part.
+   Data: emailconfirm.mailData (ConfirmURL, Email, ValidHours). */}}
+{{define "content"}}
+<p style="{{template "mail_style_paragraph_compact"}}">Hallo,</p>
+<p style="{{template "mail_style_paragraph"}}">bevor {{.SiteTitle}} dir Benachrichtigungen an <strong>{{.Data.Email}}</strong> schickt, bestätige bitte, dass die Adresse dir gehört.</p>
+<p style="{{template "mail_style_paragraph"}}"><a class="mail-button" href="{{.Data.ConfirmURL}}" style="{{template "mail_style_button"}}">E-Mail-Adresse bestätigen</a></p>
+<p class="mail-muted" style="{{template "mail_style_paragraph_compact"}}{{template "mail_style_muted"}}">Falls der Knopf nicht funktioniert, kopiere diesen Link in deinen Browser:<br><a class="mail-link" href="{{.Data.ConfirmURL}}" style="{{template "mail_style_link"}}{{template "mail_style_long_url"}}">{{.Data.ConfirmURL}}</a></p>
+<p class="mail-muted" style="{{template "mail_style_paragraph_last"}}{{template "mail_style_muted"}}">Der Link ist {{.Data.ValidHours}} Stunden gültig. Wenn du das nicht angefordert hast, kannst du diese Mail einfach ignorieren – ohne Bestätigung bekommst du keine Benachrichtigungen per E-Mail.</p>
+{{end}}

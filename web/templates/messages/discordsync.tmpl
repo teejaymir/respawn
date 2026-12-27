@@ -1,0 +1,15 @@
+{{/* Messages of the role and nickname synchronisation Respawn → Discord (package internal/discordsync). */}}
+
+{{/* ---------- Problems of a full run (data: discordsync.problemSubject) ---------- */}}
+
+{{define "discordsync.problem_role_not_added"}}Rolle „{{.RoleName}}“ für @{{.MemberName}} nicht gesetzt: Bot-Rolle zu niedrig oder Recht „Rollen verwalten“ fehlt.{{end}}
+{{define "discordsync.problem_role_not_removed"}}Rolle „{{.RoleName}}“ für @{{.MemberName}} nicht entfernt: Bot-Rolle zu niedrig oder Recht „Rollen verwalten“ fehlt.{{end}}
+{{define "discordsync.problem_nick_not_changed"}}Nickname von @{{.MemberName}} nicht geändert: Das Mitglied steht über dem Bot, oder das Recht „Spitznamen verwalten“ fehlt.{{end}}
+{{define "discordsync.problem_member_failed"}}@{{.MemberName}} konnte nicht vollständig abgeglichen werden: Discord meldete einen Fehler (Details im Log).{{end}}
+
+{{/* ---------- Manual run (Admin → Discord) ---------- */}}
+
+{{define "discordsync.run_failed"}}Der Lauf wurde abgebrochen, weil Discord nicht erreichbar war oder einen Fehler meldete. Der nächste Lauf macht dort weiter.{{end}}
+{{define "discordsync.sync_unavailable"}}Discord ist gerade nicht erreichbar. Der Abgleich ist nicht gelaufen.{{end}}
+{{define "discordsync.sync_disabled"}}Die Discord-Anbindung ist ausgeschaltet. Bitte zuerst in Schritt 7 einschalten.{{end}}
+{{define "discordsync.sync_done"}}Abgleich beendet: {{.MembersChecked}} Mitglieder geprüft, {{.RolesAdded}} Rollen vergeben, {{.RolesRemoved}} entfernt, {{.NicknamesChanged}} Nicknames geändert, {{.ProblemCount}} Probleme.{{end}}

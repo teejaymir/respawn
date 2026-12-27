@@ -1,0 +1,52 @@
+{{/* GET /management/locations – all locations alphabetically. Data: locations.locationListData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <header class="admin__header">
+      <h1 class="page-title">Locations</h1>
+      <a class="btn btn--primary" href="/management/locations/new">Location anlegen</a>
+    </header>
+
+    {{if .Locations}}
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Adresse</th>
+            <th>Sitzpläne</th>
+            <th>Events</th>
+            <th><span class="visually-hidden">Aktionen</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Locations}}
+          <tr id="admin-location-{{.ID}}" class="table__row">
+            <td><a class="table__link" href="/management/locations/{{.ID}}">{{.Name}}</a></td>
+            <td>{{.Address}}</td>
+            <td>{{.SeatingPlanCount}}</td>
+            <td>{{.EventCount}}</td>
+            <td class="table__actions">
+              <a class="btn btn--small" href="/management/locations/{{.ID}}">Öffnen</a>
+              <a class="btn btn--small" href="/management/locations/{{.ID}}/edit">Bearbeiten</a>
+                            {{/* Locations that an event refers to cannot be deleted */}}
+              {{if .CanDelete}}
+              <button class="btn btn--small btn--danger" type="button"
+                      hx-delete="/management/locations/{{.ID}}" hx-target="#admin-location-{{.ID}}" hx-swap="outerHTML swap:250ms"
+                      hx-confirm="Location „{{.Name}}“ mit allen Sitzplänen wirklich löschen?">Löschen</button>
+              {{end}}
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="empty-state">Noch keine Locations angelegt.</p>
+    {{end}}
+    {{end}}
+  </section>
+</div>
+{{end}}

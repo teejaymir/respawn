@@ -1,0 +1,12 @@
+{{/* GET/POST /account/complete – a few missing details after the first login. Data: account.profileForm */}}
+{{define "content"}}
+<section class="card auth-card auth-card--wide">
+  <h1 class="auth-card__title">Fast geschafft</h1>
+  <p class="auth-card__lead">Für Events und Turniere fehlen noch ein paar Angaben zu dir.</p>
+
+  <form class="form" action="/account/complete" method="post">
+    {{template "profile_fields" .Data}}
+    <button class="btn btn--primary btn--block" type="submit">Speichern</button>
+  </form>
+</section>
+{{end}}

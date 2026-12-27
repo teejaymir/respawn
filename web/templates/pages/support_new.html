@@ -1,0 +1,10 @@
+{{/* GET /support/new – write a new ticket. Data: support.ticketFormData */}}
+{{define "content"}}
+<div class="page-narrow">
+  <a class="back-link" href="/support">Meine Tickets</a>
+  <header class="page-header">
+    <h1 class="page-title">Neues Ticket</h1>
+  </header>
+  {{template "support_ticket_form" .Data}}
+</div>
+{{end}}

@@ -1,0 +1,22 @@
+{{/* GET /management/sponsors/new and /management/sponsors/{id}/edit – form for all
+   details of a sponsor (logo on its page). After saving, it goes
+   to the sponsor's page. Data: sponsors.sponsorEditPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    {{if .Form.IsNew}}
+    <a class="back-link" href="/management/sponsors">Alle Sponsoren</a>
+    {{else}}
+    <a class="back-link" href="/management/sponsors/{{.Form.Sponsor.ID}}">Zurück zum Sponsor</a>
+    {{end}}
+    <header class="admin__header">
+      <h1 class="page-title">{{if .Form.IsNew}}Sponsor anlegen{{else}}Sponsor bearbeiten{{end}}</h1>
+    </header>
+
+    {{template "admin_sponsor_form" .Form}}
+    {{end}}
+  </section>
+</div>
+{{end}}

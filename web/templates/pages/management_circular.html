@@ -1,0 +1,42 @@
+{{/* GET /management/circulars/{id} – a circular mail read-only: sent ones with their report,
+   scheduled ones, and drafts for accounts that may only send. Data: circulars.viewData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/management/circulars">Alle Rundmails</a>
+    <header class="admin__header">
+      <h1 class="page-title">{{.Subject}}</h1>
+    </header>
+
+    <div class="card">
+      <dl class="facts">
+        <div><dt>Status</dt><dd>{{template "admin_circular_status" .}}</dd></div>
+        <div><dt>Verfasst von</dt><dd>{{.AuthorName}}</dd></div>
+        {{if .IsSent}}
+        <div><dt>Gesendet von</dt><dd>{{.SenderName}}</dd></div>
+        <div><dt>Gesendet am</dt><dd>{{formatDate .SentAt}}</dd></div>
+        {{end}}
+        <div><dt>Zuletzt geändert</dt><dd>{{formatDate .UpdatedAt}}</dd></div>
+      </dl>
+    </div>
+
+    {{if .IsScheduled}}{{template "admin_circular_schedule_card" .}}{{end}}
+
+    {{with .Report}}{{template "admin_circular_report" .}}{{end}}
+
+    {{template "admin_circular_sources" .Sources}}
+
+    {{if .CanSend}}{{template "admin_circular_send_card" .ID}}{{end}}
+
+    {{with .TestMail}}{{template "admin_circular_test_card" .}}{{end}}
+
+    <article class="card">
+      <h2 class="card__title">Text</h2>
+      <div class="prose">{{.HTML}}</div>
+    </article>
+    {{end}}
+  </section>
+</div>
+{{end}}

@@ -1,0 +1,23 @@
+Respawn Theme Exception
+
+Additional permission under section 7 of the GNU Affero General Public
+License, version 3 or later ("AGPL").
+
+A "Theme" is a folder that Respawn reads at run time from its theme directory
+(THEME_DIR) and that contains only templates, style sheets, fonts and images,
+together with their license and documentation files.
+
+The copyright holders of Respawn permit you to create, use and convey Themes
+under terms of your choice, even if they contain original or modified copies
+of files from web/templates/, web/static/css/ or deploy/themes/ of Respawn.
+You do not have to offer the source of such a Theme to the users of your site
+under section 13 of the AGPL.
+
+This permission covers Themes only. It does not cover changes to Respawn
+itself, including changes to the files that are compiled into the program, and
+it does not release you from offering the source of a modified Respawn. It does
+not change the license of third-party material such as fonts.
+
+If you modify Respawn, you may extend this permission to your version, but you
+are not obliged to do so. If you do not wish to do so, delete this statement
+from your version.

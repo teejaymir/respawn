@@ -1,0 +1,10 @@
+{{/* Notification mail: the orga answered the recipient's own ticket (internal/notifications, kind ticket_staff_reply), subject and plain text.
+   Data: notifications.TicketEmailData; the excerpt is at most 300 characters, never an internal note. */}}
+{{define "subject"}}Neue Antwort auf dein Support-Ticket #{{.Data.Number}}: {{.Data.Subject}}{{end}}
+{{define "content"}}Hallo,
+
+es gibt eine neue Antwort {{if .Data.Author}}von {{.Data.Author}} {{end}}auf dein Support-Ticket #{{.Data.Number}} „{{.Data.Subject}}“:
+
+„{{.Data.Excerpt}}“
+
+Zu deinem Ticket: {{.Data.Link}}{{end}}

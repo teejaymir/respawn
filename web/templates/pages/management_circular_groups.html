@@ -1,0 +1,13 @@
+{{/* GET /management/circular-groups – own recipient groups. Data: circulars.groupListData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    <a class="back-link" href="/management/circulars">Alle Rundmails</a>
+    <header class="admin__header">
+      <h1 class="page-title">Empfängergruppen</h1>
+    </header>
+    {{template "admin_circular_group_list" .Data}}
+  </section>
+</div>
+{{end}}

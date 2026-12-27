@@ -1,0 +1,24 @@
+# Known violations of the architecture rules, read by scripts/check-architecture (part of
+# make lint). The rules are in .claude/rules/architecture.md.
+#
+# The rebuild to handler → service → store has removed every entry but one: the logic of the
+# brackets, without database and HTTP, stays in one file (agreed in issue #211).
+#
+# Entries are only removed: the check reports an entry as soon as its violation is gone,
+# and then it has to go. If a change seems to need a new entry or a higher limit, its
+# design is wrong, and only the user decides about adding one. That is an agreement, not a
+# check: the program accepts any entry that matches a violation, so look at changes of this
+# file in the review.
+#
+# One entry per line, fields separated by spaces, # starts a comment:
+#   <rule> <path> <symbol>                      the layer rules; methods are Receiver.Name
+#   file-length <path> <limit>                  normal limit 500 lines
+#   function-length <path> <function> <limit>   normal limit 80 lines
+# A limit is the length rounded up to the next 50 lines (files) or 10 lines (functions).
+# That leaves a little room for a small fix, but the file or function cannot grow. When it
+# gets shorter, the limit has to follow: the check names the new one.
+#
+# All current violations, also the ones listed here:
+#   go run ./scripts/check-architecture -list
+
+file-length internal/tournaments/competition/bracket_engine.go 1200

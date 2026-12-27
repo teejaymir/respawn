@@ -1,0 +1,34 @@
+{{/* GET /admin/security – active blocks of the rate limiters with "Entsperren" and the security
+   incidents; the filter form replaces only the incidents via HTMX. Data: security.pageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    <header class="admin__header">
+      <h1 class="page-title">Sicherheit</h1>
+    </header>
+    <p>Wen Respawn gerade abweist und was zuletzt aufgefallen ist. Sperren laufen von selbst ab; hier kannst du sie
+      vorzeitig aufheben. Sperren des vorgeschalteten Proxys (z. B. Bans von BunkerWeb) stehen hier nicht.</p>
+
+    {{template "admin_security_blocks" .}}
+
+    {{with .Data}}
+    <section class="security-section" aria-labelledby="security-incidents-heading">
+      <h2 id="security-incidents-heading">Vorfälle</h2>
+      <p class="text-muted">Jede Sperre und jeder abgewiesene Bot steht hier einmal, nicht jeder einzelne Versuch. Einträge
+        verschwinden nach 90 Tagen.</p>
+      <form class="toolbar" action="/admin/security" method="get"
+            hx-get="/admin/security" hx-trigger="change, submit"
+            hx-target="#security-incidents" hx-push-url="true">
+        <select name="kind" aria-label="Nach Art filtern">
+          <option value="">Alle Arten</option>
+          {{range .Kinds}}<option value="{{.}}"{{if eq . $.Data.Kind}} selected{{end}}>{{template "admin_security_kind" .}}</option>{{end}}
+        </select>
+        <noscript><button class="btn" type="submit">Filtern</button></noscript>
+      </form>
+      <div id="security-incidents">{{template "admin_security_incidents" .Incidents}}</div>
+    </section>
+    {{end}}
+  </section>
+</div>
+{{end}}

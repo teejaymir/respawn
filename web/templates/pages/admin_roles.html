@@ -1,0 +1,43 @@
+{{/* GET /admin/roles – list of all roles. Data: []auth.Role */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    <header class="admin__header">
+      <h1 class="page-title">Rollen &amp; Rechte</h1>
+      <a class="btn btn--primary" href="/admin/roles/new">Rolle anlegen</a>
+    </header>
+
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Rolle</th>
+            <th>Beschreibung</th>
+            <th>Rechte</th>
+            <th>Nutzer</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Data}}
+          <tr>
+            <td><a href="/admin/roles/{{.ID}}">{{template "role_badge" .}}</a></td>
+            <td>{{.Description}}</td>
+            <td>{{if .IsSuperuser}}<strong>alle</strong>{{else}}{{len .Permissions}}{{end}}</td>
+            <td>
+              {{if $.User.Can "users.view"}}<a href="/admin/users?role={{.ID}}">{{.UserCount}}</a>{{else}}{{.UserCount}}{{end}}
+            </td>
+            <td class="table__flags">
+              {{if .IsDefault}}<span class="tag">Standard</span>{{end}}
+              {{if .IsTeam}}<span class="tag">Team</span>{{end}}
+              {{if .IsSystem}}<span class="tag">System</span>{{end}}
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{{end}}

@@ -1,0 +1,111 @@
+{{/* Fragments of the gallery management: album form, images of the album, image selection. */}}
+
+{{/* Album form (gallery.albumFormData); replaced via HTMX after saving. */}}
+{{define "gallery_album_form"}}
+{{$action := "/admin/gallery"}}{{if not .IsNew}}{{$action = printf "/admin/gallery/%d" .AlbumID}}{{end}}
+<form id="album-form" class="card form" action="{{$action}}" method="post" autocomplete="off"
+      hx-post="{{$action}}" hx-target="this" hx-swap="outerHTML"
+      hx-disabled-elt="find button[type=submit]">
+  {{if not .IsNew}}{{template "form_version" .FormVersion}}{{end}}
+  <div class="form__grid">
+    <div class="field{{if .Errors.title}} has-error{{end}}">
+      <label for="album-title">Titel</label>
+      <input id="album-title" name="title" type="text" value="{{.Values.Title}}" maxlength="120" required
+             placeholder="z. B. LAN 2026 – Samstag">
+      {{with .Errors.title}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="field{{if .Errors.event_date}} has-error{{end}}">
+      <label for="album-date">Datum <span class="optional">optional</span></label>
+      <input id="album-date" name="event_date" type="date" value="{{.Values.EventDate}}">
+      {{with .Errors.event_date}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </div>
+
+  <div class="field{{if .Errors.description}} has-error{{end}}">
+    <label for="album-description">Beschreibung <span class="optional">optional</span></label>
+    <textarea id="album-description" name="description" rows="3" maxlength="2000">{{.Values.Description}}</textarea>
+    {{with .Errors.description}}<p class="field__error">{{.}}</p>{{end}}
+  </div>
+
+  <div class="form__actions form__actions--between">
+    <fieldset class="segmented">
+      <legend class="visually-hidden">Status</legend>
+      <label><input type="radio" name="status" value="draft"{{if not .Values.IsPublished}} checked{{end}}><span>Entwurf</span></label>
+      <label><input type="radio" name="status" value="published"{{if .Values.IsPublished}} checked{{end}}><span>Veröffentlicht</span></label>
+    </fieldset>
+    <button class="btn btn--primary" type="submit">{{if .IsNew}}Album anlegen{{else}}Speichern{{end}}</button>
+  </div>
+</form>
+{{end}}
+
+{{/* Images in the album (gallery.albumItemsData). Sortable via drag & drop on the preview image
+   (app.js, data-sortable) or with the arrow buttons. */}}
+{{define "gallery_album_items"}}
+<div id="album-items" class="album-items">
+  {{if .Items}}
+  <p class="field__hint">Zum Sortieren Vorschaubilder ziehen oder die Pfeile nutzen. Bildunterschriften werden beim Verlassen des Feldes gespeichert.</p>
+  <ol class="album-editor-grid" data-sortable data-sort-url="/admin/gallery/{{.AlbumID}}/order" data-sort-target="#album-items">
+    {{range $i, $item := .Items}}
+    {{$base := printf "/admin/gallery/%d/items/%s" $.AlbumID .MediaID}}
+    <li class="album-item{{if eq .MediaID $.CoverMediaID}} is-cover{{end}}" data-sort-id="{{.MediaID}}">
+      <span class="album-item__thumbnail" draggable="true" title="Ziehen zum Sortieren">
+        <img src="{{.ThumbnailURL}}" alt="{{.AltText}}" loading="lazy" draggable="false">
+        {{if eq .MediaID $.CoverMediaID}}<span class="badge album-item__badge">Titelbild</span>{{end}}
+        <span class="album-item__position">{{add $i 1}}</span>
+      </span>
+      <input class="album-item__caption" type="text" name="caption" value="{{.Caption}}" maxlength="300"
+             placeholder="Bildunterschrift …" aria-label="Bildunterschrift für Bild {{add $i 1}}"
+             hx-post="{{$base}}/caption" hx-trigger="change" hx-swap="none">
+      <div class="album-item__actions">
+        <button class="btn btn--small btn--ghost" type="button" title="Nach vorne"
+                hx-post="{{$base}}/move?direction=up" hx-target="#album-items" hx-swap="outerHTML"{{if eq $i 0}} disabled{{end}}>←</button>
+        <button class="btn btn--small btn--ghost" type="button" title="Nach hinten"
+                hx-post="{{$base}}/move?direction=down" hx-target="#album-items" hx-swap="outerHTML"{{if eq $i $.LastIndex}} disabled{{end}}>→</button>
+        {{if ne .MediaID $.CoverMediaID}}
+        <button class="btn btn--small btn--ghost" type="button" title="Als Titelbild verwenden"
+                hx-post="{{$base}}/cover" hx-target="#album-items" hx-swap="outerHTML">★</button>
+        {{end}}
+        <button class="btn btn--small btn--danger" type="button" title="Aus dem Album entfernen (bleibt in der Mediathek)"
+                hx-delete="{{$base}}" hx-target="#album-items" hx-swap="outerHTML">✕</button>
+      </div>
+    </li>
+    {{end}}
+  </ol>
+  {{else}}
+  <p class="empty-state">Noch keine Bilder im Album – unten hochladen oder aus der Mediathek auswählen.</p>
+  {{end}}
+</div>
+{{end}}
+
+{{/* Results of the image selection (gallery.imagePickerData). Reloads after every
+   change to the album (event gallery-changed) so that contained images are marked. */}}
+{{define "gallery_image_picker"}}
+<div id="image-picker-results" hx-get="/admin/gallery/{{.AlbumID}}/picker" hx-include="#image-picker-filter"
+     hx-trigger="gallery-changed from:body" hx-swap="outerHTML">
+  <form hx-post="/admin/gallery/{{.AlbumID}}/items" hx-target="#album-items" hx-swap="outerHTML">
+    <p class="results-meta">{{.ImageCountText}} in der Mediathek</p>
+    {{if .Items}}
+    <ul class="picker-grid">
+      {{range .Items}}
+      {{$isInAlbum := index $.MediaIDsInAlbum .ID}}
+      <li>
+        <label class="picker-item{{if $isInAlbum}} is-disabled{{end}}">
+          <input type="checkbox" name="media_id" value="{{.ID}}"{{if $isInAlbum}} disabled{{end}}>
+          <img src="{{.ThumbnailURL}}" alt="{{.Filename}}" loading="lazy">
+          <span class="picker-item__name">{{if $isInAlbum}}✓ im Album{{else}}{{.Filename}}{{end}}</span>
+        </label>
+      </li>
+      {{end}}
+    </ul>
+    <div class="form__actions form__actions--between">
+      {{if or .PreviousURL .NextURL}}
+      {{template "pagination_in_place" .}}
+      {{else}}<span></span>{{end}}
+      <button class="btn btn--primary" type="submit">Ausgewählte hinzufügen</button>
+    </div>
+    {{else}}
+    <p class="empty-state">Keine Bilder gefunden.</p>
+    {{end}}
+  </form>
+</div>
+{{end}}

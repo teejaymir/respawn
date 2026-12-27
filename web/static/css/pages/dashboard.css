@@ -1,0 +1,189 @@
+/*
+ * "Meine LAN" (/dashboard): the personal page of a participant. Mobile first – one column
+ * of cards, two columns from 48rem. Colours, spacing and shapes come from the tokens.
+ */
+
+/* ---------- Layout ---------- */
+
+/* The refreshing container: head card, then the grid of the other cards */
+#dashboard-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.dashboard__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 48rem) {
+  .dashboard__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* The tournaments need room for the next match: they span both columns */
+  .dashboard-card--wide {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The note on the state of the data: centred under the cards, pushed to one side it looked lost on a phone */
+.dashboard__updated {
+  text-align: center;
+}
+
+/* ---------- Install button ---------- */
+
+/* Invisible until app.js sets can-install-app on <html> (the browser can install the site as an app).
+   A class instead of the hidden attribute: display on the row would override [hidden]. */
+.dashboard-install {
+  display: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+}
+
+.can-install-app .dashboard-install {
+  display: flex;
+}
+
+/* ---------- Head: the event ---------- */
+
+.dashboard-event.is-running {
+  border-color: color-mix(in srgb, var(--color-success) 55%, var(--color-border));
+}
+
+.dashboard-event__head {
+  display: grid;
+  gap: var(--space-1);
+  margin-block-end: var(--space-3);
+}
+
+.dashboard-event__title {
+  font-size: var(--text-xl);
+}
+
+.dashboard-event__period {
+  color: var(--color-text-muted);
+}
+
+/* The hint that the payment is missing stands out from the muted text */
+.dashboard-event__note {
+  margin-block-start: var(--space-3);
+  color: var(--color-warning);
+}
+
+/* ---------- Cards ---------- */
+
+/* The seat label: the one thing to read from a distance */
+.dashboard-card__big {
+  font-size: var(--text-2xl);
+  font-weight: var(--heading-weight);
+  color: var(--color-heading);
+}
+
+.dashboard-card__tokens {
+  margin-block-end: var(--space-3);
+}
+
+/* Cards are stacks of short paragraphs; a link-button after a paragraph needs air */
+.dashboard-card > p + .btn {
+  margin-block-start: var(--space-3);
+}
+
+/* ---------- Tournaments and the next match ---------- */
+
+.dashboard-tournaments {
+  display: grid;
+  gap: var(--space-4);
+  list-style: none;
+  padding: 0;
+}
+
+.dashboard-tournament {
+  display: grid;
+  gap: var(--space-2);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--color-border);
+}
+
+.dashboard-tournament:first-child {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.dashboard-tournament__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.dashboard-tournament__name {
+  font-weight: var(--control-weight);
+  font-size: var(--text-lg);
+}
+
+.dashboard-tournament__warning {
+  color: var(--color-danger);
+}
+
+/* The next match of a running tournament: a raised block with a line in the green of "running" */
+.dashboard-match {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface-raised);
+  border-inline-start: 3px solid var(--color-success);
+  border-radius: var(--radius-sm);
+}
+
+.dashboard-match__when {
+  font-size: var(--text-lg);
+}
+
+.dashboard-match__teams {
+  color: var(--color-text-muted);
+}
+
+.dashboard-match__note {
+  font-size: var(--text-sm);
+}
+
+/* ---------- Shifts and tickets ---------- */
+
+.dashboard-shifts,
+.dashboard-tickets {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-end: var(--space-3);
+  list-style: none;
+  padding: 0;
+}
+
+.dashboard-shift {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.dashboard-shift.is-running strong {
+  color: var(--color-success);
+}
+
+/* A ticket: the link takes the room it needs, mark and status stay beside it */
+.dashboard-ticket {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dashboard-ticket a {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

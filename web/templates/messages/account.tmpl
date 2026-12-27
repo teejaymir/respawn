@@ -1,0 +1,68 @@
+{{/* Messages of sign-in, registration and "Mein Konto" (package internal/account). */}}
+
+{{/* ---------- Page titles ---------- */}}
+
+{{define "account.login_title"}}Anmelden{{end}}
+{{define "account.setup_title"}}Ersteinrichtung{{end}}
+{{define "account.register_title"}}Registrieren{{end}}
+{{define "account.page_title"}}Mein Konto{{end}}
+
+{{/* ---------- Sign-in ---------- */}}
+
+{{define "account.too_many_attempts"}}Zu viele Fehlversuche. Bitte versuche es in einigen Minuten erneut.{{end}}
+{{/* Too many logins are being checked at this very moment; no block */}}
+{{define "account.login_crowded"}}Gerade melden sich sehr viele Personen gleichzeitig an. Bitte versuche es gleich noch einmal.{{end}}
+{{define "account.invalid_credentials"}}E-Mail-Adresse oder Passwort ist falsch.{{end}}
+{{define "account.user_inactive"}}Dieses Konto ist gesperrt. Wende dich an die Orga.{{end}}
+{{define "account.email_not_confirmed"}}Bitte bestätige zuerst deine E-Mail-Adresse über den Link in der Mail, die wir dir geschickt haben.{{end}}
+{{define "account.login_unavailable"}}Die Anmeldung ist gerade nicht möglich. Bitte versuche es in ein paar Minuten noch einmal.{{end}}
+{{define "account.logged_out"}}Du wurdest abgemeldet.{{end}}
+
+{{/* ---------- Setup and registration ---------- */}}
+
+{{define "account.passwords_differ"}}Die Passwörter stimmen nicht überein.{{end}}
+{{define "account.emails_differ"}}Die E-Mail-Adressen stimmen nicht überein.{{end}}
+{{define "account.setup_done"}}Willkommen! Dein Administrator-Konto ist eingerichtet.{{end}}
+{{define "account.password_rejected"}}Dieses Passwort wird nicht akzeptiert. Bitte ein anderes wählen.{{end}}
+{{define "account.register_try_again"}}Bitte versuche es noch einmal.{{end}}
+{{define "account.register_rate_limited"}}Von diesem Anschluss wurden gerade zu viele Konten angelegt. Bitte versuche es später noch einmal.{{end}}
+{{define "account.name_refused"}}Dieser Name enthält Zeichen, die nicht erlaubt sind, zum Beispiel Klammern.{{end}}
+{{/* Something Keycloak does not take although the person cannot change it, such as a missing attribute */}}
+{{define "account.register_refused"}}Die Registrierung wird nicht angenommen. Bitte wende dich an die Orga.{{end}}
+{{define "account.register_unavailable"}}Die Registrierung ist gerade nicht möglich. Bitte versuche es in ein paar Minuten noch einmal.{{end}}
+{{define "account.email_taken"}}Diese E-Mail-Adresse wird bereits verwendet.{{end}}
+{{/* Data: nickname of the new account */}}
+{{define "account.registered"}}Willkommen, {{.}}! Dein Konto ist angelegt.{{end}}
+
+{{/* ---------- Mein Konto ---------- */}}
+
+{{/* Keycloak does not take the account, whatever address the person types: mostly because of the name it has stored */}}
+{{define "account.change_refused"}}Diese Änderung wird nicht angenommen. Bitte wende dich an die Orga.{{end}}
+{{define "account.change_unavailable"}}Die Änderung ist gerade nicht möglich. Bitte versuche es in ein paar Minuten noch einmal.{{end}}
+{{define "account.profile_completed"}}Danke! Dein Profil ist vollständig.{{end}}
+{{define "account.complete_title"}}Profil vervollständigen{{end}}
+{{define "account.profile_saved"}}Profil gespeichert.{{end}}
+{{define "account.email_unchanged"}}Das ist bereits deine E-Mail-Adresse.{{end}}
+{{define "account.email_changed"}}E-Mail-Adresse geändert. Melde dich künftig mit der neuen Adresse an. Andere Sitzungen wurden abgemeldet.{{end}}
+{{define "account.current_password_wrong"}}Das aktuelle Passwort ist falsch.{{end}}
+{{/* More checks at the same time than guesses are left; no block */}}
+{{define "account.password_check_running"}}Dein Passwort wird gerade schon geprüft. Bitte versuche es gleich noch einmal.{{end}}
+{{/* The account has no password at all, e.g. released from Keycloak */}}
+{{define "account.no_password"}}Für dein Konto ist kein Passwort gesetzt. Leg zuerst über „Passwort vergessen?“ auf der Anmeldeseite eins fest.{{end}}
+{{define "account.password_changed"}}Passwort geändert. Andere Sitzungen wurden abgemeldet.{{end}}
+{{define "account.locked_during_impersonation"}}Während einer Übernahme nicht möglich.{{end}}
+{{define "account.impersonation_ended"}}Übernahme beendet.{{end}}
+
+{{/* ---------- Colour mode (card "Farbschema") ---------- */}}
+
+{{define "account.color_mode_saved"}}Farbschema gespeichert.{{end}}
+{{define "account.color_mode_invalid"}}Dieses Farbschema gibt es nicht.{{end}}
+
+{{/* ---------- Notifications (block "Benachrichtigungen") ---------- */}}
+
+{{define "account.notifications_saved"}}Benachrichtigungen gespeichert.{{end}}
+{{define "account.notifications_unavailable"}}Für dein Konto gibt es gerade keinen Benachrichtigungsweg – verknüpfe zuerst Discord.{{end}}
+{{/* Data: the address the confirmation mail went to */}}
+{{define "account.notifications_confirmation_sent"}}Benachrichtigungen gespeichert. Wir haben dir eine Bestätigungsmail an {{.}} geschickt – E-Mails bekommst du erst, wenn du den Link darin angeklickt hast.{{end}}
+{{/* Data: why the confirmation mail did not go out */}}
+{{define "account.notifications_confirmation_failed"}}Benachrichtigungen gespeichert, aber die Bestätigungsmail ging nicht raus: {{.}}{{end}}

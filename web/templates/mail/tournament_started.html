@@ -1,0 +1,17 @@
+{{/* Notification mail: a tournament has begun (internal/notifications, kind tournament_started),
+   HTML part. Data: notifications.TournamentEmailData. */}}
+{{define "content"}}
+<p style="{{template "mail_style_paragraph_compact"}}">Hallo,</p>
+{{if .Data.IsHighscore -}}
+<p style="{{template "mail_style_paragraph"}}">das Turnier <strong>{{.Data.Tournament}}</strong>{{if .Data.Event}} ({{.Data.Event}}){{end}} läuft!{{if .Data.SubmissionsEndAt}} Werte einreichen kannst du bis {{.Data.SubmissionsEndAt}}.{{end}}</p>
+{{- else if .Data.Match -}}
+<p style="{{template "mail_style_paragraph"}}">das Turnier <strong>{{.Data.Tournament}}</strong>{{if .Data.Event}} ({{.Data.Event}}){{end}} hat begonnen. Dein erstes Spiel: <strong>{{.Data.Match.Team}}</strong> gegen <strong>{{.Data.Match.Opponent}}</strong> ({{.Data.Match.Label}}), ab {{.Data.Match.StartsAt}}.</p>
+{{- if .Data.Match.Note}}
+<p class="mail-quote" style="{{template "mail_style_quote"}}">Hinweis der Orga: {{.Data.Match.Note}}</p>
+{{- end}}
+{{- else -}}
+<p style="{{template "mail_style_paragraph"}}">das Turnier <strong>{{.Data.Tournament}}</strong>{{if .Data.Event}} ({{.Data.Event}}){{end}} hat begonnen. Dein erstes Spiel steht noch nicht fest.</p>
+{{- end}}
+<p style="{{template "mail_style_paragraph"}}"><a class="mail-button" href="{{.Data.Link}}" style="{{template "mail_style_button"}}">Zum Turnier</a></p>
+<p class="mail-muted" style="{{template "mail_style_paragraph_last"}}{{template "mail_style_muted"}}">Link: <a class="mail-link" href="{{.Data.Link}}" style="{{template "mail_style_link"}}{{template "mail_style_long_url"}}">{{.Data.Link}}</a></p>
+{{end}}

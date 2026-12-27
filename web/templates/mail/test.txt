@@ -1,0 +1,5 @@
+{{/* Test mail from Admin → E-Mail („Testmail an mich senden“), plain-text part and subject. */}}
+{{define "subject"}}Testmail von {{.SiteTitle}}{{end}}
+{{define "content"}}Hallo,
+
+das ist eine Testmail von {{.SiteTitle}}. Wenn du sie liest, ist der Mailserver richtig eingerichtet.{{end}}

@@ -1,0 +1,195 @@
+{{/* GET /admin/settings/appearance – appearance: page title, public address, formats, favicon, banner and
+   theme folder. Data: site.appearancePageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <header class="admin__header">
+      <h1 class="page-title">Darstellung</h1>
+    </header>
+
+    <section class="card appearance-section">
+      <h2 class="card__title">Seitentitel</h2>
+      <form class="form appearance-title" action="/admin/settings/appearance/title" method="post" hx-post="/admin/settings/appearance/title">
+        <div class="field">
+          <label for="site-title">Titel</label>
+          <div class="appearance-title__row">
+            <input id="site-title" name="title" type="text" value="{{.SiteTitle}}" maxlength="60" required>
+            <button class="btn btn--primary" type="submit">Speichern</button>
+          </div>
+          <p class="field__hint">
+            Erscheint im Browser-Tab, in der Fußzeile und im Banner-Platzhalter (Teil vor dem ersten
+            Bindestrich weiß, Rest grün). Standard: „{{.DefaultSiteTitle}}“.
+          </p>
+        </div>
+      </form>
+    </section>
+
+    <section class="card appearance-section">
+      <h2 class="card__title">Öffentliche Adresse</h2>
+      <form class="form appearance-title" action="/admin/settings/appearance/public-url" method="post" hx-post="/admin/settings/appearance/public-url">
+        {{/* Read-only for everybody but administrators (the server refuses the save with 403) */}}
+        {{if not .CanChangePublicURL}}{{template "administrators_only_notice" "Die öffentliche Adresse"}}{{end}}
+        <div class="field">
+          <label for="site-public-url">Adresse</label>
+          <div class="appearance-title__row">
+            <input id="site-public-url" name="public_url" type="url" value="{{.PublicURL}}" maxlength="200"
+                   placeholder="https://lan.example.org"{{if not .CanChangePublicURL}} disabled{{end}}>
+            {{if .CanChangePublicURL}}<button class="btn btn--primary" type="submit">Speichern</button>{{end}}
+          </div>
+          <p class="field__hint">
+            So, wie Teilnehmer Respawn im Browser öffnen. Wird für Links in E-Mails und Discord-Nachrichten
+            und als Rückweg-Adresse für „Mit Discord verknüpfen“ genutzt. Leer = nicht gesetzt.
+          </p>
+        </div>
+      </form>
+    </section>
+
+    <section class="card appearance-section">
+      <h2 class="card__title">Datum und Zahlen</h2>
+      <form class="form appearance-formats" action="/admin/settings/appearance/formats" method="post" hx-post="/admin/settings/appearance/formats">
+        <div class="field">
+          <label for="format-date">Datum</label>
+          <select id="format-date" name="date_format">
+            <option value="day_month_year"{{if eq .Formats.Date "day_month_year"}} selected{{end}}>13.11.2026</option>
+            <option value="iso"{{if eq .Formats.Date "iso"}} selected{{end}}>2026-11-13</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="format-time">Uhrzeit</label>
+          <select id="format-time" name="time_format">
+            <option value="24_hour"{{if eq .Formats.Time "24_hour"}} selected{{end}}>18:00 Uhr</option>
+            <option value="12_hour"{{if eq .Formats.Time "12_hour"}} selected{{end}}>6:00 PM</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="format-decimal-separator">Dezimaltrennzeichen</label>
+          <select id="format-decimal-separator" name="decimal_separator">
+            <option value="comma"{{if eq .Formats.DecimalSeparator "comma"}} selected{{end}}>Komma (1,5)</option>
+            <option value="point"{{if eq .Formats.DecimalSeparator "point"}} selected{{end}}>Punkt (1.5)</option>
+          </select>
+        </div>
+        <button class="btn btn--primary" type="submit">Speichern</button>
+        <p class="field__hint appearance-formats__hint">
+          Gilt für die ganze Seite. In Formularen werden beim Eingeben von Zahlen Komma und Punkt akzeptiert.
+        </p>
+      </form>
+    </section>
+
+    {{with .Favicon}}
+    {{$activeFaviconID := .Favicon.MediaID}}
+    {{$faviconSizePixels := .SizePixels}}
+    <section class="card appearance-section">
+      <h2 class="card__title">Favicon</h2>
+      <p class="field__hint">
+        Das Symbol im Browser-Tab, auf dem Handy-Startbildschirm und als Icon der installierten App. Hochgeladene Bilder werden mittig
+        quadratisch zugeschnitten und als {{.SizePixels}} × {{.SizePixels}} px großes PNG gespeichert – nur diese eine
+        Datei, ohne weitere Fassungen. Sie bekommen dauerhaft den Tag „favicon“.
+      </p>
+
+      <div class="favicon-current">
+        <img class="favicon-preview" src="{{.Favicon.URL}}" alt="Aktuelles Favicon" width="64" height="64">
+        {{with .FaviconImage}}
+        <div>
+          <p><strong>{{.Filename}}</strong></p>
+          <p class="text-muted">{{.Width}} × {{.Height}} px · <a href="/admin/media/{{.ID}}">in der Mediathek</a></p>
+          {{if lt .Width $faviconSizePixels}}
+          <p class="field__hint">Dieses Bild ist kleiner als {{$faviconSizePixels}} × {{$faviconSizePixels}} px und wird für die
+            installierte App hochgerechnet – es wirkt dann unscharf. Lade am besten ein größeres Bild hoch.</p>
+          {{end}}
+        </div>
+        <button class="btn btn--danger" type="button" hx-delete="/admin/settings/appearance/favicon"
+                hx-confirm="Zum Standard-Favicon zurückkehren? Das Bild bleibt in der Mediathek.">Standard verwenden</button>
+        {{else}}
+        <p class="text-muted">Zurzeit wird das Standard-Favicon verwendet.</p>
+        {{end}}
+      </div>
+
+      {{if $.Data.CanUpload}}
+      <form class="dropzone dropzone--compact" hx-post="/admin/settings/appearance/favicon/upload" hx-encoding="multipart/form-data"
+            hx-trigger="change">
+        <input type="file" name="file" accept="image/jpeg,image/png,image/gif,image/webp" aria-label="Favicon hochladen">
+        <span class="dropzone__text"><strong>Favicon hierher ziehen</strong> oder klicken</span>
+        <span class="dropzone__hint">Am besten ein quadratisches Bild, mindestens {{.SizePixels}} × {{.SizePixels}} px</span>
+      </form>
+      {{end}}
+
+      {{if .Choices}}
+      <h3 class="picker-title">Bisherige Favicons <span class="text-muted">(Tag „favicon“)</span></h3>
+      <ul class="favicon-picker">
+        {{range .Choices}}
+        <li class="favicon-picker__item{{if eq .ID $activeFaviconID}} is-current{{end}}">
+          <img src="{{.ThumbnailURL}}" alt="{{.Filename}}" width="48" height="48" loading="lazy">
+          {{if eq .ID $activeFaviconID}}
+          <span class="badge">Aktiv</span>
+          {{else}}
+          <button class="btn btn--small" type="button" hx-post="/admin/settings/appearance/favicon/select"
+                  hx-vals='{"media_id": "{{.ID}}"}'>Verwenden</button>
+          {{end}}
+        </li>
+        {{end}}
+      </ul>
+      {{end}}
+    </section>
+    {{end}}
+    <section class="card appearance-section">
+      <h2 class="card__title">Banner</h2>
+      <p class="field__hint">
+        Das Banner steht über jeder Seite und füllt die Inhaltsbreite; höher als 220 px wird es nicht
+        (dann wird es vollständig mit schwarzem Rand gezeigt). Gut geeignet: breite Bilder, z. B. 1920×300 px
+        oder 1100×250 px. Ohne Bild erscheint ein Platzhalter mit dem Seitentitel.
+      </p>
+
+      <div class="banner-current">
+        {{with .BannerImage}}
+        <img src="{{.ThumbnailURL}}" alt="">
+        <div>
+          <p><strong>{{.Filename}}</strong></p>
+          <p class="text-muted">{{.Width}} × {{.Height}} px · <a href="/admin/media/{{.ID}}">in der Mediathek</a></p>
+        </div>
+        <button class="btn btn--danger" type="button" hx-delete="/admin/settings/appearance/banner"
+                hx-confirm="Banner entfernen und den Platzhalter anzeigen? Das Bild bleibt in der Mediathek.">Banner entfernen</button>
+        {{else}}
+        <p class="text-muted">Zurzeit wird der Platzhalter angezeigt.</p>
+        {{end}}
+      </div>
+
+      <form class="form banner-alt-text" hx-post="/admin/settings/appearance/banner/alt-text" hx-trigger="change, submit" hx-swap="none">
+        <div class="field">
+          <label for="banner-alt-text">Alternativtext</label>
+          <input id="banner-alt-text" name="alt_text" type="text" value="{{.Banner.AltText}}" maxlength="120">
+          <p class="field__hint">Wird vorgelesen bzw. angezeigt, wenn das Bild nicht lädt. Speichert beim Verlassen des Feldes.</p>
+        </div>
+      </form>
+    </section>
+
+    <section class="card appearance-section">
+      <h2 class="card__title">Neues Banner</h2>
+
+      {{if .CanUpload}}
+      <form class="dropzone" hx-post="/admin/settings/appearance/banner/upload" hx-encoding="multipart/form-data"
+            hx-trigger="change">
+        <input type="file" name="file" accept="image/jpeg,image/png,image/gif,image/webp" aria-label="Banner hochladen">
+        <span class="dropzone__text"><strong>Banner-Bild hierher ziehen</strong> oder klicken – es landet auch in der Mediathek</span>
+        <span class="dropzone__hint">JPEG, PNG, GIF, WebP · max. {{maxUploadMegabytes}} MB · EXIF-Daten werden entfernt</span>
+      </form>
+      {{end}}
+
+      <h3 class="picker-title">Aus der Mediathek wählen</h3>
+      <form class="toolbar" role="search" hx-get="/admin/settings/appearance/banner/picker" hx-trigger="input delay:300ms, submit"
+            hx-target="#banner-picker-results" hx-swap="outerHTML">
+        <input class="toolbar__search" type="search" name="q" placeholder="Dateiname …" aria-label="Mediathek durchsuchen">
+        <select name="tag" aria-label="Nach Tag filtern">
+          <option value="">Alle Tags</option>
+          {{range .BannerPicker.Tags}}<option value="{{.Name}}">{{.Name}} ({{.Count}})</option>{{end}}
+        </select>
+      </form>
+      {{template "media_single_picker" .BannerPicker}}
+    </section>
+
+    {{template "theme_folder" .ThemeFolder}}
+    {{end}}
+  </section>
+</div>
+{{end}}

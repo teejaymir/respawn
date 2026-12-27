@@ -1,0 +1,14 @@
+{{/* GET /admin/gallery/new – create a new album. Data: gallery.albumFormData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    <a class="back-link" href="/admin/gallery">Alle Alben</a>
+    <header class="admin__header">
+      <h1 class="page-title">Album anlegen</h1>
+    </header>
+    <p class="field__hint">Nach dem Anlegen kannst du Bilder hochladen oder aus der Mediathek auswählen.</p>
+    {{template "gallery_album_form" .Data}}
+  </section>
+</div>
+{{end}}

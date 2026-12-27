@@ -1,0 +1,22 @@
+{{/* GET /management/events/{id}/tournaments/{tid}/teams/{teamID} – team of a
+   tournament in the management area: header with status, members and team password, the
+   orga tools (rename, captain, swap member, disqualify
+   or revoke) and the log of the team. Everything below the heading
+   is the fragment admin_tournament_team_tools, which reloads the forms via HTMX.
+   Fragments in partials/tournaments_admin.html.
+   Data: tournaments.teamPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "management_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="{{.BackURL}}">{{.Tournament.Name}}</a>
+    <header class="admin__header">
+      <h1 class="page-title">{{.TeamLabel}}</h1>
+    </header>
+
+    {{template "admin_tournament_team_tools" .Tools}}
+    {{end}}
+  </section>
+</div>
+{{end}}

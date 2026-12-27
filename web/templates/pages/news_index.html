@@ -1,0 +1,15 @@
+{{/* GET /news – public news overview with "Mehr laden". Data: news.FeedPage */}}
+{{define "content"}}
+<div class="page-narrow">
+<header class="page-header">
+  <h1 class="page-title">News</h1>
+</header>
+
+<section class="news-feed" aria-label="News-Übersicht">
+  <div id="news-list" class="news-list">
+    {{template "news_feed_page" .Data}}
+    <p class="empty-state">Noch keine News vorhanden.</p>
+  </div>
+</section>
+</div>
+{{end}}

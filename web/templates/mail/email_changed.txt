@@ -1,0 +1,11 @@
+{{/* Notice to the old address after its owner replaced it under Mein Konto (internal/emailconfirm,
+   NotifyAddressChanged), plain-text part and subject. No data: the reader may be a stranger, so the
+   mail names neither the account nor the new address. */}}
+{{define "subject"}}Die E-Mail-Adresse deines Kontos bei {{.SiteTitle}} wurde geändert{{end}}
+{{define "content"}}Hallo,
+
+die E-Mail-Adresse deines Kontos bei {{.SiteTitle}} wurde gerade geändert. Mit dieser Adresse hier kannst du dich dort nicht mehr anmelden.
+
+Hast du die Adresse selbst geändert, musst du nichts tun.
+
+Warst du das nicht? Dann wende dich sofort an die Orga.{{end}}

@@ -1,0 +1,8 @@
+{
+  "id": "respawn",
+  "name": "Respawn",
+  "description": "Template for Respawn, a LAN party management app.",
+  "version": "1.0",
+  "stream": "no",
+  "settings": {}
+}

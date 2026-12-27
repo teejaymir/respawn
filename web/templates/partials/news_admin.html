@@ -1,0 +1,140 @@
+{{/* Fragments of the news management: status, list, editor form (Markdown editor: editor.html). */}}
+
+{{/* Status display of a news post incl. time (news.Post). */}}
+{{define "news_status"}}
+{{- if .IsScheduled -}}
+<span class="status status--scheduled">Geplant</span>
+<span class="status__time">{{formatDate .PublishedAt}}</span>
+{{- else if .IsPublished -}}
+<span class="status status--ok">Veröffentlicht</span>
+<span class="status__time">{{formatDate .PublishedAt}}</span>
+{{- else -}}
+<span class="status status--draft">Entwurf</span>
+{{- end -}}
+{{end}}
+
+{{/* Result table of the news management (adminListData). */}}
+{{define "admin_news_results"}}
+<p class="results-meta">{{.Total}} News</p>
+{{if .Posts}}
+<div class="table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Titel</th>
+        <th>Status</th>
+        <th>Autor</th>
+        <th>Zuletzt geändert</th>
+        <th><span class="visually-hidden">Aktionen</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Posts}}
+      <tr id="admin-news-{{.ID}}" class="table__row">
+        <td>
+          {{if $.CanEdit}}<a class="table__link" href="/management/news/{{.ID}}">{{.Title}}</a>{{else}}<span class="table__link">{{.Title}}</span>{{end}}
+          {{if .IsPinned}}<span class="tag">angepinnt</span>{{end}}
+        </td>
+        <td>{{template "news_status" .}}</td>
+        <td>{{.AuthorName}}</td>
+        <td>{{formatDate .UpdatedAt}}</td>
+        <td class="table__actions">
+          {{if $.CanEdit}}<a class="btn btn--small" href="/management/news/{{.ID}}">Bearbeiten</a>{{end}}
+          <a class="btn btn--small btn--ghost" href="/news/{{.ID}}">Ansehen</a>
+          {{if $.CanDelete}}
+          <button class="btn btn--small btn--danger" type="button"
+                  hx-delete="/management/news/{{.ID}}" hx-target="#admin-news-{{.ID}}" hx-swap="outerHTML swap:250ms"
+                  hx-confirm="News „{{.Title}}“ wirklich löschen?">Löschen</button>
+          {{end}}
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{template "pagination" (paginationInto .Pagination "#news-results")}}
+{{else}}
+<p class="empty-state">Keine News gefunden.</p>
+{{end}}
+{{end}}
+
+{{/* Editor form (news.formData); replaced via HTMX after saving. The button is
+   locked while the form is on its way, otherwise pressing Enter twice would create two posts. */}}
+{{define "admin_news_form"}}
+{{$action := "/management/news"}}{{if not .IsNew}}{{$action = printf "/management/news/%d" .Post.ID}}{{end}}
+<form id="news-editor" class="content-editor" action="{{$action}}" method="post" autocomplete="off"
+      hx-post="{{$action}}" hx-target="this" hx-swap="outerHTML"
+      hx-disabled-elt="find button[type=submit]">
+  {{if not .IsNew}}{{template "form_version" .FormVersion}}{{end}}
+  <div class="card form content-editor__main">
+    <div class="field{{if .Errors.title}} has-error{{end}}">
+      <label for="news-title">Titel</label>
+      <input id="news-title" class="content-editor__title" name="title" type="text" maxlength="200" required
+             value="{{.Values.Title}}" placeholder="Worum geht es?">
+      {{with .Errors.title}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+
+    <div class="field{{if .Errors.body}} has-error{{end}}">
+      <label for="{{.Editor.ID}}">Text</label>
+      {{template "markdown_editor" .Editor}}
+      {{with .Errors.body}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </div>
+
+  <aside class="card form content-editor__side">
+    <h2 class="card__title">Veröffentlichung</h2>
+
+        {{/* Bar: settings on the left, buttons on the right (top-aligned) */}}
+    <div class="publish-bar">
+    <div class="publish-bar__options">
+    <div class="publish-bar__status">
+    <fieldset class="segmented">
+      <legend class="visually-hidden">Status</legend>
+      <label><input type="radio" name="status" value="draft"{{if eq .Values.Status "draft"}} checked{{end}}><span>Entwurf</span></label>
+      <label><input type="radio" name="status" value="published"{{if eq .Values.Status "published"}} checked{{end}}><span>{{if and (not .IsNew) .Post.IsPublished}}Veröffentlicht{{else}}Sofort{{end}}</span></label>
+      <label><input type="radio" name="status" value="scheduled"{{if eq .Values.Status "scheduled"}} checked{{end}}><span>Geplant</span></label>
+    </fieldset>
+
+    <label class="checkbox">
+      <input type="checkbox" name="is_pinned"{{if .Values.IsPinned}} checked{{end}}>
+      <span>Oben anpinnen</span>
+    </label>
+    <label class="checkbox">
+      <input type="checkbox" name="notifies_on_publish"{{if .Values.NotifiesOnPublish}} checked{{end}}>
+      <span>Bei Veröffentlichung benachrichtigen (Push und Discord)</span>
+    </label>
+    <p class="field__hint">Gilt für die erste Veröffentlichung. Nachträglich eingeschaltet wird noch bis 24 Stunden nach der Veröffentlichung benachrichtigt.</p>
+    {{if .AnnouncedAt}}<p class="field__hint">Bereits angekündigt am {{.AnnouncedAt}} – der Schalter wirkt nicht mehr.</p>{{end}}
+    </div>
+
+        {{/* Only shown via CSS when the status is "Geplant"; the space always stays
+       reserved so that the bar does not jump when switching. */}}
+    <div class="field schedule-field{{if .Errors.publish_at}} has-error{{end}}">
+      <label for="news-publish-at">Veröffentlichen am</label>
+      <input id="news-publish-at" name="publish_at" type="datetime-local" value="{{.PublishAtValue}}" min="{{.PublishAtMinimum}}">
+      <p class="field__hint">Zeitzone: {{.TimeZoneName}}. Die News erscheint automatisch zu diesem Zeitpunkt.</p>
+      {{with .Errors.publish_at}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    </div>
+
+    <div class="publish-bar__actions">
+      {{if not .IsNew}}
+      <a class="btn btn--ghost" href="/news/{{.Post.ID}}" target="_blank" rel="noopener">
+        {{if .Post.IsPublished}}Auf der Seite ansehen{{else}}Vorschau ansehen{{end}}
+      </a>
+      {{end}}
+      <button class="btn btn--primary" type="submit">{{if .IsNew}}Anlegen{{else}}Speichern{{end}}</button>
+    </div>
+    </div>
+
+    {{if not .IsNew}}
+    <dl class="facts facts--stacked">
+      <div><dt>Autor</dt><dd>{{.Post.AuthorName}}</dd></div>
+      <div><dt>Erstellt</dt><dd>{{formatDate .Post.CreatedAt}}</dd></div>
+      <div><dt>Veröffentlicht</dt><dd>{{with .Post.PublishedAt}}{{formatDate .}}{{else}}–{{end}}</dd></div>
+      <div><dt>Zuletzt geändert</dt><dd>{{formatDate .Post.UpdatedAt}}</dd></div>
+    </dl>
+    {{end}}
+  </aside>
+</form>
+{{end}}

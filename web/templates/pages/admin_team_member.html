@@ -1,0 +1,72 @@
+{{/* GET /admin/team/{id} – motto and photo of a team member. Data: team.memberPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <a class="back-link" href="/admin/team">Alle Teammitglieder</a>
+    <header class="admin__header">
+      <h1 class="page-title">{{.Member.Nickname}}</h1>
+    </header>
+
+        {{/* Preview: how the person appears on the team page */}}
+    <div class="team-edit">
+      <section class="card">
+        <h2 class="card__title">Vorschau</h2>
+        {{template "team_card" .Member}}
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Motto</h2>
+        <form class="form" action="/admin/team/{{.Member.UserID}}" method="post" hx-post="/admin/team/{{.Member.UserID}}"
+              hx-swap="none">
+          <div class="field">
+            <label for="team-motto">Motto <span class="optional">optional</span></label>
+            <div class="team-edit__row">
+              <input id="team-motto" name="motto" type="text" maxlength="120" value="{{.Member.Motto}}"
+                     placeholder="z. B. Ping or die">
+              <button class="btn btn--primary" type="submit">Speichern</button>
+            </div>
+            <p class="field__hint">Steht auf der Teamseite unter dem Namen, bis 120 Zeichen. Der Name ist der Nickname aus dem Nutzerkonto.</p>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <section class="card team-photo">
+      <h2 class="card__title">Foto</h2>
+      <p class="field__hint">
+        Wird auf der Teamseite quadratisch gezeigt (mittig zugeschnitten) – am besten ein Bild, auf
+        dem das Gesicht in der Mitte ist. Ohne Foto erscheinen die Initialen. Fotos stehen in der
+        Mediathek und bekommen dort den Tag „team“.
+      </p>
+
+      {{if .Member.PhotoMediaID}}
+      <div class="team-photo__current">
+        <img class="team-avatar team-avatar--large" src="{{.Member.PhotoURL}}" alt="">
+        <a href="/admin/media/{{.Member.PhotoMediaID}}">in der Mediathek</a>
+        <button class="btn btn--danger" type="button" hx-delete="/admin/team/{{.Member.UserID}}/photo"
+                hx-confirm="Foto entfernen? Das Bild bleibt in der Mediathek.">Foto entfernen</button>
+      </div>
+      {{end}}
+
+      {{if .CanUpload}}
+      <form class="dropzone dropzone--compact" hx-post="/admin/team/{{.Member.UserID}}/photo/upload"
+            hx-encoding="multipart/form-data" hx-trigger="change">
+        <input type="file" name="file" accept="image/jpeg,image/png,image/gif,image/webp" aria-label="Foto hochladen">
+        <span class="dropzone__text"><strong>Foto hierher ziehen</strong> oder klicken</span>
+        <span class="dropzone__hint">JPEG, PNG, GIF oder WebP</span>
+      </form>
+      {{end}}
+
+      <h3 class="picker-title">Aus der Mediathek wählen</h3>
+      <form class="toolbar" role="search" hx-get="/admin/team/{{.Member.UserID}}/picker"
+            hx-trigger="input delay:300ms, submit" hx-target="#photo-picker-results" hx-swap="outerHTML">
+        <input class="toolbar__search" type="search" name="q" placeholder="Dateiname …" aria-label="Mediathek durchsuchen">
+      </form>
+      {{template "media_single_picker" .PhotoPicker}}
+    </section>
+    {{end}}
+  </section>
+</div>
+{{end}}

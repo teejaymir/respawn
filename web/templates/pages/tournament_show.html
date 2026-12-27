@@ -1,0 +1,44 @@
+{{/* GET /events/{id}/tournaments/{tid} – public tournament page: key data,
+   after the start the bracket (with "Ergebnis melden" for own matches; in
+   group mode before that the groups with tables; for highscore the ranking
+   with "Wert einreichen"),
+   note for cancelled tournaments, teams or participants with the viewer's actions and the rules.
+   Fragments in partials/tournaments.html. Data: tournaments.publicTournamentPageData */}}
+{{define "content"}}
+{{with .Data}}
+<div class="page-narrow tournament-page">
+  <a class="back-link" href="/events/{{.Event.ID}}">{{.Event.Name}}</a>
+  <header class="tournament-page__header">
+    <h1 class="page-title">{{.Tournament.Name}}</h1>
+    <span class="tag">{{.Tournament.PublicStatusLabel}}</span>
+  </header>
+
+  {{if .Tournament.IsCancelled}}
+  <p class="alert alert--info">Dieses Turnier wurde abgebrochen.</p>
+  {{end}}
+
+  {{with .Tournament}}
+  <dl class="card facts tournament-facts">
+    <div><dt>Start</dt><dd>{{$.Data.StartsAtLabel}}</dd></div>
+    {{if eq .Version.Format "highscore"}}
+    <div><dt>Einreichzeit</dt><dd>{{.Version.SubmissionMinutes}} Minuten</dd></div>
+    {{else}}
+    <div><dt>Rundenzeit</dt><dd>{{.RoundMinutes}} Minuten</dd></div>
+    {{end}}
+    <div><dt>Teamgröße</dt><dd>{{.Version.TeamSizeLabel}}</dd></div>
+    <div><dt>Kosten</dt><dd>{{.TokenCostPerPersonLabel}}</dd></div>
+    <div><dt>Modus</dt><dd>{{.Version.FormatLabel}}</dd></div>
+  </dl>
+  {{end}}
+
+  {{with .Bracket}}{{template "tournament_public_bracket" .}}{{end}}
+
+  {{template "tournament_participation" .Participation}}
+
+  <section class="card">
+    <h2 class="card__title">Regeln</h2>
+    <div class="prose">{{.Tournament.Version.RulesHTML}}</div>
+  </section>
+</div>
+{{end}}
+{{end}}

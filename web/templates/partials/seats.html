@@ -1,0 +1,151 @@
+{{/* Fragments of the seat reservation (package internal/seats): the seat map, its cells and the
+   section "Sitzplan" on the event page. */}}
+
+{{/* ---------- Seat map ----------
+   The seating plan as a CSS grid (seats.seatMap): only fields that are not floor appear, each
+   placed with the CSS variables --column and --row (numbers from the server). Walls, windows,
+   doors, symbols and texts look like in the editor (classes seating-cell--<type> from
+   locations.css); seats carry their state as seat-map__seat--<state>. Free seats the viewer may
+   pick are submit buttons with name="seat" – the surrounding form posts the label. On the page where
+   the orga picks a seat for a person (management_event_seat_pick) blocked seats are buttons too
+   (assigning one lifts its block).
+   The map scrolls and is replaced on every swap, so it carries data-keep-scroll and a fixed id
+   (app.js restores the scroll position). There is exactly one map per page: the event page, the
+   seat assignment of the organizers and the page where they pick a seat never show two. */}}
+{{define "seat_map"}}
+<div id="seat-map" data-keep-scroll class="seat-map">
+  <div class="seat-map__grid" style="--seating-width: {{.Width}}; --seating-height: {{.Height}}">
+    {{- range .Cells}}
+    {{- if .IsSelectable}}
+    <button class="seating-cell seating-cell--seat{{with .GroupColor}} seating-cell--group-{{.}}{{end}} seat-map__seat seat-map__seat--{{.State}}"
+            type="submit" name="seat" value="{{.SeatLabel}}" style="--column: {{.Column}}; --row: {{.Row}}"
+            {{- if eq .State "blocked"}}
+            title="{{.SeatLabel}} – gesperrt{{with .BlockNote}} ({{.}}){{end}}{{if eq .BlockOrigin "plan"}}, im Sitzplan{{end}} – wählen hebt die Sperre auf"
+            aria-label="Platz {{.SeatLabel}} wählen, gesperrt – die Sperre wird aufgehoben"
+            {{- else}}
+            title="{{.SeatLabel}} – frei" aria-label="Platz {{.SeatLabel}} wählen"
+            {{- end}}>{{template "seating_cell_content" .}}</button>
+    {{- else}}
+    <span class="seating-cell seating-cell--{{.Type}}{{with .Direction}} seating-cell--{{.}}{{end}}{{with .GroupColor}} seating-cell--group-{{.}}{{end}}{{with .State}} seat-map__seat seat-map__seat--{{.}}{{end}}"
+          style="--column: {{.Column}}; --row: {{.Row}}"
+          {{- if .IsSeat}} title="{{template "seat_map_title" .}}"{{end}}>{{template "seating_cell_content" .}}</span>
+    {{- end}}
+    {{- end}}
+  </div>
+</div>
+{{end}}
+
+{{/* Tooltip of a seat: label and who sits there or why it is blocked. The server fills nickname and
+   reason only for logged-in viewers (seats.mapOptions). */}}
+{{define "seat_map_title"}}
+{{- if eq .State "unnumbered"}}Platz ohne Nummer
+{{- else}}{{.SeatLabel}} – {{if eq .State "free"}}frei{{else if eq .State "own"}}dein Platz{{else if eq .State "current"}}{{.Nickname}} (jetziger Platz){{else if eq .State "blocked"}}gesperrt{{with .BlockNote}} ({{.}}){{end}}{{else if .Nickname}}{{.Nickname}}{{else}}belegt{{end}}{{end}}
+{{- end}}
+
+{{/* Content of a field (locations.ViewCell): seat number, text, symbol, or the line of a wall,
+   window or door – the same shapes as seating-editor.js draws. */}}
+{{define "seating_cell_content"}}
+{{- if .IsSeat}}{{with .SeatNumber}}<span class="seating-cell__number">{{.}}</span>{{end}}
+{{- else if eq .Type "label"}}{{.Text}}
+{{- else if .HasIcon}}<svg class="seating-cell__icon" aria-hidden="true"><use href="{{staticURL "img/seating-icons.svg"}}#{{.Type}}"></use></svg>
+{{- else if .IsLoneWall}}<svg class="seating-cell__wall" viewBox="0 0 12 12" aria-hidden="true"><path d="{{.LinePath}}" fill="currentColor"></path></svg>
+{{- else if eq .Type "wall"}}<svg class="seating-cell__wall" viewBox="0 0 12 12" aria-hidden="true"><path d="{{.LinePath}}" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" fill="none"></path></svg>
+{{- else if eq .Type "door"}}<svg class="seating-cell__door" viewBox="0 0 12 12" aria-hidden="true"><path d="{{.LinePath}}" stroke="currentColor" stroke-width="3.5" stroke-dasharray="2 2" fill="none"></path></svg>
+{{- else if eq .Type "window"}}<svg class="seating-cell__window" viewBox="0 0 12 12" aria-hidden="true"><path d="{{.LinePath}}" stroke="currentColor" stroke-width="3.5" stroke-linecap="square" fill="none"></path></svg>
+{{- end}}
+{{- end}}
+
+{{/* Legend of the seat states below the map. Data: the map (seatMap); while the orga picks a seat
+   for a person (IsAssigning) the highlighted seat is theirs, not the viewer's; on the other maps of
+   the orga nobody is "me" (HidesOwnSeatLegend), so the entry is left out. */}}
+{{define "seat_map_legend"}}
+<ul class="seat-map-legend" aria-label="Legende">
+  <li class="seat-map-legend__item"><span class="seat-map-legend__swatch seat-map-legend__swatch--free"></span>frei</li>
+  <li class="seat-map-legend__item"><span class="seat-map-legend__swatch seat-map-legend__swatch--taken"></span>belegt</li>
+  {{if not .HidesOwnSeatLegend}}<li class="seat-map-legend__item"><span class="seat-map-legend__swatch seat-map-legend__swatch--own"></span>{{if .IsAssigning}}jetziger Platz{{else}}dein Platz{{end}}</li>{{end}}
+  <li class="seat-map-legend__item"><span class="seat-map-legend__swatch seat-map-legend__swatch--blocked"></span>gesperrt</li>
+</ul>
+{{end}}
+
+{{/* ---------- Event page ----------
+   Section "Sitzplan" (seats.EventSeats) below the event card. Every action returns the whole
+   section anew (hx-target on the section); choosing works without JavaScript too (form with
+   action, redirect to the event page), releasing needs HTMX (DELETE) like withdrawing from the
+   event. What the viewer may do is decided by the server (Store.Reserve) – the template only
+   chooses the text:
+   - paid and open: free seats are buttons, plus a list of the free seats and "Platz freigeben";
+   - registered (not paid): picks after paying; orga: the orga places its members;
+   - not registered or not logged in: only the map. */}}
+{{define "event_seats"}}
+<section id="event-seats" class="card event-seats" aria-labelledby="event-seats-title">
+  <h2 class="card__title" id="event-seats-title">Sitzplan</h2>
+
+  {{/* Status of the selection and of the viewer's seat */}}
+  <div class="event-seats__status">
+    {{if .ViewerSeat}}<p class="event-seats__own">Dein Platz: <strong>{{.ViewerSeat}}</strong></p>{{end}}
+    {{if .IsPending}}
+    <p class="event-seats__note">Platzwahl ab {{.OpensAtLabel}}.</p>
+    {{else if .IsOpen}}
+    <p class="event-seats__note">Platzwahl läuft{{with .ClosesAtLabel}} bis {{.}}{{end}}. {{len .FreeSeats}} von {{.SeatCount}} Plätzen frei.</p>
+    {{else if .IsClosed}}
+    <p class="event-seats__note">Die Platzwahl ist vorbei – die Plätze stehen fest.</p>
+    {{else}}
+    <p class="event-seats__note">Die Plätze vergibt die Orga.</p>
+    {{end}}
+    {{if and (not .IsClosed) (not .IsOff)}}
+      {{if .IsViewerUnpaid}}<p class="event-seats__note">Deinen Platz wählst du, sobald du bezahlt hast.</p>
+      {{else if .IsViewerOrga}}<p class="event-seats__note">Als Orga bekommst du deinen Platz von der Orga.</p>
+      {{else if not .IsLoggedIn}}<p class="event-seats__note"><a href="/login?return_to=/events/{{.EventID}}">Einloggen</a>, um deinen Platz zu sehen oder zu wählen.</p>{{end}}
+    {{end}}
+  </div>
+
+  {{/* The map; while the viewer may choose, free seats are buttons of this form */}}
+  {{if .CanChoose}}
+  <form action="/events/{{.EventID}}/seat" method="post"
+        hx-post="/events/{{.EventID}}/seat" hx-target="#event-seats" hx-swap="outerHTML">
+    {{template "seat_map" .Map}}
+  </form>
+  {{else}}
+    {{template "seat_map" .Map}}
+  {{end}}
+  {{template "seat_map_legend" .Map}}
+
+  {{if .CanChoose}}
+  {{/* The same choice as a list – handy on small screens and for screen readers */}}
+  <div class="event-seats__actions">
+    {{if .FreeSeats}}
+    <form class="event-seats__choose" action="/events/{{.EventID}}/seat" method="post"
+          hx-post="/events/{{.EventID}}/seat" hx-target="#event-seats" hx-swap="outerHTML">
+      <label class="visually-hidden" for="event-seats-select">Freier Platz</label>
+      <select id="event-seats-select" name="seat" required>
+        {{range .FreeSeats}}<option value="{{.Label}}">{{.Label}}</option>{{end}}
+      </select>
+      <button class="btn btn--primary btn--small" type="submit">{{if .ViewerSeat}}Platz wechseln{{else}}Platz wählen{{end}}</button>
+    </form>
+    {{end}}
+    {{if .ViewerSeat}}
+    <button class="btn btn--ghost btn--small" type="button"
+            hx-delete="/events/{{.EventID}}/seat" hx-target="#event-seats" hx-swap="outerHTML"
+            hx-confirm="Platz {{.ViewerSeat}} freigeben?">Platz freigeben</button>
+    {{end}}
+  </div>
+  {{end}}
+
+  {{/* Who sits where (nicknames only) and why seats are blocked – only for logged-in viewers */}}
+  {{if .Occupied}}
+  <details class="event-seats__list">
+    <summary>Wer sitzt wo ({{len .Occupied}})</summary>
+    <ul class="event-seats__occupied">
+      {{range .Occupied}}<li><span class="event-seats__label">{{.Label}}</span> {{if .IsBlock}}<span class="text-muted">gesperrt{{with .BlockNote}} – {{.}}{{end}}</span>{{else}}{{.Nickname}}{{end}}</li>{{end}}
+    </ul>
+  </details>
+  {{end}}
+</section>
+{{end}}
+
+{{/* Answer to choosing or releasing with HTMX: the section, plus the seat line of the event card
+   above it (hx-swap-oob replaces the element with the same id). */}}
+{{define "event_seats_response"}}
+{{template "event_seats" .}}
+<span id="event-{{.EventID}}-seat" class="event-card__seat" hx-swap-oob="true">{{with .ViewerSeat}}Platz <strong class="event-card__seat-label">{{.}}</strong>{{end}}</span>
+{{end}}

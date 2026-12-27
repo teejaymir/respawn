@@ -1,0 +1,718 @@
+/*
+ * Page structure: header (sticky), content area, footer and recurring
+ * grids such as content + side bar or two columns.
+ */
+
+/* Banner, header, content (fills the height), footer.
+   minmax(0, 1fr): The column is exactly as wide as the window. Without this
+   specification a grid sizes itself to its widest content – a wide table or a
+   long menu line would then make the whole page wider than the smartphone
+   display (sideways swiping). */
+body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr auto;
+}
+
+.container {
+  width: min(100% - 2 * var(--space-4), var(--container-width));
+  margin-inline: auto;
+}
+
+/* Kopfzeile */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--color-header-background);
+  backdrop-filter: blur(10px);
+  border-bottom: var(--header-line) solid var(--color-accent);
+}
+
+.site-header__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: var(--header-height);
+}
+
+/* Banner above the page: image at full content width, never taller than
+   --banner-height (then fully, but with a border in the banner colour). The banner stays dark
+   in both colour modes. */
+.site-banner {
+  background: var(--color-banner-background);
+}
+
+/* In the installed app (own window, no browser bars) the room is tight and the app's name is
+   already shown by the system: the banner goes, the menu stays. */
+@media (display-mode: standalone) {
+  .site-banner {
+    display: none;
+  }
+}
+
+.site-banner__link {
+  display: flex;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.site-banner__image {
+  width: 100%;
+  max-height: var(--banner-height);
+  object-fit: contain;
+}
+
+/* Placeholder without image: page title as wordmark – wide and heavy, with a hard violet shadow
+   like the lettering of a tournament broadcast; the part after the hyphen in the LED green */
+/* Page title always in one line; on narrow screens it gets
+   smaller instead of wrapping (otherwise the part after the hyphen would stand alone in line 2) */
+.site-banner__placeholder {
+  display: flex;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  justify-content: center;
+  align-items: center; /* single line: vertically centered */
+  width: 100%;
+  padding-inline: var(--space-4);
+  font-family: var(--font-heading);
+  font-size: clamp(1.5rem, 0.5rem + 4.5vw, 4rem);
+  font-weight: 900;
+  font-stretch: 125%;
+  line-height: 1;
+  letter-spacing: -0.015em;
+  text-shadow: 0.055em 0.055em 0 var(--brand-primary);
+  min-height: var(--banner-placeholder-height);
+  background:
+    radial-gradient(ellipse 55% 100% at 50% 110%, var(--color-banner-glow), transparent 72%),
+    var(--color-banner-background);
+}
+
+.site-banner__logo {
+  color: var(--color-brand-text);
+}
+
+/* part after the first hyphen in the LED green */
+.site-banner__rest {
+  color: var(--color-brand-text-rest);
+}
+
+.main-nav {
+  display: flex;
+  gap: var(--space-1);
+  margin-inline-end: auto;
+}
+
+.main-nav a {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-ui);
+  font-weight: var(--control-weight);
+  font-stretch: var(--control-stretch);
+  text-decoration: none;
+}
+
+.main-nav a:hover {
+  color: var(--color-heading);
+  background: var(--color-surface-raised);
+}
+
+/* The page you are on: a filled tab in the brand violet */
+.main-nav a[aria-current="page"] {
+  color: var(--color-accent-contrast);
+  background: var(--color-accent);
+}
+
+/* Menu item with dropdown ("Infos"): list below the link, visible on hover
+   and when a link inside has keyboard focus (:focus-within) – without JS. */
+.nav-dropdown {
+  position: relative;
+  display: flex;
+}
+
+/* Arrow shows that there is a dropdown */
+.nav-dropdown--menu > a::after {
+  content: "▾";
+  margin-inline-start: var(--space-1);
+  font-size: 0.8em;
+}
+
+/* Outer shell without background: its top inner spacing bridges the path
+   from the link to below the header, so the menu does not close when the
+   mouse moves over it. */
+.nav-dropdown__menu {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  z-index: 20;
+  display: none;
+  padding-block-start: var(--space-3);
+}
+
+.nav-dropdown:hover .nav-dropdown__menu,
+.nav-dropdown:focus-within .nav-dropdown__menu {
+  display: block;
+}
+
+.nav-dropdown__list {
+  display: grid;
+  min-width: 14rem;
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-top: var(--header-line) solid var(--color-accent);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+.nav-dropdown__list a {
+  display: block;
+  white-space: nowrap;
+}
+
+/* Account menu: one line of links. min-width: 0 (here and on the nickname) lets the row shrink:
+   a long nickname is cut with an ellipsis instead of pushing "Abmelden" out of the window. Only
+   the nickname shrinks – everything else keeps its width, and no link breaks into two lines. */
+.user-menu {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.user-menu > * {
+  flex-shrink: 0;
+}
+
+/* max-width also bounds what a long nickname asks of the header (see the wide header below) */
+.user-menu__name {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.user-menu__name[aria-current="page"] {
+  color: var(--color-accent-2);
+}
+
+/* Further links next to the nickname (Support): quieter than the name */
+.user-menu__link {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.user-menu__link:hover,
+.user-menu__link[aria-current="page"] {
+  color: var(--color-accent-2);
+}
+
+/* ---------- Reload button (installed app) ---------- */
+
+/* The first item of the account menu (block app_reload). In a browser tab the browser has its own
+   reload button, and without JavaScript this one could not do anything: it only appears in the
+   installed app, and every rule that relies on it stays inside that query. */
+.app-reload {
+  display: none;
+}
+
+@media (display-mode: standalone) {
+  /* Looks and measures like the burger button (.js .nav-toggle below) */
+  .js .app-reload {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.5rem;
+    aspect-ratio: 1;
+    padding: 0;
+    color: var(--color-heading);
+    background: none;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+
+  .js .app-reload:hover {
+    color: var(--color-accent-2);
+  }
+
+  .app-reload__icon {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  /* Narrowest phones (360 px and less): the links of the account menu never break, so everything
+     around them gets tighter – otherwise nothing would be left of the nickname at 320 px. The
+     button is smaller and reaches a little into the margin of the page. */
+  @media (width < 23rem) {
+    .js .app-reload {
+      width: 2rem;
+      margin-inline-start: calc(-1 * var(--space-2));
+    }
+
+    :where(.js) .user-menu {
+      gap: var(--space-1);
+    }
+
+    :where(.js) .user-menu__link {
+      font-size: var(--text-xs);
+    }
+  }
+
+  /* Loading: app.js marks the button busy until the new page replaces this one */
+  .app-reload[aria-busy="true"] .app-reload__icon {
+    animation: spin 0.7s linear infinite;
+  }
+
+  /* In the account capsule (from 60rem): a small round field without an edge. How the header makes
+     room for the button follows below the capsule rules ("Installed app: room …") */
+  @media (width >= 60rem) {
+    .js .app-reload {
+      width: 2rem;
+      border: 0;
+      border-radius: var(--radius-pill);
+    }
+  }
+}
+
+/* ---------- Burger menu (narrow screens) ---------- */
+
+/* The button appears only below 60rem (960 px) – and only with JavaScript,
+   because without JS it could not open anything (the menu then stays open). */
+.nav-toggle {
+  display: none;
+}
+
+/* Why 60rem: the header does not wrap, so it must fit into one line above
+   the breakpoint. With every menu item of an admin (Verwaltung, Admin, Infos)
+   and the user menu it needs about 860 px of container width plus the
+   nickname. At 960 px about 60 px remain for the nickname, which is cut
+   with an ellipsis (see .user-menu). New main menu items take that room:
+   measure again (scrollWidth vs. window width as admin) and raise the
+   breakpoint if the page gets wider than the window. */
+@media (width < 60rem) {
+  /* Row 1: burger on the left, log in/log out on the right; the menu wraps below it */
+  .site-header__inner {
+    flex-wrap: wrap;
+    column-gap: var(--space-3);
+    padding-block: var(--space-2);
+  }
+
+  .js .nav-toggle {
+    display: inline-grid;
+    place-items: center;
+    width: 2.5rem;
+    aspect-ratio: 1;
+    padding: 0;
+    color: var(--color-heading);
+    background: none;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+
+  /* Three bars from one element plus ::before/::after; when open they become an X */
+  .nav-toggle__icon,
+  .nav-toggle__icon::before,
+  .nav-toggle__icon::after {
+    display: block;
+    width: 1.25rem;
+    height: 2px;
+    background: currentColor;
+    border-radius: 1px;
+    transition: translate var(--duration-base) var(--ease), rotate var(--duration-base) var(--ease),
+      background-color var(--duration-base) var(--ease);
+  }
+
+  .nav-toggle__icon {
+    position: relative;
+  }
+
+  .nav-toggle__icon::before,
+  .nav-toggle__icon::after {
+    content: "";
+    position: absolute;
+    left: 0;
+  }
+
+  .nav-toggle__icon::before {
+    top: -6px;
+  }
+
+  .nav-toggle__icon::after {
+    top: 6px;
+  }
+
+  .nav-toggle[aria-expanded="true"] .nav-toggle__icon {
+    background-color: transparent;
+  }
+
+  .nav-toggle[aria-expanded="true"] .nav-toggle__icon::before {
+    translate: 0 6px;
+    rotate: 45deg;
+  }
+
+  .nav-toggle[aria-expanded="true"] .nav-toggle__icon::after {
+    translate: 0 -6px;
+    rotate: -45deg;
+  }
+
+  /* Menu as a vertical list across the full width below the first row */
+  .main-nav {
+    order: 3;
+    flex-basis: 100%;
+    flex-direction: column;
+    gap: 0;
+    margin: 0;
+    padding-block: var(--space-2);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .js .main-nav {
+    display: none;
+  }
+
+  .js .nav-toggle[aria-expanded="true"] ~ .main-nav {
+    display: flex;
+  }
+
+  .main-nav a {
+    padding: var(--space-3) var(--space-2);
+    font-size: var(--text-base);
+  }
+
+  /* Active item: the filled tab fits the vertical list as it is, with a bar on the left in the
+     link violet (at night the light one, so it does not vanish on the near-black menu) */
+  .main-nav a[aria-current="page"] {
+    box-shadow: inset 3px 0 0 var(--color-link);
+  }
+
+  /* "Infos": no hover on touch devices – the articles are shown indented
+     directly below it, the arrow is omitted. */
+  .nav-dropdown {
+    flex-direction: column;
+  }
+
+  .nav-dropdown--menu > a::after {
+    content: none;
+  }
+
+  .nav-dropdown__menu {
+    display: block;
+    position: static;
+    padding: 0;
+  }
+
+  .nav-dropdown__list {
+    min-width: 0;
+    padding: 0 0 0 var(--space-4);
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .nav-dropdown__list a {
+    white-space: normal;
+    font-size: var(--text-sm);
+  }
+
+  /* The user menu stays on the right of the first row, next to the burger */
+  .user-menu {
+    margin-inline-start: auto;
+  }
+
+  /* The nickname stays visible: it is the only link to the account
+     settings (/account). Shorter than on desktop, cut with an ellipsis. */
+  .user-menu__name {
+    max-width: 8rem;
+  }
+}
+
+/* ---------- Menu and account menu as capsules (desktop, from 60rem) ----------
+
+   Below 60rem the header stays a bar with the burger menu (rules above). From 60rem it is no
+   strip across the whole window any more but two capsules that float over the page: the main menu
+   in the middle, directly below the wordmark and on its axis, and the account menu to the right
+   in the same row. Nothing stretches across 1900 px between them.
+
+   The violet line moves down to the edge of the banner. The header row itself is transparent and
+   still sticks to the top while scrolling, so the capsules float over the content. As the row
+   would swallow clicks on whatever lies below its empty parts, it lets them through
+   (pointer-events: none) and only the capsules take them. */
+@media (width >= 60rem) {
+  .site-banner {
+    border-bottom: var(--header-line) solid var(--color-accent);
+  }
+
+  .site-header {
+    top: var(--space-2);
+    margin-block-start: var(--space-3);
+    padding-block-end: var(--space-3);
+    background: none;
+    backdrop-filter: none;
+    border-bottom: 0;
+    pointer-events: none;
+  }
+
+  /* 60 to 80rem: the menu on the left, the account menu on the right – centring the menu with equal
+     columns would need about 1240 px for an administrator (menu ~580 px, nickname and links ~330 px
+     on each side) */
+  .site-header__inner {
+    min-height: 0;
+  }
+
+  /* From 80rem: three columns, the account menu at the right edge. The menu stands exactly in the
+     middle as long as the account menu fits into its half of the free room; a longer one (long
+     nickname, reload button of the installed app) widens its column and the menu moves to the left.
+     That is why the right column is minmax(max-content, 1fr) and not minmax(0, 1fr) as grid
+     columns are elsewhere: with equal columns the links broke into two lines and the nickname was
+     cut although the left column stood empty. It cannot push the page wider than the window: the
+     only text of any length in the account menu is the nickname, capped by the max-width of
+     .user-menu__name, and from 80rem menu and longest account menu fit side by side. */
+  @media (width >= 80rem) {
+    .site-header__inner {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+    }
+
+    .main-nav {
+      grid-column: 2;
+    }
+
+    .user-menu {
+      grid-column: 3;
+      justify-self: end;
+    }
+  }
+
+  /* The capsule: a pill with a thin edge, a shadow because it floats. The header colour is laid
+     twice (two layers of 85 % are about 98 %): over a white sponsor logo or a bright picture the
+     content would otherwise shine through behind the text. */
+  .main-nav,
+  .user-menu {
+    padding: var(--space-1);
+    background:
+      linear-gradient(var(--color-header-background), var(--color-header-background)),
+      var(--color-header-background);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-card);
+    pointer-events: auto;
+  }
+
+  .main-nav {
+    gap: 2px;
+    margin-inline-end: 0;
+  }
+
+  .main-nav a {
+    padding: 0.3rem 0.7rem;
+    border-radius: var(--radius-pill);
+  }
+
+  .user-menu {
+    gap: var(--space-3);
+    padding-inline-start: var(--space-4);
+  }
+
+  /* The list of "Infos" is a card of its own below the capsule, not a continuation of it */
+  .nav-dropdown__list {
+    border-top: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+  }
+}
+
+/* ---------- Installed app: room for the reload button ----------
+
+   The button takes room in the header; without these rules the nickname of an administrator is cut
+   on narrow desktops, down to a few letters at 960 px. :where() keeps the weight of a plain class
+   selector: the rules win over those above because they come later, and a theme.css (loaded after
+   this file) can still set its own spacing. */
+@media (display-mode: standalone) {
+  /* Capsules: less air between the items and between the two capsules, and the round button sits
+     close to the end of its capsule like "Abmelden" at the other end */
+  @media (width >= 60rem) {
+    :where(.js) .site-header__inner:where(:has(.app-reload)) {
+      column-gap: var(--space-3);
+    }
+
+    :where(.js) .user-menu:where(:has(> .app-reload)) {
+      gap: var(--space-2);
+      padding-inline-start: var(--space-1);
+    }
+  }
+}
+
+/* Content area: the page content (<main>) and, when there is a Discord server card or there are
+   active sponsors, the sidebar. One column; the sidebar then stands below the content. */
+.site-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  padding-block: var(--space-6) var(--space-7);
+}
+
+/* From 1100 px the sidebar stands to the right of the content (same breakpoint in
+   pages/sponsors.css) */
+@media (min-width: 68.75rem) {
+  .site-body:has(> .site-sidebar) {
+    grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
+    align-items: start;
+  }
+}
+
+/* The sidebar: the Discord server card above the sponsors, one column at every width */
+.site-sidebar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.page-header {
+  margin-block-end: var(--space-6);
+}
+
+.page-title {
+  font-size: var(--text-2xl);
+}
+
+/* Reading width for text pages (news): centered so that lines do not get too long */
+.page-narrow {
+  max-width: 60rem;
+  margin-inline: auto;
+}
+
+/* Page header with an action on the right (e.g. "Bearbeiten") */
+.page-header--actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.page-lead {
+  color: var(--color-text-muted);
+  margin-block-start: var(--space-2);
+}
+
+/* Several cards one below the other, e.g. as one column of .grid-2 */
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-content: start;
+}
+
+/* Two columns of equal width, wraps on narrow screens */
+.grid-2 {
+  display: grid;
+  gap: var(--space-5);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  align-items: start;
+}
+
+/* Footer */
+.site-footer {
+  padding-block: var(--space-5);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* Link to the source code and linked articles in the same line as the copyright, each preceded by "·" */
+.footer-nav {
+  display: inline;
+}
+
+:is(.source-link, .footer-nav a) {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The operator chooses the name: a long one without spaces must wrap on a phone */
+.source-link {
+  overflow-wrap: anywhere;
+}
+
+/* Separator as in the copyright text: " · ". A non-breaking space at the front, a normal one
+   at the back – there the line may wrap on the smartphone. As ::before the separator lies
+   outside the link text, but it is clicked along too – this is intended here (larger click area). */
+:is(.source-link, .footer-nav a)::before {
+  content: "\a0· ";
+}
+
+:is(.source-link, .footer-nav a):hover {
+  color: var(--color-heading);
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--space-4);
+  top: -100%;
+  z-index: 100;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  border-radius: var(--radius-sm);
+}
+
+.skip-link:focus {
+  top: var(--space-2);
+}
+
+/* ---------- Impersonation ----------
+   Bar above the banner and red frame around the whole window while the website
+   is shown as another user (layouts/base.html). */
+
+/* The bar is an extra row in the page grid – otherwise the footer instead of
+   the content would take the remaining height (1fr). */
+body:has(> .impersonation-bar) {
+  grid-template-rows: auto auto auto 1fr auto;
+}
+
+/* The bar scrolls along (not sticky): as a second sticky bar at top: 0 it would
+   cover the header with the main menu while scrolling. That a takeover is running
+   is still shown at all times by the fixed red frame. */
+.impersonation-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-impersonation);
+  color: var(--color-accent-contrast);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* Long email addresses may wrap at 390 px */
+.impersonation-bar__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Frame lies above everything except the toasts (z-index 100) and lets clicks through */
+.impersonation-frame {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  border: 4px solid var(--color-impersonation);
+  pointer-events: none;
+}

@@ -1,0 +1,21 @@
+{{/* Texts of the schedule card of a tournament (Verwaltung → Turnier → Zeitplan):
+   round time, changeover time and breaks. Used by internal/tournaments (inputs.go,
+   store_schedule.go, admin_schedule.go). */}}
+
+{{define "tournaments.changeover_minutes_range"}}Die Umbauzeit muss zwischen 0 und 120 Minuten liegen.{{end}}
+{{define "tournaments.break_name_too_long"}}Der Name darf höchstens {{.}} Zeichen lang sein.{{end}}
+{{define "tournaments.break_starts_at_required"}}Bitte den Beginn der Pause angeben.{{end}}
+{{define "tournaments.break_ends_at_required"}}Bitte das Ende der Pause angeben.{{end}}
+{{define "tournaments.break_ends_before_start"}}Die Pause muss nach ihrem Beginn enden.{{end}}
+{{define "tournaments.break_too_long"}}Eine Pause darf höchstens 24 Stunden dauern.{{end}}
+{{define "tournaments.break_outside_event"}}Die Pause muss innerhalb des Events liegen.{{end}}
+{{define "tournaments.break_overlaps"}}Die Pause überschneidet sich mit einer anderen Pause dieses Turniers.{{end}}
+{{define "tournaments.break_limit_reached"}}Ein Turnier kann höchstens {{.}} Pausen haben.{{end}}
+{{define "tournaments.break_not_found"}}Diese Pause gibt es nicht (mehr).{{end}}
+{{define "tournaments.schedule_not_available"}}Highscore-Turniere haben keinen Zeitplan mit Runden.{{end}}
+{{define "tournaments.schedule_saved"}}Zeitplan gespeichert.{{end}}
+{{define "tournaments.break_added"}}Pause hinzugefügt.{{end}}
+{{define "tournaments.break_removed"}}Pause entfernt.{{end}}
+{{define "tournaments.break_default_name"}}Pause{{end}}
+{{define "tournaments.time_slot_starts_at_invalid"}}Bitte einen gültigen Beginn für diese Runde angeben.{{end}}
+{{define "tournaments.time_slots_saved"}}Rundenzeiten gespeichert.{{end}}

@@ -1,0 +1,10 @@
+{{/* Notification mail: a new ticket for the support team (internal/notifications, kind support_team_ticket_created), subject and plain text.
+   Data: notifications.TicketEmailData; the excerpt is at most 300 characters, never an internal note. */}}
+{{define "subject"}}Neues Support-Ticket #{{.Data.Number}}: {{.Data.Subject}}{{end}}
+{{define "content"}}Hallo,
+
+{{if .Data.Author}}{{.Data.Author}}{{else}}Jemand{{end}} hat das Support-Ticket #{{.Data.Number}} „{{.Data.Subject}}“ geschrieben{{if .Data.Category}} (Kategorie: {{.Data.Category}}){{end}}{{if .Data.Event}} zum Event {{.Data.Event}}{{end}}:
+
+„{{.Data.Excerpt}}“
+
+Zum Ticket: {{.Data.Link}}{{end}}

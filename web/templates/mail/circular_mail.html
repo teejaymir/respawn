@@ -1,0 +1,28 @@
+{{/* Circular mail (package internal/circulars), HTML part. .Data.BodyHTML is the Markdown of
+   the mail rendered by goldmark without raw HTML, with absolute links. markdown.RenderMail keeps
+   only images below the public address of the site – the same address for everybody – and turns all
+   others into links, so that no other server learns who opens the mail. Mail programs may block the
+   images. Data: circulars.MailData. */}}
+
+{{/* Why the recipient gets the mail (circulars.RecipientReason). */}}
+{{define "circular_reason" -}}
+{{- if eq .Kind "event"}}Du bekommst diese Mail, weil du beim Event „{{.Name}}“ angemeldet bist.
+{{- else if eq .Kind "group"}}Du bekommst diese Mail, weil du in der Gruppe „{{.Name}}“ bist.
+{{- else if eq .Kind "team"}}Du bekommst diese Mail, weil du zum Team gehörst.
+{{- else if eq .Kind "role"}}Du bekommst diese Mail, weil du die Rolle „{{.Name}}“ hast.
+{{- end}}
+{{- end}}
+
+{{define "content"}}
+{{- if .Data.IsTest}}
+<p class="mail-notice" style="{{template "mail_style_notice"}}">Das ist eine Testmail an dich – sie ging an sonst niemanden.</p>
+{{- end}}
+{{- if .Data.NewsURL}}
+<p style="{{template "mail_style_paragraph"}}{{template "mail_style_small"}}"><a class="mail-link" href="{{.Data.NewsURL}}" style="{{template "mail_style_link"}}">Im Browser lesen</a></p>
+{{- end}}
+<h1 style="{{template "mail_style_heading"}}">{{.Data.Subject}}</h1>
+<div class="mail-content" style="{{template "mail_style_markdown"}}">{{.Data.BodyHTML}}</div>
+{{- if .Data.Reason.Kind}}
+<p class="mail-muted" style="{{template "mail_style_paragraph_separated"}}{{template "mail_style_muted"}}">{{template "circular_reason" .Data.Reason}}</p>
+{{- end}}
+{{end}}

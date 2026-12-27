@@ -1,0 +1,157 @@
+{{/* Team planning on the event page (teamplan.EventTeam) – only for team members
+   (status Orga); handler in internal/teamplan/event_page.go. The admin version
+   is in partials/teamplan_admin.html.
+
+   Every change (toggling a block, registering or withdrawing) returns the whole fragment anew,
+   because counts, own shifts and the reasons in the shift plan influence each other.
+   hx-target and hx-swap are therefore on the outer element and apply (inherited) to all buttons in it.
+   The response keeps the open tab in the shift plan (.ActiveTab): registering or withdrawing shows
+   the tab of the shift; the presence toggles and the day buttons send the open tab along.
+
+   The swap replaces the grid by a new element. So that its scroll position and the keyboard focus
+   survive, the grid carries data-keep-scroll plus a fixed id (app.js restores the scroll position) and
+   every cell and day button an id from its block start or date (htmx restores the focus on the element
+   with the same id). */}}
+{{define "event_team"}}
+<div id="event-team" class="event-team" hx-target="#event-team" hx-swap="outerHTML">
+
+    {{/* ---------- My shifts ---------- */}}
+  <section class="card">
+    <h2 class="card__title">Meine Schichten</h2>
+    {{if .MyShifts}}
+    <ul class="teamplan-my-shifts">
+      {{range .MyShifts}}
+      <li class="teamplan-my-shift">
+        <span class="teamplan-my-shift__name">{{.TypeName}}</span>
+        <span class="teamplan-my-shift__time">{{.PeriodLabel}}</span>
+        {{if .HasStarted}}
+        <span class="teamplan-reason">begonnen</span>
+        {{else}}
+        <button class="btn btn--small btn--ghost" type="button" hx-delete="/events/{{$.EventID}}/shifts/{{.ID}}/assignment"
+                hx-confirm="Aus „{{.TypeName}}“ ({{.PeriodLabel}}) austragen?">Austragen</button>
+        {{end}}
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="empty-state">Noch keine Schicht.</p>
+    {{end}}
+  </section>
+
+    {{/* ---------- Attendance ----------
+     Grid as in the admin (one row per day, column by time), but each
+     tile is a toggle: aria-pressed shows the own tick, a click
+     sends the opposite state. The block start is sent as RFC3339 (UTC)
+     – unambiguous, also at the time change. Under the day label a button
+     does the same for all blocks of the day (pressed = all ticked); it
+     sends only the date, the server knows the blocks. */}}
+  <section class="card" id="event-team-presence">
+    <h2 class="card__title">Anwesenheit</h2>
+    <p class="teamplan-hint">Tippe die Blöcke an, in denen du da bist, oder nimm „Ganzer Tag“. Die Zahl sagt, wie viele aus dem Team dann da sind.</p>
+    {{with .Presence}}
+    <div id="teamplan-presence-grid" data-keep-scroll class="teamplan-grid teamplan-grid--day-toggles" style="--teamplan-columns: {{.ColumnsPerDay}}">
+      {{range .Days}}
+      <div class="teamplan-grid__row">
+        <div class="teamplan-grid__day">
+          <span>{{.Label}}</span>
+          <button id="presence-day-{{.DayValue}}" class="btn btn--small btn--ghost teamplan-day-toggle" type="button"
+                  aria-pressed="{{if .IsSelfPresentWholeDay}}true{{else}}false{{end}}" aria-label="Ganzer Tag {{.Label}}"
+                  hx-post="/events/{{$.EventID}}/presence/day?tab={{$.ActiveTab}}"
+                  hx-vals='{"day": "{{.DayValue}}", "is_present": "{{if .IsSelfPresentWholeDay}}false{{else}}true{{end}}"}'>Ganzer Tag</button>
+        </div>
+        {{range .Cells}}
+        <button id="presence-{{.StartsAt.Unix}}" class="teamplan-grid__cell teamplan-toggle" type="button" style="--teamplan-column: {{add .Column 1}}"
+                aria-pressed="{{if .IsSelfPresent}}true{{else}}false{{end}}"
+                aria-label="{{.PeriodLabel}}, {{.PresentCount}} aus dem Team da" title="{{.PeriodLabel}}: {{.PresentCount}} aus dem Team da"
+                hx-post="/events/{{$.EventID}}/presence?tab={{$.ActiveTab}}"
+                hx-vals='{"block_start": "{{.StartsAtValue}}", "is_present": "{{if .IsSelfPresent}}false{{else}}true{{end}}"}'>
+          <span class="teamplan-grid__time">{{.TimeLabel}}</span>
+          <span class="teamplan-grid__count">{{.PresentCount}}</span>
+        </button>
+        {{end}}
+      </div>
+      {{end}}
+    </div>
+    {{end}}
+  </section>
+
+  {{template "event_team_shifts" .}}
+</div>
+{{end}}
+
+{{/* ---------- Shift plan ----------
+   Own fragment so that the tabs (one per shift type) reload only this card via
+   hx-get /events/{id}/team/shifts?tab=…; without HTMX they follow
+   their href to the whole page. hx-target/hx-swap on the link override the values
+   inherited from the outer event-team. The number in the tab is the free seats
+   in shifts that have not started yet. Below only the shift type of the
+   open tab; anyone who cannot register sees the reason instead of the button
+   (calculated in the handler with the rules of the store). */}}
+{{define "event_team_shifts"}}
+{{$base := printf "/events/%d" .EventID}}
+{{$activeTab := .ActiveTab}}
+<section id="event-team-shifts" class="card teamplan-shifts">
+  <h2 class="card__title">Schichtplan</h2>
+  {{if .ShiftTypes}}
+  <nav class="teamplan-tabs" role="tablist" aria-label="Schichtarten">
+    {{range .ShiftTypes}}
+    <a class="teamplan-tabs__tab" role="tab" aria-selected="{{if eq .TabValue $activeTab}}true{{else}}false{{end}}"
+       href="{{$base}}?tab={{.TabValue}}" hx-get="{{$base}}/team/shifts?tab={{.TabValue}}"
+       hx-target="#event-team-shifts" hx-swap="outerHTML" hx-push-url="{{$base}}?tab={{.TabValue}}">{{.Name}}
+      <span class="teamplan-tabs__count{{if eq .OpenSeatCount 0}} teamplan-tabs__count--none{{end}}" title="freie Plätze">{{.OpenSeatCount}}</span></a>
+    {{end}}
+  </nav>
+  {{end}}
+  {{range .ShiftTypes}}{{if eq .TabValue $activeTab}}
+  <article class="teamplan-type" role="tabpanel">
+    <header class="teamplan-type__header">
+      <h3 class="teamplan-type__title">{{.Name}}</h3>
+      <span class="teamplan-type__meta">{{.DurationLabel}} · {{.CapacityLabel}}</span>
+    </header>
+    {{if .Rows}}
+    <div class="table-wrap">
+      <table class="table teamplan-table teamplan-table--event">
+        <thead>
+          <tr>
+            <th>Zeit</th>
+            <th>Belegung</th>
+            <th>Eingetragen</th>
+            <th><span class="visually-hidden">Aktion</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Rows}}
+          <tr{{if .IsAssigned}} class="is-assigned"{{end}}>
+            <td class="teamplan-table__period">{{.PeriodLabel}}</td>
+            <td><span class="teamplan-occupancy{{if .IsFull}} is-full{{end}}">{{len .Members}} / {{.Capacity}}</span></td>
+            <td>
+              {{if .Members}}
+              <ul class="teamplan-members">
+                {{range .Members}}<li class="teamplan-member teamplan-member--plain">{{.Nickname}}</li>{{end}}
+              </ul>
+              {{else}}<span class="teamplan-reason">–</span>{{end}}
+            </td>
+            <td class="table__actions">
+              {{if .IsAssigned}}
+                {{if .HasStarted}}<span class="teamplan-reason">begonnen</span>
+                {{else}}<button class="btn btn--small btn--ghost" type="button" hx-delete="/events/{{$.EventID}}/shifts/{{.ID}}/assignment">Austragen</button>{{end}}
+              {{else if .BlockedReason}}
+                <span class="teamplan-reason">{{.BlockedReason}}</span>
+              {{else}}
+                <button class="btn btn--small btn--primary" type="button" hx-post="/events/{{$.EventID}}/shifts/{{.ID}}/assignment">Eintragen</button>
+              {{end}}
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="empty-state">Keine Schichten.</p>
+    {{end}}
+  </article>
+  {{end}}{{else}}
+  <p class="empty-state">Noch keine Schichten geplant.</p>
+  {{end}}
+</section>
+{{end}}

@@ -1,0 +1,392 @@
+{{/* Fragments of the admin area: menu, overview cards, user and role forms, last error of a connection, unreadable secret,
+   notice on what only administrators may change. */}}
+
+{{/* The cards at the top of Admin → Übersicht (overview.Snapshot, from internal/overview): a title with the
+   short state, rows of numbers and words, an optional hint. Only counts and states, no settings, secrets or
+   names. The element reloads itself every 30 seconds (hx-trigger "every 30s"); the server answers that request
+   with exactly this fragment, and because the new element carries the same attributes, the polling continues.
+   The state uses the classes of the status component: ok = green, warning = yellow, error = red, off = muted. */}}
+{{define "admin_overview_cards"}}
+<div id="overview-cards" class="overview" hx-get="/admin" hx-trigger="every 30s" hx-target="this" hx-swap="outerHTML">
+  <div class="overview__grid">
+    {{range .Cards}}
+    <section class="card overview-card">
+      <header class="overview-card__header">
+        <h2 class="overview-card__title">{{if .LinkURL}}<a href="{{.LinkURL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>
+        {{if .StateLabel}}<span class="status {{if eq .State "ok"}}status--ok{{else if eq .State "warning"}}status--scheduled{{else if eq .State "error"}}status--off{{else}}status--draft{{end}}">{{.StateLabel}}</span>{{end}}
+      </header>
+      {{if .Rows}}
+      <dl class="overview-card__rows">
+        {{range .Rows}}<div class="overview-card__row"><dt>{{.Label}}</dt><dd>{{.Value}}</dd></div>
+        {{end}}
+      </dl>
+      {{end}}
+      {{with .Hint}}<p class="overview-card__hint">{{.}}</p>{{end}}
+    </section>
+    {{end}}
+  </div>
+  <p class="meta overview__updated">Stand {{.UpdatedAtLabel}} Uhr · aktualisiert sich selbst</p>
+</div>
+{{end}}
+
+{{/* Side navigation in the admin area (expects PageData). The groups and links come filtered
+     from the server (.SideMenu, defined in internal/server/menus.go): a link shows only with the
+     permissions its route checks, a group only with at least one link. Events, tournaments,
+     locations, support and sponsors live in the management area (management_nav in
+     partials/management.html). */}}
+{{define "admin_nav"}}
+<nav class="area-nav" aria-label="Admin-Navigation">
+  {{template "side_menu_groups" .SideMenu}}
+</nav>
+{{end}}
+
+{{/* Groups of a side menu (expects []web.MenuGroup): heading (if any) and links, the current one
+     with aria-current. Shared by admin_nav and management_nav. */}}
+{{define "side_menu_groups"}}
+  {{range .}}
+  <div class="area-nav__group">
+    {{with .Heading}}<p class="area-nav__heading">{{.}}</p>{{end}}
+    {{range .Links}}<a href="{{.URL}}"{{if .IsCurrent}} aria-current="page"{{end}}>{{.Label}}</a>
+    {{end}}
+  </div>
+  {{end}}
+{{end}}
+
+{{/* Result table of the user search (userListData). */}}
+{{define "admin_user_results"}}
+<p class="results-meta">{{.Total}} Nutzer</p>
+{{if .Users}}
+<div class="table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>E-Mail</th>
+        <th>Rollen</th>
+        <th>Zugang</th>
+        <th>Status</th>
+        <th>Letzter Login</th>
+        <th><span class="visually-hidden">Aktionen</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Users}}
+      <tr{{if not .IsActive}} class="is-inactive"{{end}}>
+        <td>
+          <a class="table__link" href="/admin/users/{{.ID}}">{{.Nickname}}</a>{{if .IsFirstAdmin}} <span class="badge">Erster Admin</span>{{end}}{{if .HasInternalNote}} <span class="badge badge--muted">Notiz</span>{{end}}
+          <span class="table__secondary">{{.FullName}}</span>
+        </td>
+        <td>{{email .Email}}</td>
+        <td><span class="role-list">{{range .Roles}}{{template "role_badge" .}}{{end}}</span></td>
+        <td>
+          {{template "admin_user_source_badge" .Source}}
+          {{if not .Profile.IsComplete}}<span class="badge badge--muted">Profil unvollständig</span>{{end}}
+        </td>
+        <td>{{if .IsActive}}<span class="status status--ok">Aktiv</span>{{else}}<span class="status status--off">Gesperrt</span>{{end}}</td>
+        <td>{{with .LastLoginAt}}{{formatDate .}}{{else}}<span class="text-muted">nie</span>{{end}}</td>
+        <td class="table__actions">
+          <a class="btn btn--small" href="/admin/users/{{.ID}}">Öffnen</a>
+          {{if .CanImpersonate}}{{template "admin_impersonate_button" .User}}{{end}}
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{template "pagination" (paginationInto .Pagination "#user-results")}}
+{{else}}
+<p class="empty-state">Keine Nutzer gefunden.</p>
+{{end}}
+{{end}}
+
+{{/* Badge for the source of an account's password; expects the value of auth.User.Source(). */}}
+{{define "admin_user_source_badge"}}
+{{if eq . "local"}}<span class="badge badge--muted">Lokal</span>
+{{else if eq . "keycloak"}}<span class="badge">Keycloak</span>
+{{else if eq . "keycloak_with_local_copy"}}<span class="badge">Keycloak + Kopie</span>
+{{else}}<span class="badge badge--warning">Kein Passwort</span>{{end}}
+{{end}}
+
+{{/* Button "Übernehmen" (user list and user page); expects an auth.User.
+     A real form, so it also works without JS; hx-post only for the confirmation prompt. */}}
+{{define "admin_impersonate_button"}}
+<form class="impersonate-form" method="post" action="/admin/users/{{.ID}}/impersonate"
+      hx-post="/admin/users/{{.ID}}/impersonate" hx-confirm="{{.Nickname}} übernehmen?">
+  <button class="btn btn--small" type="submit">Übernehmen</button>
+</form>
+{{end}}
+
+{{/* The confirmation of the address in the facts of the user page (userFormData). It shows the stored address, so the
+     answer to a saved form replaces it as well (admin_user_saved). */}}
+{{define "admin_user_email_status"}}
+<div id="user-email-status"{{if .IsOutOfBand}} hx-swap-oob="true"{{end}}><dt>E-Mail-Adresse</dt><dd>
+  {{with .User.EmailConfirmedAt}}<span class="status status--ok">bestätigt am {{formatDate .}}</span>
+  {{else}}<span class="status status--draft">nicht bestätigt</span>{{if .User.IsAwaitingEmailConfirmation}} – Anmelden erst nach der Bestätigung{{end}}
+  {{if .CanMarkEmailConfirmed}}
+  {{/* The address shown here goes along: if the account has another one by now, nothing is confirmed */}}
+  <input type="hidden" id="unconfirmed-email" name="email" value="{{.User.Email}}" autocomplete="off">
+  <button class="btn btn--small" type="button" hx-post="/admin/users/{{.User.ID}}/email-confirmed" hx-include="#unconfirmed-email" hx-swap="none"
+          hx-confirm="Die Adresse von {{.User.Nickname}} als bestätigt markieren?">Als bestätigt markieren</button>
+  {{end}}
+  {{end}}
+</dd></div>
+{{end}}
+
+{{/* Answer to a saved user form with HTMX: the form again and beside it the status of the address (userFormData). */}}
+{{define "admin_user_saved"}}{{template "admin_user_form" .}}{{template "admin_user_email_status" .}}{{end}}
+
+{{/* Form to create/edit a user (userFormData). */}}
+{{define "admin_user_form"}}
+{{$action := "/admin/users"}}{{if not .IsNew}}{{$action = printf "/admin/users/%d" .User.ID}}{{end}}
+{{/* An incomplete profile may be saved unchanged, so the browser must not insist on the
+     "required" fields of profile_fields (the server validates everything anyway). */}}
+<form id="user-form" class="card form" action="{{$action}}" method="post" autocomplete="off"{{if and (not .IsNew) (not .IsProfileComplete)}} novalidate{{end}}
+      hx-post="{{$action}}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+  {{if not .IsNew}}{{template "form_version" .FormVersion}}{{end}}
+  {{with .Errors.form}}<p class="alert alert--error" role="alert">{{.}}</p>{{end}}
+  {{if not (or .CanEditProfile .CanEditRoles)}}
+  <p class="alert alert--info">Du kannst dieses Konto nur ansehen – es hat Rechte, die du selbst nicht besitzt.</p>
+  {{end}}
+  {{if .IsImpersonating}}
+  <p class="alert alert--info">Während einer Übernahme kannst du hier nichts speichern. Beende zuerst die Übernahme.</p>
+  {{end}}
+  {{if and (not .IsNew) .User.IsFirstAdmin}}
+  <p class="alert alert--info">Der erste Administrator ist geschützt: Er kann nicht gelöscht oder gesperrt werden und behält die Rolle Administrator.</p>
+  {{end}}
+
+  {{if and (not .IsNew) (not .IsProfileComplete)}}
+  <p class="alert alert--info">Profil unvollständig – der Nutzer wird nach der Anmeldung nach den fehlenden Angaben gefragt. Rollen und Status kannst du trotzdem ändern.</p>
+  {{end}}
+
+  <fieldset class="form__section"{{if not .CanEditProfile}} disabled{{end}}>
+    <legend>Zugang</legend>
+    {{if not .IsNew}}
+    <p class="field__hint">
+      {{template "admin_user_source_badge" .Source}}
+      {{if .IsLinked}}Das Passwort wird in Keycloak gesetzt.{{if .HasLocalPassword}} Lokale Kopie vorhanden.{{end}}
+      {{else if eq .Source "none"}}Dieses Konto hat kein Passwort – ein neues Passwort hier setzen.{{end}}
+    </p>
+    {{if .IsKeycloakSyncShown}}
+    <p class="field__hint">
+      Gruppen in Keycloak: {{if .KeycloakGroupNames}}{{range $index, $name := .KeycloakGroupNames}}{{if $index}}, {{end}}{{$name}}{{end}}{{else}}keine{{end}}.
+      {{if not .User.IsActive}}In Keycloak deaktiviert.{{end}}
+    </p>
+    {{end}}
+    {{end}}
+    {{/* Own account: e-mail and password only under "Mein Konto" (asks for the current
+         password); the server ignores both fields here anyway. */}}
+    {{if and (not .IsNew) .IsSelf}}
+    <p class="field__hint">E-Mail: {{.User.Email}}. E-Mail-Adresse und Passwort deines eigenen Kontos änderst du unter <a href="/account">Mein Konto</a>.</p>
+    {{else}}
+    <div class="form__grid">
+      <div class="field{{if .Errors.email}} has-error{{end}}">
+        <label for="user-email">E-Mail</label>
+        <input id="user-email" name="email" type="email" value="{{.Values.Email}}" maxlength="254" required autocomplete="off">
+        {{with .Errors.email}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+      <div class="field{{if .Errors.password}} has-error{{end}}">
+        <label for="user-password">{{if .IsNew}}Passwort{{else}}Neues Passwort <span class="optional">optional</span>{{end}}</label>
+        <input id="user-password" name="password" type="password" autocomplete="new-password" minlength="8"{{if .IsNew}} required{{end}}>
+        {{if not .IsNew}}<p class="field__hint">Leer lassen, um es nicht zu ändern. Ein neues Passwort meldet den Nutzer überall ab.</p>{{end}}
+        {{with .Errors.password}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+    </div>
+    {{end}}
+
+    <label class="checkbox">
+      <input type="checkbox" name="is_active"{{if .Values.IsActive}} checked{{end}}{{if or .IsSelf (and (not .IsNew) .User.IsFirstAdmin)}} disabled{{end}}>
+      <span>Konto aktiv</span>
+    </label>
+    {{if .IsSelf}}<p class="field__hint">Das eigene Konto kann nicht gesperrt werden.</p>{{else if and (not .IsNew) .User.IsFirstAdmin}}<p class="field__hint">Der erste Administrator kann nicht gesperrt werden.</p>{{end}}
+    {{if .IsKeycloakSyncShown}}<p class="field__hint">Sperren deaktiviert das Konto auch in Keycloak und damit in Nextcloud &amp; Co.</p>{{end}}
+  </fieldset>
+
+    {{/* Read-only without rights on the profile (disabled does not send the fields –
+     the handler then takes over the stored values). */}}
+  <fieldset class="form__section"{{if not .CanEditProfile}} disabled{{end}}>
+    <legend>Persönliche Angaben</legend>
+    {{template "profile_fields" .}}
+  </fieldset>
+
+    {{/* LAN card: RFID card for check-in, called "LAN-Card" on the website.
+     Deliberately not in profile_fields – the user never sees it themselves. */}}
+  <fieldset class="form__section"{{if not .CanEditProfile}} disabled{{end}}>
+    <legend>Check-in</legend>
+    <div class="field lan-card-field{{if .Errors.lan_card_id}} has-error{{end}}">
+      <label for="user-lan-card-id">LAN-Card <span class="optional">optional</span></label>
+      <input id="user-lan-card-id" name="lan_card_id" type="text" value="{{.Values.LANCardID}}" maxlength="64" autocomplete="off" spellcheck="false">
+      {{with .Errors.lan_card_id}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+  </fieldset>
+
+  <fieldset class="form__section">
+    <legend>Rollen</legend>
+    {{if .IsSelf}}<p class="field__hint">Die eigenen Rollen kann nur jemand anderes ändern.</p>{{end}}
+    <div class="option-grid">
+      {{range .Roles}}
+      <label class="option{{if .IsDisabled}} is-disabled{{end}}" style="--role-color: {{.Color}}">
+        <input type="checkbox" name="roles" value="{{.ID}}"{{if .IsChecked}} checked{{end}}{{if .IsDisabled}} disabled{{end}}>
+        <span class="option__body">
+          <span class="option__title"><span class="role-dot"></span>{{.Name}}</span>
+          {{with .Description}}<span class="option__description">{{.}}</span>{{end}}
+        </span>
+      </label>
+      {{end}}
+    </div>
+  </fieldset>
+
+  {{if and (or .CanEditProfile .CanEditRoles) (not .IsImpersonating)}}
+  <div class="form__actions">
+    <button class="btn btn--primary" type="submit">{{if .IsNew}}Nutzer anlegen{{else}}Speichern{{end}}</button>
+  </div>
+  {{end}}
+</form>
+{{end}}
+
+{{/* Internal note of the orga on an account (internalNoteView): a card and a form of its own, so
+     saving it never runs through the account form. Read-only without the right to edit the account
+     (the account form below says why). */}}
+{{define "admin_user_internal_note"}}
+<section id="user-internal-note" class="card">
+  <h2 class="card__title">Interne Notiz</h2>
+  {{if .CanEdit}}
+  <form class="form" action="/admin/users/{{.UserID}}/internal-note" method="post"
+        hx-post="/admin/users/{{.UserID}}/internal-note" hx-target="#user-internal-note" hx-swap="outerHTML">
+    <div class="field{{if .Error}} has-error{{end}}">
+      <label class="visually-hidden" for="user-internal-note-text">Interne Notiz</label>
+      <textarea id="user-internal-note-text" name="internal_note" rows="5" maxlength="2000">{{.Note}}</textarea>
+      <p class="field__hint">Nur für die Orga, hier und an der Check-in-Kasse. {{.Nickname}} sieht sie nicht.</p>
+      {{with .Error}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <div class="form__actions">
+      <button class="btn btn--primary" type="submit">Notiz speichern</button>
+    </div>
+  </form>
+  {{else}}
+  {{if .Note}}<p class="internal-note__text">{{.Note}}</p>{{else}}<p class="text-muted">Keine Notiz.</p>{{end}}
+  <p class="field__hint">Nur für die Orga, hier und an der Check-in-Kasse. {{.Nickname}} sieht sie nicht.</p>
+  {{end}}
+</section>
+{{end}}
+
+{{/* Form to create/edit a role (roleFormData). */}}
+{{define "admin_role_form"}}
+{{$action := "/admin/roles"}}{{if not .IsNew}}{{$action = printf "/admin/roles/%d" .Role.ID}}{{end}}
+<form id="role-form" class="card form" action="{{$action}}" method="post" autocomplete="off"
+      hx-post="{{$action}}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+  {{if not .IsNew}}{{template "form_version" .FormVersion}}{{end}}
+  {{with .Errors.form}}<p class="alert alert--error" role="alert">{{.}}</p>{{end}}
+  {{if .IsAdminOnly}}{{template "administrators_only_notice" "Diese Rolle"}}
+  {{else if .IsReadOnly}}<p class="alert alert--info">Diese Rolle hat Rechte, die du selbst nicht besitzt. Du kannst sie daher nicht ändern.</p>{{end}}
+
+  <fieldset class="form__section"{{if .IsReadOnly}} disabled{{end}}>
+    <legend>Rolle</legend>
+    {{if and (not .IsNew) .IsKeycloakSyncOn}}
+    <p class="field__hint">Gruppe in Keycloak: {{if .KeycloakGroupPath}}<code>{{.KeycloakGroupPath}}</code>{{else}}wird beim nächsten Abgleich angelegt{{end}}</p>
+    {{end}}
+    <div class="form__grid">
+      <div class="field{{if .Errors.name}} has-error{{end}}">
+        <label for="role-name">Name</label>
+        <input id="role-name" name="name" type="text" value="{{.Values.Name}}" required maxlength="40">
+        {{with .Errors.name}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+      <div class="field{{if .Errors.color}} has-error{{end}}">
+        <label for="role-color">Farbe</label>
+        <input id="role-color" name="color" type="color" value="{{.Values.Color}}">
+        {{with .Errors.color}}<p class="field__error">{{.}}</p>{{end}}
+      </div>
+    </div>
+    <div class="field{{if .Errors.description}} has-error{{end}}">
+      <label for="role-description">Beschreibung <span class="optional">optional</span></label>
+      <input id="role-description" name="description" type="text" value="{{.Values.Description}}" maxlength="200">
+      {{with .Errors.description}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    {{if not .Role.IsSuperuser}}
+    <label class="checkbox">
+      <input type="checkbox" name="is_default"{{if .Values.IsDefault}} checked{{end}}{{if .IsDefaultLocked}} disabled{{end}}>
+      <span>Neue Nutzer erhalten diese Rolle bei der Registrierung automatisch</span>
+    </label>
+    {{end}}
+    {{/* Team: not a permission but membership – users of this role appear
+       on the team page and under Admin → Team. Also possible for admin roles. Only administrators
+       change it, and for a team role also the checkbox above; the server keeps the stored state. */}}
+    <label class="checkbox">
+      <input type="checkbox" name="is_team"{{if .Values.IsTeam}} checked{{end}}{{if .IsTeamLocked}} disabled{{end}}>
+      <span>Nutzer mit dieser Rolle gehören zum Team (Teamseite, Admin → Team) und bekommen bei eingeschaltetem Keycloak ein Keycloak-Konto</span>
+    </label>
+    {{/* Not on a read-only form: there the notice at the top already says why nothing can be changed */}}
+    {{if and .IsTeamLocked (not .IsReadOnly)}}
+    {{template "administrators_only_notice" "Die Eigenschaft „Team“"}}
+    {{if .IsDefaultLocked}}<p class="field__hint">Bei einer Team-Rolle gilt das auch für die automatische Vergabe an neue Nutzer.</p>{{end}}
+    {{end}}
+  </fieldset>
+
+  <fieldset class="form__section"{{if .IsReadOnly}} disabled{{end}}>
+    <legend>Rechte</legend>
+    {{if .Role.IsSuperuser}}
+    <p class="alert alert--info">Diese Rolle hat immer alle Rechte – auch für Bereiche, die später dazukommen.</p>
+    {{else}}
+    <div class="permission-groups">
+      {{range .Groups}}
+      <section class="permission-group">
+        <h3 class="permission-group__title">{{.Name}}</h3>
+        {{range .Permissions}}
+        <label class="option{{if .IsDisabled}} is-disabled{{end}}">
+          <input type="checkbox" name="permissions" value="{{.Key}}"{{if .IsChecked}} checked{{end}}{{if .IsDisabled}} disabled{{end}}>
+          <span class="option__body">
+            <span class="option__title">{{.Label}} <code class="option__key">{{.Key}}</code></span>
+            <span class="option__description">{{.Description}}</span>
+          </span>
+        </label>
+        {{end}}
+      </section>
+      {{end}}
+    </div>
+    <p class="field__hint">Ausgegraute Rechte besitzt du selbst nicht und kannst sie daher nicht vergeben oder entziehen.</p>
+    {{end}}
+  </fieldset>
+
+  {{if not .IsReadOnly}}
+  <div class="form__actions">
+    <button class="btn btn--primary" type="submit">{{if .IsNew}}Rolle anlegen{{else}}Speichern{{end}}</button>
+  </div>
+  {{end}}
+</form>
+{{end}}
+
+{{/* ---------- Connections (mail server, PayPal) ---------- */}}
+
+{{/* The last error of a connection inside its .connection-status (lasterror.LastError, only
+   rendered when set). The text for "no error" stays with each area, it differs. */}}
+{{define "connection_last_error"}}
+<div>
+  <p><strong>Letzter Fehler</strong> am {{formatDate .OccurredAt}}</p>
+  <p class="connection-status__error-message"><code>{{.Message}}</code></p>
+</div>
+{{end}}
+
+{{/* Warning on the settings pages of mail, Keycloak, Discord and PayPal when a stored secret
+   cannot be decrypted (IsSecretUnreadable of the service, usually APP_SECRET_KEY changed). The
+   argument names the secret as subject of the sentence, e.g. "Das gespeicherte Passwort".
+   secret_unreadable_alert is for administrators, who can enter it anew right there,
+   secret_unreadable_notice for everybody else: they see the form disabled. */}}
+{{define "secret_unreadable_alert"}}
+<p class="alert alert--error" role="alert">
+  {{.}} lässt sich nicht entschlüsseln – vermutlich wurde <code>APP_SECRET_KEY</code> geändert.
+  Bitte neu eintragen.
+</p>
+{{end}}
+{{define "secret_unreadable_notice"}}
+<p class="alert alert--error" role="alert">
+  {{.}} lässt sich nicht entschlüsseln – vermutlich wurde <code>APP_SECRET_KEY</code> geändert.
+  Neu eintragen kann das nur ein Administrator.
+</p>
+{{end}}
+
+{{/* Notice above a form (or part of one) that only administrators may save; everybody else with the
+   permission of the page sees it disabled (<fieldset disabled>, no save button), the server answers
+   403 (auth.Guard.RequireAdministrator). The argument names what is locked, as the object at the
+   start of the sentence, e.g. "Die Einstellungen". */}}
+{{define "administrators_only_notice"}}
+<p class="alert alert--info">{{.}} kann nur ein Administrator ändern.</p>
+{{end}}

@@ -1,0 +1,21 @@
+{{/* GET /info – all published articles (target of the menu item "Infos").
+   Data: []articles.Article, alphabetically. */}}
+{{define "content"}}
+<section class="page-narrow">
+  <h1 class="page-title">Infos</h1>
+  {{if .Data}}
+  <ul class="info-list">
+    {{range .Data}}
+    <li>
+      <a class="card info-card" href="{{.URL}}">
+        <h2 class="info-card__title">{{.Title}}</h2>
+        {{with .Excerpt}}<p class="info-card__excerpt">{{.}}</p>{{end}}
+      </a>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="empty-state">Hier gibt es noch nichts zu lesen.</p>
+  {{end}}
+</section>
+{{end}}

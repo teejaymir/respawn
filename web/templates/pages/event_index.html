@@ -1,0 +1,29 @@
+{{/* GET /events – ongoing and upcoming events, followed by the last past ones.
+   Data: events.overviewData */}}
+{{define "content"}}
+<div class="page-narrow">
+<header class="page-header">
+  <h1 class="page-title">Events</h1>
+</header>
+
+{{with .Data}}
+<section class="event-section" aria-labelledby="events-upcoming-title">
+  <h2 id="events-upcoming-title" class="event-section__title">Aktuell und demnächst</h2>
+  <div class="event-list">
+    {{range .UpcomingCards}}{{template "event_card" .}}{{else}}
+    <p class="empty-state">Gerade ist kein Event geplant.</p>
+    {{end}}
+  </div>
+</section>
+
+{{if .PastCards}}
+<section class="event-section" aria-labelledby="events-past-title">
+  <h2 id="events-past-title" class="event-section__title">Vergangene Events</h2>
+  <div class="event-list">
+    {{range .PastCards}}{{template "event_card" .}}{{end}}
+  </div>
+</section>
+{{end}}
+{{end}}
+</div>
+{{end}}

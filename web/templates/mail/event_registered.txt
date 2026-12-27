@@ -1,0 +1,14 @@
+{{/* Notification mail: confirmation of an event registration – own or by the orga
+   (internal/notifications, kind event_registered), subject and plain text.
+   Data: notifications.EventEmailData. */}}
+{{define "subject"}}Du bist angemeldet für {{.Data.Event}}{{end}}
+{{define "content"}}Hallo,
+
+du bist für das Event „{{.Data.Event}}“ angemeldet.
+
+Wann: {{.Data.Period}}
+{{- if .Data.Location}}
+Wo: {{.Data.Location}}{{if .Data.Address}}, {{.Data.Address}}{{end}}{{end}}
+Status: {{.Data.Status}}
+
+Zum Event: {{.Data.Link}}{{end}}

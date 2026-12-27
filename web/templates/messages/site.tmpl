@@ -1,0 +1,51 @@
+{{/* Messages of the appearance settings (title, public address, banner, favicon) and of the link to the source
+   code (package internal/site). */}}
+
+{{define "site.admin_title"}}Darstellung{{end}}
+
+{{/* ---------- Permission (Admin → Rollen & Rechte) ---------- */}}
+
+{{define "site.permission_group"}}Darstellung{{end}}
+{{define "site.permission_manage"}}Darstellung verwalten{{end}}
+{{define "site.permission_manage_description"}}Seitenweite Darstellung ändern, z. B. das Banner über der Seite, und das Theme aus dem Theme-Ordner wählen. Die öffentliche Adresse und den Link zum Quellcode (AGPL) ändern nur Administratoren.{{end}}
+
+{{/* ---------- Page title ---------- */}}
+
+{{define "site.title_required"}}Bitte einen Seitentitel angeben.{{end}}
+{{define "site.title_too_long"}}Der Seitentitel darf höchstens 60 Zeichen lang sein.{{end}}
+{{define "site.title_saved"}}Seitentitel gespeichert.{{end}}
+
+{{/* ---------- Public address ---------- */}}
+
+{{define "site.public_url_too_long"}}Die Adresse darf höchstens {{.}} Zeichen lang sein.{{end}}
+{{define "site.public_url_invalid"}}Bitte eine Adresse wie https://lan.example.org angeben – mit http:// oder https://, optional mit Port und Pfad, ohne Parameter, Anker und Anmeldedaten.{{end}}
+{{define "site.public_url_saved"}}Öffentliche Adresse gespeichert.{{end}}
+
+{{/* ---------- Date and number formats ---------- */}}
+
+{{define "site.formats_saved"}}Formate gespeichert.{{end}}
+{{define "site.formats_invalid"}}Bitte gültige Formate für Datum, Uhrzeit und Dezimaltrennzeichen wählen.{{end}}
+
+{{/* ---------- Banner ---------- */}}
+
+{{define "site.banner_uploaded"}}Neues Banner hochgeladen.{{end}}
+{{define "site.banner_changed"}}Banner geändert.{{end}}
+{{define "site.alt_text_too_long"}}Der Alternativtext darf höchstens 120 Zeichen lang sein.{{end}}
+{{define "site.alt_text_saved"}}Alternativtext gespeichert.{{end}}
+{{define "site.banner_removed"}}Banner entfernt – der Platzhalter wird angezeigt.{{end}}
+
+{{/* ---------- Favicon ---------- */}}
+
+{{define "site.favicon_uploaded"}}Neues Favicon hochgeladen.{{end}}
+{{define "site.favicon_tag_required"}}Nur Bilder mit dem Tag „favicon“ können als Favicon gewählt werden.{{end}}
+{{define "site.favicon_changed"}}Favicon geändert.{{end}}
+{{define "site.favicon_reset"}}Favicon zurückgesetzt – das Standard-Favicon wird verwendet.{{end}}
+
+{{/* ---------- Link to the source code (Admin → AGPL) ---------- */}}
+
+{{define "site.source_admin_title"}}AGPL{{end}}
+{{define "site.source_label_default"}}Quellcode{{end}}
+{{define "site.source_label_too_long"}}Der Name darf höchstens {{.}} Zeichen lang sein.{{end}}
+{{define "site.source_url_too_long"}}Die Adresse darf höchstens {{.}} Zeichen lang sein.{{end}}
+{{define "site.source_url_with_credentials"}}Bitte eine Adresse ohne Anmeldedaten (name:passwort@) angeben, sie steht für alle sichtbar in der Fußzeile.{{end}}
+{{define "site.source_link_saved"}}Link zum Quellcode gespeichert.{{end}}
