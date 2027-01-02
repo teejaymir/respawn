@@ -38,7 +38,8 @@ type formData struct {
 	MaxParticipantsValue     string
 	MinAgeValue              string
 	RegistrationOpensAtValue string // empty = registration open immediately
-	EntryFeeValue            string // entry fee in euros as entered ("25,00"); empty = free
+	HasEntryFee              bool   // the choice "Kostet Eintritt" / "Eintritt frei"
+	EntryFeeValue            string // entry fee in euros as entered ("25,00"); counts only with HasEntryFee
 
 	// Tournament settings (token budget as raw value, orga permission as checkbox)
 	MaxTournamentTokensValue string
@@ -95,6 +96,7 @@ func (h *Handler) newFormDataFromEvent(event Event) formData {
 		TimeZoneName:         h.location.String(),
 		MaxParticipantsValue: strconv.Itoa(event.MaxParticipants),
 		MinAgeValue:          strconv.Itoa(event.MinAge),
+		HasEntryFee:          !event.IsFree(),
 		EntryFeeValue:        formatEntryFeeValue(event.EntryFeeCents),
 
 		MaxTournamentTokensValue: strconv.Itoa(event.MaxTournamentTokens),
@@ -119,14 +121,21 @@ func (h *Handler) newFormDataFromEvent(event Event) formData {
 	return form
 }
 
-// parseEntryFee reads the entry fee field into cents: empty = free (0), an unreadable
-// amount nil (Validate reports it).
-func parseEntryFee(value string) *int {
-	if value == "" {
+// Values of the choice whether an event costs an entry fee (form field has_entry_fee).
+const (
+	entryFeeChoiceCosts = "1"
+	entryFeeChoiceFree  = "0"
+)
+
+// parseEntryFee reads the choice and the amount into cents: 0 if the event is free, whatever stands in the field of the
+// amount. nil (Validate reports it) for an event with an entry fee without an amount above 0, and if nothing was
+// chosen – a missing choice must not make an event free.
+func parseEntryFee(choice, value string) *int {
+	if choice == entryFeeChoiceFree {
 		return new(int)
 	}
 	cents, isValid := web.ParseEuroCents(value)
-	if !isValid {
+	if choice != entryFeeChoiceCosts || !isValid || cents == 0 {
 		return nil
 	}
 	return &cents
@@ -185,7 +194,9 @@ func (h *Handler) readEventForm(r *http.Request) (Input, formData) {
 		MaxParticipantsValue:     strings.TrimSpace(r.PostFormValue("max_participants")),
 		MinAgeValue:              strings.TrimSpace(r.PostFormValue("min_age")),
 		RegistrationOpensAtValue: strings.TrimSpace(r.PostFormValue("registration_opens_at")),
-		EntryFeeValue:            strings.TrimSpace(r.PostFormValue("entry_fee")),
+		// Without a choice the form comes back with "Kostet Eintritt", as a new one starts
+		HasEntryFee:   r.PostFormValue("has_entry_fee") != entryFeeChoiceFree,
+		EntryFeeValue: strings.TrimSpace(r.PostFormValue("entry_fee")),
 
 		MaxTournamentTokensValue: strings.TrimSpace(r.PostFormValue("max_tournament_tokens")),
 		// Checkbox: if the field is missing, it is not checked
@@ -209,7 +220,7 @@ func (h *Handler) readEventForm(r *http.Request) (Input, formData) {
 
 		MaxTournamentTokens:    web.ParseFormNumber(form.MaxTournamentTokensValue),
 		CanOrgaJoinTournaments: form.CanOrgaJoinTournaments,
-		EntryFeeCents:          parseEntryFee(form.EntryFeeValue),
+		EntryFeeCents:          parseEntryFee(r.PostFormValue("has_entry_fee"), form.EntryFeeValue),
 		IsRestricted:           form.IsRestricted,
 		VisibleRoleIDs:         form.SelectedRoleIDs,
 	}
@@ -278,9 +289,10 @@ func (h *Handler) answerFormError(w http.ResponseWriter, r *http.Request, form f
 
 // showNewForm (GET /management/events/new) shows the empty form; the
 // minimum age is prefilled with 18 and the token budget with 10 (default of the
-// column), the participant count deliberately stays empty.
+// column), the participant count deliberately stays empty. It starts with "Kostet Eintritt"
+// without an amount, so no event becomes free by accident.
 func (h *Handler) showNewForm(w http.ResponseWriter, r *http.Request) {
-	form := formData{IsNew: true, TimeZoneName: h.location.String(), MinAgeValue: "18", MaxTournamentTokensValue: "10"}
+	form := formData{IsNew: true, TimeZoneName: h.location.String(), MinAgeValue: "18", HasEntryFee: true, MaxTournamentTokensValue: "10"}
 	if err := h.loadFormOptions(r.Context(), &form); err != nil {
 		h.render.Fail(w, r, err)
 		return
@@ -345,7 +357,7 @@ func (h *Handler) showSeatingPlanOptions(w http.ResponseWriter, r *http.Request)
 // updateEvent (POST /management/events/{id}) saves changes (Service.Update) and redirects back
 // to the page of the event (flash; with HTMX via HX-Redirect). Errors show the
 // form again; 409 if somebody else has saved the event since the form was loaded, 404 if it is gone.
-// The flash also says when orga had to leave tournaments.
+// The flash also says what the change took away (updateNotes).
 func (h *Handler) updateEvent(w http.ResponseWriter, r *http.Request) {
 	event, found := h.loadAdminEvent(w, r)
 	if !found {
@@ -359,10 +371,23 @@ func (h *Handler) updateEvent(w http.ResponseWriter, r *http.Request) {
 		h.answerFormError(w, r, form, err)
 		return
 	}
-	message := messages.Text("common.changes_saved")
-	if result.HasOrgaLeftTournaments {
-		message += " " + messages.Text("events.orga_removed_from_tournaments_note")
+	kind := web.KindSuccess
+	if result.IsOverbookedNow {
+		kind = web.KindInfo
 	}
-	web.SetFlash(w, web.KindSuccess, message)
+	web.SetFlash(w, kind, messages.Text("common.changes_saved")+updateNotes(result))
 	web.Redirect(w, r, managementEventURL(event.ID))
+}
+
+// updateNotes says what saving an event took away and whether it is overbooked now; "" = nothing to add.
+func updateNotes(result UpdateResult) string {
+	notes := ""
+	if result.ReleasedSeatCount > 0 || result.RemovedEntryCount > 0 {
+		notes += " " + messages.TextWith("events.ineligible_removed_note",
+			map[string]int{"Seats": result.ReleasedSeatCount, "Entries": result.RemovedEntryCount})
+	}
+	if result.IsOverbookedNow {
+		notes += " " + messages.TextWith("events.overbooked_note", result.Event)
+	}
+	return notes
 }

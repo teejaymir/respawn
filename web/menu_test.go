@@ -13,15 +13,18 @@ func newTestViewer(permissions ...auth.Permission) *Viewer {
 	return NewViewer(auth.NewCurrentUser(auth.User{ID: 7, Roles: []auth.Role{role}}, nil, ""))
 }
 
-// TestVisibleMenuLinks checks the permission rules of menu entries: all of RequiresAll,
-// at least one of RequiresAny, nothing for guests behind a permission, and the current link.
+// TestVisibleMenuLinks checks the permission rules of menu entries: all of RequiresAll, at least one of RequiresAny, only administrators
+// for IsForAdministrators, nothing for guests behind a permission, and the current link.
 func TestVisibleMenuLinks(t *testing.T) {
 	entries := []MenuEntry{
 		{Name: "news", URL: "/news"},
 		{Name: "management", URL: "/management", RequiresAll: []auth.Permission{"management.access"},
 			RequiresAny: []auth.Permission{"events.manage", "sponsors.manage"}},
 		{Name: "admin", URL: "/admin", RequiresAll: []auth.Permission{"admin.access"}},
+		{Name: "switches", URL: "/switches", RequiresAll: []auth.Permission{"security.manage"}, IsForAdministrators: true},
+		{Name: "members", URL: "/members", IsForAdministrators: true},
 	}
+	administrator := NewViewer(auth.NewCurrentUser(auth.User{ID: 1, Roles: []auth.Role{{ID: 2, Name: "Boss", IsSuperuser: true}}}, nil, ""))
 	testCases := []struct {
 		name   string
 		viewer *Viewer
@@ -32,6 +35,8 @@ func TestVisibleMenuLinks(t *testing.T) {
 		{"feature permission without access", newTestViewer("events.manage"), "news"},
 		{"access and one feature permission", newTestViewer("management.access", "sponsors.manage"), "news management"},
 		{"admin access", newTestViewer("admin.access"), "news admin"},
+		{"permission of a page for administrators", newTestViewer("security.manage"), "news"},
+		{"administrator", administrator, "news management admin switches members"},
 	}
 	for _, testCase := range testCases {
 		var names []string

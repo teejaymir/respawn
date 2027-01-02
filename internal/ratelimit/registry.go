@@ -23,12 +23,20 @@ type LimiterName string
 const (
 	LimiterLoginPerAccount   LimiterName = "login_per_account"  // failed logins per e-mail and network
 	LimiterLoginPerNetwork   LimiterName = "login_per_network"  // failed logins per network
+	LimiterLoginBusy         LimiterName = "login_busy"         // logins without a result per e-mail and network
 	LimiterRegistration      LimiterName = "registration"       // new accounts per network
+	LimiterAddressLookup     LimiterName = "address_lookup"     // answers whether an address has an account, per network
 	LimiterEmailConfirmation LimiterName = "email_confirmation" // requests for a confirmation mail per network
 	LimiterPasswordReset     LimiterName = "password_reset"     // requests for a reset mail per network
 	LimiterPaymentLookup     LimiterName = "payment_lookup"     // nicknames looked up per paying account
 	LimiterAccountPassword   LimiterName = "account_password"   // wrong current passwords per logged-in account
 	LimiterTeamChanges       LimiterName = "team_changes"       // changes of tournament teams per account
+	LimiterSecondFactor      LimiterName = "second_factor"      // wrong one-time codes per account
+
+	// LimiterSecondFactorKnownDevice is the same for the devices on which the account has logged in before; they have attempts of their own.
+	LimiterSecondFactorKnownDevice LimiterName = "second_factor_known_device"
+	// LimiterAccountPasswordBusy: changes under "Mein Konto" that ended without a result, because the server was busy; per account.
+	LimiterAccountPasswordBusy LimiterName = "account_password_busy"
 )
 
 // Subject is whom a key stands for; parts a limiter does not know are empty.

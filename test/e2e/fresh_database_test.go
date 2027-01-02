@@ -3,10 +3,12 @@
 package e2e
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"sync"
@@ -16,6 +18,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"respawn/internal/app"
+	"respawn/internal/auth"
+	"respawn/internal/config"
 	"respawn/internal/database"
 	"respawn/internal/media"
 	"respawn/internal/sampledata"
@@ -58,7 +63,7 @@ func newFreshDatabase(t *testing.T) *pgxpool.Pool {
 
 // TestConcurrentMigrations startet zwei Migrationsläufe gleichzeitig gegen eine leere
 // Datenbank (zwei Instanzen, die zugleich starten): Dank der Sperre läuft jede Datei genau
-// einmal, und keiner der beiden Läufe scheitert.
+// einmal, und keiner der beiden Läufe scheitert. Danach bekommen auch alle denselben Schlüssel für bekannte Geräte.
 func TestConcurrentMigrations(t *testing.T) {
 	pool := newFreshDatabase(t)
 	log := slog.New(slog.NewTextHandler(&lockedBuffer{}, nil))
@@ -86,6 +91,23 @@ func TestConcurrentMigrations(t *testing.T) {
 	}
 	if err := database.Migrate(context.Background(), pool, log); err != nil {
 		t.Errorf("third run: %v", err)
+	}
+
+	// Der Schlüssel für bekannte Geräte entsteht beim ersten Start: Alle bekommen denselben
+	keys := make([][]byte, 8)
+	for i := range keys {
+		waitGroup.Go(func() {
+			var err error
+			if keys[i], err = auth.NewStore(pool).LoadKnownDeviceKey(context.Background()); err != nil {
+				t.Errorf("loading the known device key: %v", err)
+			}
+		})
+	}
+	waitGroup.Wait()
+	for i, key := range keys {
+		if len(key) != 32 || !bytes.Equal(key, keys[0]) {
+			t.Errorf("start %d has the key %x, the first one %x", i+1, key, keys[0])
+		}
 	}
 }
 
@@ -164,4 +186,18 @@ func TestSampleDataMarker(t *testing.T) {
 	if err := createSampleData(); !errors.Is(err, sampledata.ErrIncomplete) {
 		t.Errorf("run after an aborted creation: %v, want ErrIncomplete", err)
 	}
+}
+
+// startAppWith startet eine App mit dieser Konfiguration und liefert Adresse und Log; am Ende des Tests wird sie beendet.
+func startAppWith(t *testing.T, appConfig config.Config) (baseURL string, log *lockedBuffer) {
+	t.Helper()
+	log = &lockedBuffer{}
+	application, err := app.New(context.Background(), appConfig, slog.New(slog.NewTextHandler(log, nil)))
+	if err != nil {
+		t.Fatalf("app starten: %v", err)
+	}
+	t.Cleanup(application.Close)
+	server := httptest.NewServer(application.Handler)
+	t.Cleanup(server.Close)
+	return server.URL, log
 }

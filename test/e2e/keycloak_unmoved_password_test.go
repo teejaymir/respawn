@@ -111,10 +111,10 @@ func (s *suite) testChangeAfterFirstLogin(t *testing.T, fake *keycloaktest.Serve
 		run                          func(user auth.User) error
 	}{
 		{"Passwort ändern", "KcErsterPasswort", newPassword, func(user auth.User) error {
-			return changer.service.ChangePassword(context.Background(), user, unmovedPassword, newPassword, "")
+			return changer.service.ChangePassword(context.Background(), user, credentials.CurrentPassword{Password: unmovedPassword}, newPassword, "")
 		}},
 		{"E-Mail ändern", "KcErsterAdresse", unmovedPassword, func(user auth.User) error {
-			return changer.service.ChangeOwnEmail(context.Background(), user, unmovedPassword, "neu-"+user.Email, "")
+			return changer.service.ChangeOwnEmail(context.Background(), user, credentials.CurrentPassword{Password: unmovedPassword}, "neu-"+user.Email, "")
 		}},
 	} {
 		member := s.newMovingMember(t, fake, teamRoleID, change.nickname, true)
@@ -156,7 +156,7 @@ func (s *suite) testSessionsWithoutCopy(t *testing.T, fake *keycloaktest.Server,
 	s.exec(t, fmt.Sprintf("ALTER TABLE users ADD CONSTRAINT e2e_copy CHECK (id <> %d OR password_hash = '%s')", member.id,
 		s.queryText(t, "SELECT password_hash FROM users WHERE id = $1", member.id)))
 	defer s.exec(t, "ALTER TABLE users DROP CONSTRAINT e2e_copy")
-	err = changer.service.ChangePassword(context.Background(), user, unmovedPassword, newPassword, "")
+	err = changer.service.ChangePassword(context.Background(), user, credentials.CurrentPassword{Password: unmovedPassword}, newPassword, "")
 	s.check(t, "Neues Passwort in Keycloak, die lokale Kopie scheitert: gemeldet, die Sitzungen sind trotzdem beendet, der Hook kommt einmal", "true|1|0|true|true|"+newPassword+"|true",
 		fmt.Sprintf("%t|%d|", err != nil && strings.Contains(err.Error(), "e2e_copy"), reports)+
 			s.queryText(t, "SELECT count(*) FROM sessions WHERE user_id = $1", member.id)+"|"+member.state(t))

@@ -32,16 +32,26 @@ type SourceLink struct {
 // defaultSourceLink is the link as long as nothing else is set: the published source of Respawn.
 var defaultSourceLink = SourceLink{Label: messages.Text("site.source_label_default"), URL: buildinfo.SourceURL}
 
+// defaultSourceLabel returns the name of the link to this address as long as no other is set. The default name says
+// where the published source of Respawn is, so it would be wrong for any other address.
+func defaultSourceLabel(address string) string {
+	if address == defaultSourceLink.URL {
+		return defaultSourceLink.Label
+	}
+	return messages.Text("site.source_label_other_address")
+}
+
 // NormalizeSourceLink removes superfluous spaces and puts the default in place of an empty field: the link can be
-// changed, but not switched off. Invalid input is reported per field (web.FieldErrors with label and url).
+// changed, but not switched off. The default name depends on the address (defaultSourceLabel). Invalid input is
+// reported per field (web.FieldErrors with label and url).
 func NormalizeSourceLink(link SourceLink) (SourceLink, error) {
 	link.Label = strings.Join(strings.Fields(link.Label), " ")
 	link.URL = strings.TrimSpace(link.URL)
-	if link.Label == "" {
-		link.Label = defaultSourceLink.Label
-	}
 	if link.URL == "" {
 		link.URL = defaultSourceLink.URL
+	}
+	if link.Label == "" { // after the address, the name has to fit it
+		link.Label = defaultSourceLabel(link.URL)
 	}
 
 	fieldErrors := web.FieldErrors{}

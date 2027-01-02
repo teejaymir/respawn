@@ -49,12 +49,12 @@ func (s *Service) subjectWithPassword(ctx context.Context, client *keycloak.Clie
 	case !errors.Is(err, auth.ErrNotFound):
 		return "", err
 	}
-	hasPassword, err := client.HasPassword(ctx, existing.ID)
+	methods, err := client.LoginMethods(ctx, existing.ID)
 	if err != nil {
 		s.log.Warn("keycloak: checking for a password failed", "user_id", user.ID, "error", err)
 		return "", ErrUnavailable
 	}
-	if !hasPassword {
+	if !methods.HasPassword {
 		return "", nil
 	}
 	return existing.ID, nil

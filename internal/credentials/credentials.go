@@ -37,7 +37,8 @@
 //     creating a second account.
 //
 // Who calls what: internal/account uses Authenticate, Register, ChangePassword and
-// ChangeOwnEmail; the user administration (internal/admin) uses the same service; the password
+// ChangeOwnEmail, or CheckNewEmail while a new address has to be confirmed first; internal/emailconfirm then puts it in place
+// with ReplaceWithConfirmedEmail; the user administration (internal/admin) uses the same service; the password
 // reset uses ResetPassword, and FindKeycloakUserForReset plus ResetPasswordOfKeycloakUser for
 // Keycloak users without a Respawn account yet (reset.go). Nothing in
 // internal/auth or internal/keycloak imports this package – the dependency only points
@@ -59,6 +60,7 @@ import (
 	"respawn/internal/keycloak"
 	"respawn/internal/keycloaksync"
 	"respawn/internal/messages"
+	"respawn/internal/secondfactor"
 	"respawn/web"
 )
 
@@ -76,28 +78,28 @@ var (
 	ErrUserInactive = auth.ErrUserInactive
 	// ErrEmailTaken: the e-mail address belongs to another account.
 	ErrEmailTaken = auth.ErrEmailTaken
-	// ErrUnavailable: Keycloak is needed but cannot be reached (or the account is not fully
-	// set up there). The cause is logged.
+	// ErrUnavailable: Keycloak is needed but cannot be reached. The cause is logged.
 	ErrUnavailable = errors.New("credentials: keycloak unavailable")
+	// ErrAccountNotReady: Keycloak wants something from the user before anybody may log in, for example a one-time code that has to be set up.
+	// That only works in Keycloak itself. It says so only after the right password.
+	ErrAccountNotReady = errors.New("credentials: account not ready in keycloak")
 	// ErrUnknownDuringOutage: no account has this address, and Keycloak, which might know it, does not answer.
 	// It is an ErrInvalidCredentials, so an outage does not reveal which addresses are registered. The login
 	// tells it apart because the password may well have been right: whoever exists only in Keycloak must not
 	// lock everybody behind the same connection out by trying.
 	ErrUnknownDuringOutage = fmt.Errorf("unknown e-mail address, keycloak unavailable: %w", auth.ErrInvalidCredentials)
-	// errNoAnswer: Keycloak was asked for a password and did not answer – other than an answer that also ends
-	// as ErrUnavailable (the account is not fully set up, which Keycloak only says after the right password).
+	// errNoAnswer: Keycloak was asked for a password and did not answer.
 	errNoAnswer = fmt.Errorf("no answer about a password: %w", ErrUnavailable)
-	// errInputRefused: Keycloak works but cannot take what was typed (keycloak.ErrRequestRefused).
-	errInputRefused = fmt.Errorf("input refused by keycloak: %w", ErrUnavailable)
+	// errRefusedUnhashed: a login is refused although no password was hashed for it, because Keycloak has decided about the password or
+	// the address. Only Authenticate turns it into the answer (finishRefusal), so that no refusal looks different from the others. A missing
+	// or wrong one-time code of Respawn is none of them: it is only told after the valid password (requireOwnCode, checkAfterRefusal).
+	errRefusedUnhashed = fmt.Errorf("refused without hashing: %w", auth.ErrInvalidCredentials)
 	// ErrAccountRefused: Keycloak works but does not take a value of the account, which is not the password. For a name
 	// that was just typed it is a *NameRefusedError. The cause is logged.
 	ErrAccountRefused = fmt.Errorf("account refused by keycloak: %w", ErrUnavailable)
 	// ErrPasswordRejected: Keycloak's password policy refuses the password. Its message is only
 	// logged – users get a generic text, naming Keycloak would break the transparency.
 	ErrPasswordRejected = errors.New("credentials: password rejected")
-	// ErrIncompleteIdentity: Keycloak accepted the password but the ID token has no
-	// verified e-mail address. Logged; the user sees "invalid credentials".
-	ErrIncompleteIdentity = errors.New("credentials: identity without verified e-mail address")
 	// ErrEmailNotConfirmed: the password is correct, but the account registered itself while a
 	// confirmation of the address was required and has not confirmed it yet. Only returned
 	// after a correct password, so it never tells strangers that an account exists.
@@ -173,9 +175,11 @@ type EmailChange struct {
 
 // Service checks and changes credentials. It is safe for concurrent use.
 type Service struct {
-	users    *auth.Store
-	keycloak *keycloak.Service
-	sync     *keycloaksync.Service // may be nil; nil-safe, so callers never check
+	users *auth.Store
+	// secondFactor checks the one-time codes Respawn keeps itself; every login asks it.
+	secondFactor *secondfactor.Service
+	keycloak     *keycloak.Service
+	sync         *keycloaksync.Service // may be nil; nil-safe, so callers never check
 	// discordSync gives Discord roles after UpdateUser (roles, lock); may be nil, nil-safe.
 	discordSync *discordsync.Service
 	log         *slog.Logger
@@ -186,7 +190,8 @@ type Service struct {
 	// it, so receivers must bear an event too many. Not for a refused password (ErrPasswordRejected), nor for
 	// one that only moves between here and Keycloak, nor for a new account.
 	PasswordChanged *hooks.Hook[PasswordChange]
-	// EmailChanged fires after ChangeOwnEmail replaced the address, also if only Keycloak took it, and when a login
+	// EmailChanged fires after ChangeOwnEmail replaced the address, also if only Keycloak took it, after
+	// ReplaceWithConfirmedEmail saved a confirmed one, and when a login
 	// (or a reset link) adopts an address that is different in Keycloak: changed there, or by a save that went no
 	// further. After such a save of ChangeOwnEmail it fires twice, which receivers must bear. Not for a change of
 	// case only, nor for one the user administration has saved.
@@ -197,10 +202,10 @@ type Service struct {
 // is local, respectively Keycloak's groups and account status are not synchronised). After
 // every change of a linked account that is visible in Keycloak (linking, creating, roles,
 // lock, names, e-mail) the service asks syncService to update that account; after roles or
-// lock changed (UpdateUser) also discordSync, for the Discord member of a linked account.
-func NewService(users *auth.Store, keycloakService *keycloak.Service, syncService *keycloaksync.Service,
+// lock changed (UpdateUser) also discordSync, for the Discord member of a linked account. secondFactor may only be nil where nobody logs in.
+func NewService(users *auth.Store, secondFactor *secondfactor.Service, keycloakService *keycloak.Service, syncService *keycloaksync.Service,
 	discordSync *discordsync.Service, log *slog.Logger) *Service {
-	return &Service{users: users, keycloak: keycloakService, sync: syncService, discordSync: discordSync, log: log,
+	return &Service{users: users, secondFactor: secondFactor, keycloak: keycloakService, sync: syncService, discordSync: discordSync, log: log,
 		PasswordChanged: hooks.New[PasswordChange]("password changed", log),
 		EmailChanged:    hooks.New[EmailChange]("e-mail address changed", log)}
 }
@@ -223,12 +228,20 @@ func (s *Service) currentSettings() (keycloak.Settings, bool) {
 	return s.keycloak.Current(), true
 }
 
+// IsKeycloakEnabled reports whether the connection is on: Keycloak then checks the passwords of some accounts, and of which ones a visitor
+// must not find out.
+func (s *Service) IsKeycloakEnabled() bool { return s.keycloak.IsEnabled() }
+
 // usesKeycloak reports whether the credentials of this account are managed by Keycloak
 // right now: the connection is on, the account is linked and it is not the first
 // administrator (which stays local whatever the database says).
 func (s *Service) usesKeycloak(user auth.User) bool {
 	return s.keycloak.IsEnabled() && !user.IsFirstAdmin && user.KeycloakSubject != ""
 }
+
+// CanNeedCode reports whether the current password of this account may only be right together with a one-time code: Keycloak checks it, and
+// one may be set up there. Whether one is, only Keycloak knows.
+func (s *Service) CanNeedCode(user auth.User) bool { return s.usesKeycloak(user) }
 
 // keycloakClient returns the Keycloak client. A failure (not configured, discovery
 // failed) is logged and returned as ErrUnavailable.

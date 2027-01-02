@@ -44,6 +44,10 @@
 {{define "admin.user_email_marked_confirmed_login_pending"}}Die E-Mail-Adresse von {{.}} ist als bestätigt markiert. Keycloak war nicht erreichbar und weiß noch nichts davon. Mit eingeschaltetem Keycloak-Abgleich holt Respawn das nach, sonst beim nächsten Login der Person. Ist der Nutzer in Keycloak deaktiviert, obwohl er hier aktiv ist, dort aktivieren und „Email verified“ setzen.{{end}}
 {{/* Data: nickname of the user */}}
 {{define "admin.user_signed_out_everywhere"}}{{.}} wurde auf allen Geräten abgemeldet.{{end}}
+{{/* Data: nickname of the user */}}
+{{define "admin.user_second_factor_removed"}}Der Code von {{.}} ist entfernt. Die Person wurde überall abgemeldet und meldet sich jetzt nur mit dem Passwort an.{{end}}
+{{define "admin.user_second_factor_missing"}}Für dieses Konto ist kein Code eingerichtet. Lade die Seite neu.{{end}}
+{{define "admin.user_second_factor_own"}}Deinen eigenen Code entfernst du unter „Mein Konto“.{{end}}
 {{define "admin.user_delete_forbidden"}}Du darfst dieses Konto nicht löschen.{{end}}
 {{define "admin.last_admin_undeletable"}}Der letzte aktive Administrator kann nicht gelöscht werden.{{end}}
 {{define "admin.first_admin_undeletable"}}Der erste Administrator kann nicht gelöscht werden.{{end}}

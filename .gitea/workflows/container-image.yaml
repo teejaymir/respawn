@@ -26,9 +26,11 @@ jobs:
     if: gitea.repository == 'teeja/Respawn'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # The commit, not the tag: a tag can be moved (scripts/check-pins)
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # the checks before a push compare the tag with main and read all mail addresses
+          persist-credentials: false
 
       - name: Build and push the image
         env:

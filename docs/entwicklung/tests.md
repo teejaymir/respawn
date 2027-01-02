@@ -18,9 +18,9 @@ Diese Seite beschreibt Unit-Tests, Integrationstests und die statische Analyse.
 | `make test` (`go test ./...`) | Unit-Tests, ohne Datenbank, in Sekunden |
 | `make vet` / `go vet -tags e2e ./...` | statische Prüfung, mit `-tags e2e` inklusive Integrationstests |
 | `make e2e` | Integrationstests der ganzen App gegen eine Wegwerf-Datenbank (rund 10 Minuten, bricht nach 20 ab) |
-| `make lint` | staticcheck, deadcode, ungenutzte CSS-Klassen, Links und Namen im Wiki, deutscher Text außerhalb von `web/templates/`, Schichten und Längen, Lizenztexte |
+| `make lint` | staticcheck, deadcode, ungenutzte CSS-Klassen, Links und Namen im Wiki, deutscher Text außerhalb von `web/templates/`, Schichten und Längen, Lizenztexte, Prüfsummen der Basis-Images und Actions |
 | `make vulncheck` | bekannte Schwachstellen in Abhängigkeiten und Standardbibliothek (govulncheck, braucht Internet) |
-| `scripts/publish_test.go` | Skripte, die ein Release veröffentlichen: gegen Wegwerf-Repositorys und ein nachgebautes Container-Programm, ohne Netz, siehe [Quellcode veröffentlichen](quellcode-veroeffentlichen.md) |
+| `scripts/publish_test.go`, `scripts/check_published_test.go` | Skripte, die ein Release veröffentlichen: gegen Wegwerf-Repositorys und ein nachgebautes Container-Programm, ohne Netz, siehe [Quellcode veröffentlichen](quellcode-veroeffentlichen.md) |
 | `scripts/schema-fingerprint.sql` | Schemas zweier Datenbanken vergleichen, siehe [Datenbank](datenbank.md#schema-fingerabdruck) |
 
 Vor jedem Abschluss: `gofmt -l .`, `go vet ./...`, `go vet -tags e2e ./...`, `go test ./...`,
@@ -81,6 +81,10 @@ dass das Löschen von vorn begonnen hat.
 `deletedAfterCommit` und `deletedBeforeRead` löschen den Datensatz erst nach dem Speichern: Der Store muss ihn trotzdem liefern, eine
 Seite, die ihn für die Antwort neu lädt, muss 404 melden. Welche Reihenfolge gilt: [Sperren und Reihenfolge](datenbank.md#sperren-und-reihenfolge).
 
+**Plätze zum Hashen:** `auth.HoldPasswordChecks` belegt alle, `waitForPasswordChecks` wartet, bis genau so viele Anfragen anstehen, wie der Test erwartet, und nennt ihre Reihen (Anschluss, Netz, Konto).
+Damit prüft `test/e2e/password_lines_test.go` für jeden Weg zu einem Passwort, in welcher Reihe er wartet. Wer dann wann drankommt, prüfen die Unit-Tests in `internal/auth/password_limiter_test.go`
+ohne Rechenarbeit: ein gehaltener Platz, Ankunft in fester Reihenfolge, dann einzeln freigeben.
+
 **Routen-Matrix:** Der Bereich `test/e2e/route_matrix_test.go` ruft **jede** registrierte Route auf. `internal/server` merkt sich
 dafür beim Registrieren jedes Muster (`routes.go`, `App.RoutePatterns`). Geprüft wird:
 
@@ -117,6 +121,29 @@ ruft der Test direkt auf (`App.RunNotificationTasks`, `App.SynchronizeDiscordMem
 `discordtest.Server.FailMemberChanges` je Mitglied und Rolle. So zeigt ein Test, dass alles Übrige trotzdem abgeglichen wird
 (`test/e2e/keycloak_refused_account_test.go`, `test/e2e/discord_failing_member_test.go`). Der Fake von Keycloak lehnt Namen mit denselben Zeichen ab wie Keycloak 26.8.1
 und antwortet auf einen Namen und ein zu kurzes Passwort mit denselben Feldern (nachgemessen mit 26.0.0 und 26.8.1; `test/e2e/keycloak_refusals_test.go`).
+
+**Codes aus Keycloak:** Der Fake nimmt mit `SetUpCode` Einmal-Codes für ein Konto an und lässt jeden genau einmal gelten, gemessen an Keycloak 26.8.1. `SetAsksCodeOnlyInBrowser` und `SetMethodsClaim` stellen
+Ablauf und Claim `amr` um, `LoginCodes` nennt den Code jeder Anmeldung und `FailedLogins` die dort gezählten Fehlversuche. Damit prüft `test/e2e/keycloak_code_test.go` je Fall, wie oft gefragt wurde und
+was es dort kostet.
+
+**Eigene Codes** (`test/e2e/second_factor_*_test.go`): Kein Test wartet auf den nächsten Code. `codeOwner` rechnet ihn mit `internal/totp` aus dem Schlüssel der Seite, und `freshCode` setzt vorher `last_used_step` zurück. Verknüpfte
+Konten prüft `second_factor_keycloak_test.go` im Bereich „Keycloak“. Bei gleichzeitigen Änderungen hält der Test das Konto mit `FOR NO KEY UPDATE`: Darauf wartet kein Fremdschlüssel, also nur, wer das Konto wirklich selbst sperrt. Am Ende
+sucht der Bereich alle Schlüssel, Ersatzcodes und Codes, die er gesehen hat, im Log.
+
+**Anmelden mit eigenem Code** (`test/e2e/second_factor_login_*_test.go`): `giveCode` richtet einen Code direkt in der Datenbank ein, auch wo die Seite es nicht zuließe. `logIn` schickt Adresse, Passwort und Code in einer Anfrage und liefert Status, gezeigte Seite (`loginPage`), Zahl der Hashes (`countHashes`) und **alles, was sich am Konto
+geändert hat** (`changesSince`), `logInThere` dazu, was Keycloak bekam und zählte. So fällt auch auf, wenn vor dem Code schon etwas geschehen ist. `countedFailures` und `countedCodes` messen, wie viele Versuche an den beiden Grenzen gezählt haben.
+Den Weg über beide Seiten, das verschlüsselte Feld und was sich dazwischen ändern kann, prüft `second_factor_login_step_test.go` (`logInBySteps`).
+Wann ein Code als von Keycloak geprüft gilt, prüft `second_factor_login_proof_test.go`; `methodQuestions` zählt dabei die Nachfragen, was dort eingerichtet ist.
+
+**Passwortmanager und Code-Felder:** Ob ein Passwortmanager ein Feld erkennt, sieht kein Integrationstest. `web/code_fields_test.go` hält nur fest, was ein Versuch mit Firefox 162 und der echten Erweiterung von Bitwarden (2026.11.3) gezeigt hat:
+In Firefox ist `input.autocomplete` für `one-time-code` leer, und Bitwarden liest genau das. Es erkennt das Feld dort nur an bekannten Namen, zum Beispiel in `id`, `name`, `class` oder der Beschriftung. Ändert sich eine Seite mit Code-Feld, wiederhole den Versuch:
+Firefox mit leerem Profil über `geckodriver`, die Erweiterung, ein Wegwerf-Vaultwarden mit TLS und einem Eintrag samt Schlüssel, dazu eine schlichte Seite mit `name="totp"` als Gegenprobe. Erst wenn Bitwarden dort den Code anbietet, sagt
+der Versuch etwas aus. Scroll das Feld vor dem Klick in die Mitte, denn Scrollen schließt den Vorschlag. Andere Passwortmanager sind nicht geprüft.
+
+**Pflicht zum zweiten Faktor** (`test/e2e/second_factor_required*_test.go`, `second_factor_requirement_page_test.go`): `requirementSwitch` stellt die Schalter über die Seite und nach jedem Testteil wieder aus, auch nach `t.Fatal`, denn spätere Bereiche brauchen
+Admin und Verwaltung ohne Code. `testRequiredRoutes` nimmt alle Routen aus der Routen-Matrix und ruft sie je Schalter auf: ohne Beleg, nur mit den Zugangsrechten, als Teilnehmer, ohne Anmeldung und mit Beleg. Als Administrator mit Beleg ruft es nur `GET` auf, denn ein leeres
+Formular würde Einstellungen leeren; dass Schreiben dann geht, prüft `testRequirementRule`. Konten mit Codes aus Keycloak und die Zahlen prüft `testRequiredWithKeycloak` im Bereich „Keycloak“: Je Zustand kommt ein Konto dazu, und der Test misst, welche Zahl sich dadurch ändert. Die Reihenfolge der Prüfungen im Wächter steht als Unit-Test in
+`internal/auth/guard_second_factor_test.go`.
 
 **Fake-PayPal:** Auch PayPal wird nie echt angesprochen. `internal/paypal/paypaltest` ist ein Fake im Prozess
 (`httptest`) mit den Teilen der REST-API, die Respawn nutzt – Token (Basic Auth), Orders v2 (anlegen, lesen,
@@ -201,6 +228,8 @@ Auch die Doku-Screenshots nutzen die Fakes: `scripts/docs-screenshots/server` st
   allem, was im Programm steckt: gelinkte Go-Module, Go selbst, htmx und die Schrift Archivo. Die Lizenzen verlangen, dass
   ihr Text mitgeliefert wird. Nach einer neuen, aktualisierten oder entfernten Abhängigkeit schreibt `make licenses` die Datei
   neu. Ein Modul ohne Lizenztext ist ein Fehler. Ob die Lizenz zur AGPL-3.0 passt, prüft das Programm nicht.
+- **`scripts/check-pins`** (`go run ./scripts/check-pins`) – jedes Basis-Image im `Dockerfile` hat einen Digest, jede Action in den Workflows einen vollen Commit
+  und ihre Version als Kommentar. Ob sie noch aktuell sind, prüft es nicht, das übernimmt `make pins` vor jedem Release ([Feste Prüfsummen](container-image.md#feste-prüfsummen)).
 
 Dazu gehört der Unit-Test `TestMessageKeys` (`internal/messages`): Jeder Schlüssel, den der Go-Code mit
 `messages.Text`/`TextWith` nutzt, steht als String-Literal im Code und ist in

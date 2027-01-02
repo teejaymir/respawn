@@ -1,0 +1,43 @@
+{{/* GET /admin/settings/second-factor – which areas ask for a second factor, and how many have one. Data: secondfactor.requirementPageData */}}
+{{define "content"}}
+<div class="admin">
+  {{template "admin_nav" .}}
+  <section class="admin__main">
+    {{with .Data}}
+    <header class="admin__header">
+      <h1 class="page-title">Zwei-Faktor-Anmeldung</h1>
+    </header>
+
+    {{if .IsWithoutEffect}}
+    <p class="alert alert--error" role="alert">
+      Die Pflicht ist eingeschaltet, gilt aber gerade nicht: Die Umgebungsvariable <code>APP_SECRET_KEY</code> ist nicht gesetzt, und ohne sie kann niemand einen Code einrichten.
+      Die Bereiche sind deshalb auch ohne zweiten Faktor offen. Trag den Schlüssel wieder in die <code>.env</code> ein, und zwar denselben wie vorher, und erzeuge den Container neu.
+    </p>
+    {{else if not .HasSecretKey}}
+    <p class="alert alert--info" role="status">
+      Die Umgebungsvariable <code>APP_SECRET_KEY</code> ist nicht gesetzt. Ohne sie kann niemand einen Code einrichten, und die Pflicht lässt sich nicht einschalten. Wie du sie setzt, steht im Wiki
+      unter „Konfiguration“.
+    </p>
+    {{end}}
+
+    <p>Wer in Admin oder Verwaltung darf, kann sein Konto unter „Mein Konto“ mit einem Code aus einer App schützen. Hier machst du das zur Pflicht. Ein Code aus der gemeinsamen Anmeldung (Keycloak)
+      zählt auch, wenn sie Respawn sagt, dass sie ihn geprüft hat.</p>
+
+    {{template "second_factor_requirement_form" .}}
+
+    {{/* Loaded separately (Keycloak may be slow); without HTMX the link renders the whole page with the numbers */}}
+    <section class="stack" aria-labelledby="second-factor-accounts-title">
+      <h2 id="second-factor-accounts-title">Haben alle einen Code?</h2>
+      {{if .IsImpersonating}}
+      <p class="alert alert--info">Während einer Übernahme zeigt Respawn nicht, wie viele einen Code haben.</p>
+      {{else if .Accounts}}{{template "second_factor_accounts" .Accounts}}
+      {{else}}
+      <div id="second-factor-accounts" hx-get="/admin/settings/second-factor/accounts" hx-trigger="load" hx-swap="outerHTML">
+        <p class="text-muted">Die Zahlen werden geladen … <a href="/admin/settings/second-factor/accounts">Zahlen laden</a></p>
+      </div>
+      {{end}}
+    </section>
+    {{end}}
+  </section>
+</div>
+{{end}}

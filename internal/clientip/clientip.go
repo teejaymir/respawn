@@ -4,8 +4,9 @@
 // is only in the X-Forwarded-For header. That header can be forged by anyone, so
 // it is evaluated only for requests coming from the proxies the operator named in
 // APP_TRUSTED_PROXIES (config.Config.TrustedProxies). The result is stored in the
-// request context and read with From by the login lockout (internal/account),
-// the session list (internal/auth) and the request log (internal/server).
+// request context and read with From by the limits per network (such as the login lockout in internal/account),
+// the session list (internal/auth) and the request log (internal/server), and with FromContext by the order of the password
+// checks (internal/auth).
 // The package is a leaf (standard library only) so that auth and web can both use it.
 package clientip
 
@@ -35,10 +36,17 @@ func Middleware(trustedProxies []netip.Prefix) func(http.Handler) http.Handler {
 	}
 }
 
+// FromContext returns the client IP stored by Middleware, "" for work that belongs to no request. For code that has only the context
+// of the request; whoever has the request uses From.
+func FromContext(ctx context.Context) string {
+	clientAddress, _ := ctx.Value(contextKey{}).(string)
+	return clientAddress
+}
+
 // From returns the client IP stored by Middleware. Without the middleware
 // (e.g. in unit tests) it is the host part of r.RemoteAddr.
 func From(r *http.Request) string {
-	if clientAddress, isStored := r.Context().Value(contextKey{}).(string); isStored {
+	if clientAddress := FromContext(r.Context()); clientAddress != "" {
 		return clientAddress
 	}
 	return remoteHost(r)
@@ -48,7 +56,7 @@ func From(r *http.Request) string {
 func determine(r *http.Request, trustedProxies []netip.Prefix) string {
 	remote := remoteHost(r)
 	remoteAddress, err := netip.ParseAddr(remote)
-	if err != nil || !isTrusted(remoteAddress, trustedProxies) {
+	if err != nil || !IsTrusted(remoteAddress, trustedProxies) {
 		return remote
 	}
 
@@ -68,7 +76,7 @@ func determine(r *http.Request, trustedProxies []netip.Prefix) string {
 			// Garbage in the header: trust nothing from it.
 			return remote
 		}
-		if isTrusted(address, trustedProxies) {
+		if IsTrusted(address, trustedProxies) {
 			continue
 		}
 		return address.String()
@@ -76,8 +84,9 @@ func determine(r *http.Request, trustedProxies []netip.Prefix) string {
 	return remote
 }
 
-// isTrusted reports whether address lies inside one of the trusted prefixes.
-func isTrusted(address netip.Addr, trustedProxies []netip.Prefix) bool {
+// IsTrusted reports whether address lies inside one of the trusted prefixes. Also used by internal/security, which warns when
+// visitors arrive from such an address.
+func IsTrusted(address netip.Addr, trustedProxies []netip.Prefix) bool {
 	address = address.Unmap()
 	for _, prefix := range trustedProxies {
 		if prefix.Contains(address) {

@@ -109,15 +109,15 @@ func (s *Service) IsEnabled() bool {
 	return s.Current().IsUsable()
 }
 
-// RequiresRegistrationConfirmation reports whether new self-registered accounts must
-// confirm their address before logging in: the switch under Admin → E-Mail, only while the
-// mail server is enabled (otherwise nobody could ever log in). Nil-safe.
-func (s *Service) RequiresRegistrationConfirmation() bool {
+// RequiresConfirmedAddresses reports whether the addresses people enter themselves only count after they were
+// confirmed, at the registration and under Mein Konto: the switch under Admin → E-Mail, only while the mail server is
+// enabled (otherwise no link would ever arrive). Nil-safe.
+func (s *Service) RequiresConfirmedAddresses() bool {
 	if s == nil {
 		return false
 	}
 	settings := s.Current()
-	return settings.IsUsable() && settings.RequiresRegistrationConfirmation
+	return settings.IsUsable() && settings.RequiresConfirmedAddresses
 }
 
 // HasSecretKey reports whether APP_SECRET_KEY is configured (needed to store a password).
@@ -184,7 +184,7 @@ func (s *Service) Update(ctx context.Context, input SettingsInput) (before, afte
 		IsEnabled: input.IsEnabled, Host: input.Host, Port: port, Encryption: input.Encryption,
 		Username: input.Username, Password: password, FromAddress: input.FromAddress,
 		FromName: input.FromName, ReplyToAddress: input.ReplyToAddress,
-		RequiresRegistrationConfirmation: input.RequiresRegistrationConfirmation,
+		RequiresConfirmedAddresses: input.RequiresConfirmedAddresses,
 	}
 
 	// 3. Switched on now: move the baseline of the notification core first
@@ -236,7 +236,7 @@ func changedFields(before, after Settings) []string {
 		{"from_address", before.FromAddress != after.FromAddress},
 		{"from_name", before.FromName != after.FromName},
 		{"reply_to_address", before.ReplyToAddress != after.ReplyToAddress},
-		{"requires_registration_confirmation", before.RequiresRegistrationConfirmation != after.RequiresRegistrationConfirmation},
+		{"requires_confirmed_addresses", before.RequiresConfirmedAddresses != after.RequiresConfirmedAddresses},
 	}
 	var fieldNames []string
 	for _, comparison := range comparisons {

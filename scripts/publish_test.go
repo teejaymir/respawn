@@ -1,6 +1,7 @@
 // Package scripts holds the tests of the shell scripts that publish a release: container-image.sh,
-// publish-source.sh, check-release-tag.sh and check-private-data.sh. What they push is public for good, so their limits are
-// checked against throwaway repositories and a fake container program. Needs git and bash.
+// publish-source.sh, check-release-tag.sh, newer-release.sh and check-private-data.sh, and of check-published.sh, which compares it afterwards. What
+// they push is public for good, so their limits are checked against throwaway repositories and a fake container program. Needs git
+// and bash.
 package scripts
 
 import (
@@ -68,9 +69,10 @@ func (r repository) commit(name, content, message string) {
 	r.git("commit", "-q", "-m", message)
 }
 
-// release sets an annotated tag on the current commit, as in Gitea, and moves origin/main there.
+// release presets the version in the example settings, sets an annotated tag on that commit, as in Gitea, and moves origin/main there.
 func (r repository) release(tag string) {
 	r.t.Helper()
+	r.commit("deploy/.env.example", "# RESPAWN_VERSION=latest\nRESPAWN_VERSION="+strings.TrimPrefix(tag, "v")+"\n", "prepare "+tag)
 	r.git("tag", "-a", tag, "-m", "Release "+tag)
 	r.git("update-ref", "refs/remotes/origin/main", "HEAD")
 }
@@ -705,6 +707,81 @@ func TestContainerImage(t *testing.T) {
 				t.Errorf("a token is in the output:\n%s", output)
 			}
 		})
+	}
+}
+
+// TestContainerImageLatest checks that :latest stays on the highest version when the run of an older tag is repeated. Only a tag that
+// may be published counts as higher.
+func TestContainerImageLatest(t *testing.T) {
+	const own, hub = homelabHost + "/teeja/respawn", "docker.io/someone/respawn"
+	private := newRepository(t)
+	private.release("v0.9.0")
+	private.release("v0.10.0")
+	private.commit("main.go", "package main // develop", "unreleased")
+	private.git("tag", "-a", "v0.11.0", "-m", "not on main")
+	private.git("tag", "-a", "v1.0.0-rc1", "-m", "no version")
+
+	for _, testCase := range []struct {
+		name, tag   string
+		environment []string
+		build       string
+	}{
+		{"highest version", "v0.10.0", nil, own + ":0.10.0 " + own + ":latest " + hub + ":0.10.0 " + hub + ":latest"},
+		{"older version", "v0.9.0", nil, own + ":0.9.0 " + hub + ":0.9.0"},
+		{"older version without Docker Hub", "v0.9.0", []string{"DOCKERHUB_IMAGE="}, own + ":0.9.0"},
+	} {
+		succeeded, calls, output := private.buildImage("refs/tags/"+testCase.tag, "", testCase.environment...)
+		if !succeeded || calls[0] != "build "+testCase.build {
+			t.Errorf("%s: succeeded = %v, calls %q, want a build of %q\n%s", testCase.name, succeeded, calls, testCase.build, output)
+		}
+		if hasLatest := strings.Contains(strings.Join(calls, "\n"), "push "+own+":latest"); hasLatest != strings.Contains(testCase.build, ":latest") {
+			t.Errorf("%s: pushed :latest = %v", testCase.name, hasLatest)
+		}
+		if strings.Contains(output, "error:") {
+			t.Errorf("%s: the search for the highest version prints errors:\n%s", testCase.name, output)
+		}
+	}
+}
+
+// TestNewerReleaseFails checks that a failed search is an error. As an empty answer it would move :latest.
+func TestNewerReleaseFails(t *testing.T) {
+	noRepository := repository{t, t.TempDir()}
+	succeeded, output := noRepository.runScript("newer-release.sh", []string{"v0.9.0"})
+	expectRefused(t, "outside a repository", succeeded, output, "not a git repository")
+	succeeded, output = newRepository(t).runScript("newer-release.sh", []string{"0.9.0"})
+	expectRefused(t, "version without v", succeeded, output, "usage:")
+	if succeeded, output := newRepository(t).runScript("newer-release.sh", []string{"v0.9.0"}); !succeeded || output != "" {
+		t.Errorf("without any tag: succeeded = %v, output %q", succeeded, output)
+	}
+}
+
+// TestCheckReleaseTag checks that a tag is refused when the example settings name another version: with them somebody would install
+// that one, with all its known gaps.
+func TestCheckReleaseTag(t *testing.T) {
+	for _, testCase := range []struct{ name, settings, reason string }{
+		{"right version", "# RESPAWN_VERSION=0.7.0\nRESPAWN_VERSION=0.8.0\nAPP_PORT=8080\n", ""},
+		{"older version", "RESPAWN_VERSION=0.7.0\n", "installs RESPAWN_VERSION=0.7.0"},
+		{"longer version", "RESPAWN_VERSION=0.8.01\n", "installs RESPAWN_VERSION=0.8.01"},
+		{"latest", "RESPAWN_VERSION=latest\n", "installs RESPAWN_VERSION=latest"},
+		{"empty", "RESPAWN_VERSION=\n", "installs RESPAWN_VERSION="},
+		{"set twice", "RESPAWN_VERSION=0.8.0\nRESPAWN_VERSION=0.7.0\n", "must set RESPAWN_VERSION once"},
+		{"only in a comment", "# RESPAWN_VERSION=0.8.0\n", "must set RESPAWN_VERSION once"},
+		{"no file", "", "contains no deploy/.env.example"},
+	} {
+		private := newRepository(t)
+		if testCase.settings != "" {
+			private.commit("deploy/.env.example", testCase.settings, "settings")
+		}
+		private.git("tag", "-a", "v0.8.0", "-m", "Release 0.8.0")
+		private.git("update-ref", "refs/remotes/origin/main", "HEAD")
+		succeeded, output := private.runScript("check-release-tag.sh", []string{"refs/tags/v0.8.0"})
+		if testCase.reason == "" {
+			if !succeeded {
+				t.Errorf("%s was refused:\n%s", testCase.name, output)
+			}
+			continue
+		}
+		expectRefused(t, testCase.name, succeeded, output, testCase.reason)
 	}
 }
 

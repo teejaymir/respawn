@@ -189,24 +189,3 @@
 .check-in-person__form-title {
   font-size: var(--text-base);
 }
-
-/* ---------- Confirmation dialog ---------- */
-
-/* The reset removes all margins; margin: auto centres the modal dialog again */
-.check-in-confirm {
-  margin: auto;
-  width: min(28rem, 100% - 2 * var(--space-4));
-  padding: var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-
-.check-in-confirm::backdrop {
-  background: var(--color-overlay-soft);
-}
-
-.check-in-confirm p {
-  margin-block-end: var(--space-4);
-}

@@ -1,8 +1,8 @@
 {{/* GET /management/check-in/{id} – the check-in desk, full screen (PageData.IsFullScreen: no
    banner, header or footer, and no side menu). Data: events.checkInDesk. app.js moves the focus
    (autofocus marks come from the server), catches a card scan outside the search field, closes
-   the person panel, switches full screen and asks the hx-confirm questions in the dialog below –
-   the browser's own dialog would leave full screen. */}}
+   the person panel, switches full screen and asks the hx-confirm questions in the dialog below
+   (confirm_dialog) – the browser's own dialog would leave full screen. */}}
 {{define "content"}}
 {{with .Data}}
 <div class="check-in-desk" data-check-in-desk>
@@ -50,16 +50,7 @@
   {{/* What "Schließen" puts back into the panel */}}
   <template data-check-in-empty>{{template "check_in_person_empty"}}</template>
 
-  <dialog class="check-in-confirm" data-confirm-dialog aria-labelledby="check-in-confirm-question">
-    <form method="dialog">
-      <p id="check-in-confirm-question" data-confirm-question></p>
-      <div class="form__actions">
-        {{/* Focused first: an Enter that was not meant for the question (a card scan) cancels */}}
-        <button class="btn btn--ghost" type="submit" value="cancel" autofocus>Abbrechen</button>
-        <button class="btn btn--primary" type="submit" value="confirm">Bestätigen</button>
-      </div>
-    </form>
-  </dialog>
+  {{template "confirm_dialog"}}
 </div>
 {{end}}
 {{end}}

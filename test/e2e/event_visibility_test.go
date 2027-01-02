@@ -52,13 +52,13 @@ func (s *suite) testEventVisibility(t *testing.T) {
 	formURL := "/management/events/new"
 	s.check(t, "Formular bietet die Rolle an (nur escaped)", "1|1|0", has(orga.get(t, formURL).Body, `name="is_restricted"`)+"|"+
 		has(orga.get(t, formURL).Body, escapedRoleName)+"|"+has(orga.get(t, formURL).Body, rawRoleName))
-	unknownRole := orga.postHTMX(t, "/management/events", curlForm(t,
-		"name=Sichtfehler&"+periodFields+eventFields+"&is_restricted=1&visible_role_ids=999999"))
+	unknownRole := orga.postHTMX(t, "/management/events", withEntryFee(curlForm(t,
+		"name=Sichtfehler&"+periodFields+eventFields+"&is_restricted=1&visible_role_ids=999999")))
 	s.check(t, "Unbekannte Rolle → Feldfehler, nichts angelegt", "200|1|0", unknownRole.code()+"|"+
 		has(unknownRole.Body, "Eine der gewählten Rollen gibt es nicht mehr")+"|"+
 		s.queryText(t, "SELECT count(*) FROM events WHERE name='Sichtfehler'"))
-	s.check(t, "Unlesbare Rolle → Feldfehler", "1", has(orga.postHTMX(t, "/management/events", curlForm(t,
-		"name=Sichtfehler&"+periodFields+eventFields+"&is_restricted=1&visible_role_ids=abc")).Body, "Eine der gewählten Rollen gibt es nicht mehr"))
+	s.check(t, "Unlesbare Rolle → Feldfehler", "1", has(orga.postHTMX(t, "/management/events", withEntryFee(curlForm(t,
+		"name=Sichtfehler&"+periodFields+eventFields+"&is_restricted=1&visible_role_ids=abc"))).Body, "Eine der gewählten Rollen gibt es nicht mehr"))
 
 	eventID := s.createEvent(t, rawName, eventFields+"&is_restricted=1&visible_role_ids="+circleRoleID)
 	requireID(t, "eingeschränktes Event", eventID)

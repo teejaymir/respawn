@@ -10,6 +10,7 @@ pflegst die Anmelderegeln und verwaltest die Teilnehmerliste. Dafür brauchst du
 - [Sichtbarkeit: nur für bestimmte Rollen](#sichtbarkeit-nur-für-bestimmte-rollen)
 - [Die Seite eines Events im Admin](#die-seite-eines-events-im-admin)
 - [Teilnehmerliste](#teilnehmerliste)
+- [Mit oder ohne Eintritt](#mit-oder-ohne-eintritt)
 - [Status: angemeldet, bezahlt, Orga](#status-angemeldet-bezahlt-orga)
 - [Personen anmelden und entfernen](#personen-anmelden-und-entfernen)
 - [Platzvergabe](#platzvergabe)
@@ -27,8 +28,9 @@ pflegst die Anmelderegeln und verwaltest die Teilnehmerliste. Dafür brauchst du
 |---|---|
 | **Name** | z. B. „Respawn 2027“ |
 | **Beginn** / **Ende** | Datum und Uhrzeit (Ortszeit des Servers) |
-| **Max. Teilnehmer** | 1–10000; nur **bezahlte** Anmeldungen belegen einen Platz |
-| **Eintritt in €** *(optional)* | 0–1000 €, z. B. `25` oder `12,50`; leer oder 0 = Eintritt frei. Mit eingerichtetem PayPal zahlen Angemeldete online und gelten danach als bezahlt ([PayPal](paypal.md#eintritt-im-event)) |
+| **Max. Teilnehmer** | 1–10000. Kostet das Event Eintritt, belegen nur **bezahlte** Anmeldungen einen Platz, sonst jede (außer Orga) |
+| **Eintritt** | **Kostet Eintritt** oder **Eintritt frei**, siehe [Mit oder ohne Eintritt](#mit-oder-ohne-eintritt) |
+| **Eintritt in €** | nur bei **Kostet Eintritt**: 0,01 bis 1000 €, z. B. `25` oder `12,50`. Mit eingerichtetem PayPal zahlen Angemeldete online und gelten danach als bezahlt ([PayPal](paypal.md#eintritt-im-event)) |
 | **Mindestalter** | 0 = keins; maßgeblich ist das Alter **zu Beginn des Events** |
 | **Anmeldung ab** *(optional)* | ab wann sich Nutzer selbst anmelden können; leer = sofort |
 | **Nur für bestimmte Rollen sichtbar** | Ohne Haken ist das Event öffentlich. Mit Haken wählst du die Rollen darunter, siehe [Sichtbarkeit](#sichtbarkeit-nur-für-bestimmte-rollen) |
@@ -36,7 +38,7 @@ pflegst die Anmelderegeln und verwaltest die Teilnehmerliste. Dafür brauchst du
 | **Orga darf an Turnieren teilnehmen** | Ausschalten entfernt die Orga aus Turnieren in der Anmeldephase (Tokens werden erstattet) |
 | **Location** *(optional)* | wo das Event stattfindet (siehe [Locations](locations.md)) |
 | **Sitzplan** *(optional)* | einer der Sitzpläne der gewählten Location |
-| **Platzwahl ab** *(optional)* | ab wann bezahlte Teilnehmer ihren Platz im Sitzplan selbst wählen; leer = keine Platzwahl, nur die Orga vergibt Plätze. Geht nur mit Sitzplan und muss vor dem Ende des Events liegen |
+| **Platzwahl ab** *(optional)* | ab wann bezahlte Teilnehmer (bei freiem Eintritt alle Angemeldeten) ihren Platz im Sitzplan selbst wählen; leer = keine Platzwahl, nur die Orga vergibt Plätze. Geht nur mit Sitzplan und muss vor dem Ende des Events liegen |
 | **Platzwahl bis** *(optional)* | danach stehen die Plätze fest; leer = bis zum Ende des Events. Nur zusammen mit „Platzwahl ab“, danach und höchstens bis zum Event-Ende |
 
 3. Speichere das Formular.
@@ -96,7 +98,7 @@ Ein Klick auf ein Event in der Liste öffnet seine Admin-Seite.
 
 ![Admin-Seite eines Events mit Eckdaten, Teamplanung und Turnieren](../bilder/admin-event.png)
 
-Oben stehen die Eckdaten: **Zeitraum**, **Status**, **Plätze** (z. B. „8 / 30 bezahlt“, bei vollem
+Oben stehen die Eckdaten: **Zeitraum**, **Status**, **Plätze** (z. B. „8 / 30 bezahlt“, ohne Eintritt „8 / 30 belegt“, bei vollem
 Event „ausgebucht“), **Eintritt**, **Mindestalter**, **Anmeldung ab**, **Sichtbar für**, **Turnier-Tokens**, **Orga in Turnieren**,
 **Location** (mit Adresse und, falls angegeben, Website), **Sitzplan** und – mit Sitzplan – **Platzwahl** (ab/bis oder „aus“). Geändert wird nur über **Bearbeiten**;
 **Auf der Seite ansehen** öffnet die öffentliche Event-Seite.
@@ -121,14 +123,55 @@ anderen Zahler mit dem Zusatz **· von <Nickname>**; mit dem
 Recht „PayPal-Zahlungen erstatten“ steht in der Zeile der Knopf **Erstatten**
 ([PayPal](paypal.md#erstatten)).
 
+## Mit oder ohne Eintritt
+
+Im Formular wählst du **Kostet Eintritt** oder **Eintritt frei**. Davon hängt ab, was der Status einer Anmeldung erlaubt:
+
+![Formular eines Events mit der Auswahl „Kostet Eintritt“ und dem Betrag](../bilder/admin-event-eintritt.png)
+
+| Status | Event mit Eintritt | Event ohne Eintritt |
+|---|---|---|
+| **angemeldet** | belegt keinen Platz, wählt keinen Sitzplatz, spielt in keinem Turnier mit | belegt einen Platz, wählt einen Sitzplatz, spielt in Turnieren mit |
+| **bezahlt** | belegt einen Platz, wählt einen Sitzplatz, spielt in Turnieren mit | genauso, der Status ist hier aber nicht nötig |
+| **Orga** | belegt keinen Platz, den Sitzplatz vergibt die Orga, Turniere nur mit **Orga darf an Turnieren teilnehmen** | genauso |
+
+**Volles Event ohne Eintritt:** Sind so viele angemeldet, wie **Max. Teilnehmer** erlaubt, kann sich niemand mehr selbst anmelden. Auf der
+Event-Karte steht dann „Ausgebucht – im Moment ist kein Platz frei.“ Meldet sich jemand ab, kann sich anmelden, wer zuerst kommt; eine
+Warteliste gibt es nicht. Orga und Kasse dürfen weiter anmelden und sehen eine Warnung.
+
+**Von „Eintritt frei“ auf „Kostet Eintritt“ umstellen** nimmt allen mit Status **angemeldet** beim Speichern ihren Sitzplatz und ihre Turniere in
+der Anmeldephase (Tokens erstattet). Ist die Person Kapitän, löst sich ihr Team auf, auch für Mitglieder, die bezahlt haben oder zur Orga gehören.
+Läuft das Event schon, trifft es auch Eingecheckte; ihr Check-in bleibt. Das Formular warnt vorher, die Meldung danach nennt die Zahlen, zum Beispiel
+„3 Sitzplätze freigegeben, 4 Turnier-Einträge entfernt (Tokens erstattet).“ Wer seinen Sitzplatz verliert, bekommt eine Nachricht mit dem Grund
+([E-Mail](e-mail.md#welche-mails-respawn-verschickt), [Push](push.md#welche-nachrichten-respawn-schickt)). Wer nur aus einem Turnier fällt, bekommt keine, sag es diesen Leuten selbst.
+
+So geht es danach weiter:
+
+1. Wer dir den Eintritt schon gegeben hat, bekommt in der Teilnehmerliste von Hand den Status **bezahlt**. Vorher geht das nicht: Solange das Event frei ist,
+   steht „bezahlt“ dort nicht zur Auswahl.
+2. Alle anderen zahlen per PayPal oder bar. Ist PayPal eingerichtet, erscheint der Knopf dafür sofort auf der Event-Karte. Wer schon **eingecheckt** ist und bar zahlt, bekommt den Status
+   **bezahlt** von dir in der Teilnehmerliste: Die Kasse zeigt bei dieser Person nur noch **Rückgängig**, sie weist nicht darauf hin, dass noch Geld fehlt. Ohne das Recht **Events verwalten** geht es
+   an der Kasse mit **Rückgängig**, **Bezahlt**, **Einchecken**.
+3. Mit dem Status **bezahlt** wählen die Leute Sitzplatz und Turniere neu, solange Platzwahl und Anmeldephase offen sind. Ihr alter Sitzplatz kann inzwischen vergeben sein. Ist die Platzwahl
+   vorbei, vergibst du den Platz. Ist die Startzeit eines Turniers vorbei, trägst nur noch du Leute ein. Ist es schon ausgelost, geht auch das nicht mehr: Dann
+   kommt jemand nur noch in ein bestehendes Team, als Ersatz oder wo jemand fehlt ([Turnierablauf](turnierablauf.md)).
+
+Stellst du wieder auf **Eintritt frei** zurück, kommen Sitzplätze und Turniere nicht von selbst wieder.
+
+**Von „Kostet Eintritt“ auf „Eintritt frei“ umstellen** nimmt niemandem etwas weg. Alle Angemeldeten dürfen sofort einen Sitzplatz wählen und mitspielen. Sind mehr Leute
+angemeldet, als Plätze da sind, sagt es die Meldung; es bleiben trotzdem alle angemeldet. Dieselbe Meldung kommt, wenn du bei einem freien Event **Max. Teilnehmer** unter die Zahl der Angemeldeten senkst. Läuft die Platzwahl schon, geht keine Nachricht darüber hinaus. Geld, das schon
+bezahlt wurde, erstattet Respawn nicht von selbst, siehe [PayPal](paypal.md#eintritt-nachträglich-abschaffen).
+
+**Ist das Event vorbei,** ändert das Umstellen nichts an Sitzplätzen und Turnieren.
+
 ## Status: angemeldet, bezahlt, Orga
 
 Jede Anmeldung hat einen von drei Status:
 
 | Status | Bedeutung |
 |---|---|
-| **angemeldet** | hat sich angemeldet, aber noch nicht bezahlt – belegt keinen Platz |
-| **bezahlt** | belegt einen Platz; kann sich nicht mehr selbst abmelden. Setzt Respawn nach einer PayPal-Zahlung selbst (auch wenn jemand anderes für die Person bezahlt hat), sonst die Orga von Hand (bar, Überweisung …) |
+| **angemeldet** | hat sich angemeldet. Kostet das Event Eintritt, fehlt noch die Zahlung, und die Person belegt keinen Platz. Bei einem Event ohne Eintritt genügt dieser Status für alles |
+| **bezahlt** | belegt einen Platz; kann sich nicht mehr selbst abmelden. Setzt Respawn nach einer PayPal-Zahlung selbst (auch wenn jemand anderes für die Person bezahlt hat), sonst die Orga von Hand (bar, Überweisung …). Bei einem Event ohne Eintritt steht er nicht zur Auswahl, außer die Person hat ihn schon |
 | **Orga** | gehört zum Team des Events (Teamplanung) |
 
 So änderst du den Status:
@@ -139,8 +182,9 @@ So änderst du den Status:
 Was beim Wechsel passiert:
 
 - **Plätze:** Nur „bezahlt“ zählt. Sind alle Plätze bezahlt, zeigt das Event „Ausgebucht“ –
-  anmelden geht trotzdem, nur bezahlen übersteigt dann das Limit („überbucht“).
-- **Turniere:** Mitspielen dürfen Bezahlte und – wenn das Event es erlaubt – die Orga. Wer diese
+  anmelden geht trotzdem, nur bezahlen übersteigt dann das Limit („überbucht“). Bei einem Event ohne Eintritt
+  zählt auch „angemeldet“, und ein volles nimmt keine eigenen Anmeldungen mehr an.
+- **Turniere:** Mitspielen dürfen Bezahlte (ohne Eintritt alle Angemeldeten) und – wenn das Event es erlaubt – die Orga. Wer diese
   Berechtigung verliert (anderer Status, abgemeldet, entfernt, oder „Orga darf an Turnieren
   teilnehmen“ wird ausgeschaltet), wird aus allen Turnieren des Events **in der Anmeldephase**
   ausgetragen und bekommt die Tokens zurück; war er Kapitän, wird sein Team aufgelöst (alle Mitglieder
@@ -148,10 +192,10 @@ Was beim Wechsel passiert:
   zurück oder setzt du das Turnier zurück, entfernt Respawn alle, die nicht mehr teilnehmen dürfen.
 - **Teamplanung:** Wer den Status **Orga** verliert (anderer Status, abgemeldet oder entfernt),
   verliert bei diesem Event seine angekreuzte Anwesenheit und alle Schicht-Einträge.
-- **Sitzplatz:** Einen Platz im Sitzplan haben nur **bezahlt** und **Orga**. Wer auf **angemeldet**
-  zurückfällt (von Hand oder durch eine Erstattung), abgemeldet oder entfernt wird, verliert seinen
-  Platz – der Hinweis „Platz A-12 freigegeben.“ steht dann in der Meldung. Ein Wechsel zwischen bezahlt
-  und Orga behält den Platz.
+- **Sitzplatz:** Kostet das Event Eintritt, haben nur **bezahlt** und **Orga** einen Platz im Sitzplan. Wer auf **angemeldet**
+  zurückfällt (von Hand oder durch eine Erstattung), verliert seinen Platz – der Hinweis „Platz A-12 freigegeben.“ steht dann
+  in der Meldung. Ein Wechsel zwischen bezahlt und Orga behält den Platz, ohne Eintritt jeder Wechsel. Wer abgemeldet oder
+  entfernt wird, verliert ihn immer.
 
 ## Personen anmelden und entfernen
 
@@ -161,7 +205,8 @@ Was beim Wechsel passiert:
 2. Wähle bei der gefundenen Person den Status und klicke auf **Anmelden**.
 
 Dabei gelten Mindestalter, Teilnehmerlimit und Anmeldebeginn **nicht** – du kannst also auch
-Minderjährige oder über das Limit hinaus anmelden. Bei Überbuchung erscheint eine Warnung. Gesperrte Konten
+Minderjährige oder über das Limit hinaus anmelden. Bei Überbuchung erscheint eine Warnung (ohne Eintritt zählt
+dafür jede Anmeldung außer Orga). Gesperrte Konten
 findet die Suche nicht, und sie lassen sich auch sonst nicht anmelden.
 
 **Entfernen:** Klicke in der Zeile der Person auf **Abmelden**. Die Anmeldung verschwindet samt
@@ -186,7 +231,7 @@ Die Platzvergabe gilt **immer** – auch vor, nach oder ganz ohne Platzwahl der 
   schaust du ihn nur an; Plätze wählst du auf einer eigenen Seite (**Zuweisen**, **Umsetzen**, **Platz sperren**).
   Gesperrt ist ein Platz, wenn die Orga ihn **für dieses Event** gesperrt hat oder der **Sitzplan** ihn sperrt
   (im [Editor](locations.md#plätze-sperren) gesetzt, gilt für alle laufenden und kommenden Events).
-- **Platz zuweisen:** In der Liste **Teilnehmer und Orga** (nur **bezahlt** oder **Orga** – Orga-Mitglieder
+- **Platz zuweisen:** In der Liste **Teilnehmer und Orga** (nur **bezahlt** oder **Orga**, ohne Eintritt alle Angemeldeten – Orga-Mitglieder
   bekommen ihren Platz nur hier) klickst du bei der Person auf **Zuweisen**, hat sie schon einen Platz, auf
   **Umsetzen**. Es öffnet sich eine Seite, die nur den Sitzplan zeigt („Platz für <Nickname> wählen“): Ihr
   jetziger Platz ist lila markiert, alle freien Plätze sind anklickbar – **ein Klick auf einen freien Platz
@@ -216,7 +261,7 @@ Die Platzvergabe gilt **immer** – auch vor, nach oder ganz ohne Platzwahl der 
   denn sie wird nur für dieses Event aufgehoben.
 
   ![Karte Gesperrte Plätze mit dem Knopf Platz sperren](../bilder/admin-event-platzvergabe-gesperrt.png)
-- **Teilnehmer und Orga:** alle mit Status bezahlt oder Orga, mit Suche (Nickname, Name, Clan) und Filter
+- **Teilnehmer und Orga:** alle mit Status bezahlt oder Orga, bei einem Event ohne Eintritt alle Angemeldeten, mit Suche (Nickname, Name, Clan) und Filter
   *mit Platz* / *ohne Platz*. Die Knöpfe stehen rechts in der Zeile: **Zuweisen** bzw. **Umsetzen** (siehe
   oben) und **Freigeben**, das den Platz einer Person freigibt. Auf dem Smartphone wird jede Zeile zu einem
   kleinen Block mit den Knöpfen rechts.
@@ -239,6 +284,9 @@ Anmelden vor Ort. Dafür gibt es ein eigenes Recht, siehe [Check-in](check-in.md
 Unten auf der Admin-Seite steht **Event löschen**. Das entfernt das Event endgültig – alle
 Anmeldungen gehen dabei verloren.
 
+**Achtung bei einem Event ohne Eintritt:** Der Schutz unten zählt nur Bezahlte. Ein freies Event mit vielen Angemeldeten, vergebenen Sitzplätzen
+und Turnieren ist nach einer einzigen Rückfrage weg.
+
 **Schutz:** Hat das Event **bezahlte Teilnehmer**, lässt es sich nicht löschen („Das Event hat
 bezahlte Teilnehmer und kann nicht gelöscht werden.“). Setze sie vorher auf einen anderen Status
 oder entferne sie, wenn du das Event wirklich löschen willst. Ebenso geht Löschen nicht, solange
@@ -254,7 +302,7 @@ Eintritt, Mindestalter, Anmeldebeginn sowie Name und Adresse der Location (der N
 Location eine [Website](locations.md#location-anlegen) hat). Hat das Event einen Sitzplan und
 ist die Platzwahl eingerichtet (oder sind schon Plätze vergeben), zeigt die Event-Seite den Sitzplan mit
 freien und belegten Plätzen; eingeloggte Nutzer sehen dazu, wer wo sitzt (nur den Nickname). Eingeloggte
-Nutzer melden sich dort selbst an und ab, bezahlen den Eintritt per PayPal und wählen – bezahlt – ihren
+Nutzer melden sich dort selbst an und ab, bezahlen den Eintritt per PayPal und wählen – bezahlt oder bei freiem Eintritt – ihren
 Platz; Mitglieder mit Status Orga sehen zusätzlich ihre Teamplanung. Wie das aus Sicht der Teilnehmer aussieht, steht unter
 [Events für Teilnehmer](../teilnehmer/events.md).
 

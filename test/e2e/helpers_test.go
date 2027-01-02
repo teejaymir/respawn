@@ -190,6 +190,10 @@ func (c *client) send(t *testing.T, method, path string, form url.Values, isHTMX
 	if isHTMX {
 		request.Header.Set("HX-Request", "true")
 	}
+	if path == "/account/email" {
+		// Wie bei der Registrierung: Alle Bereiche zusammen stießen sonst an die Grenze für Adress-Abfragen (30 je Stunde und Netz)
+		request.Header.Set("X-Forwarded-For", nextRegistrationAddress())
+	}
 	return c.do(t, request)
 }
 
@@ -210,7 +214,8 @@ func (c *client) postWithHeader(t *testing.T, path string, form url.Values, head
 var registrationAddressCounter atomic.Int64
 
 // nextRegistrationAddress liefert eine bisher ungenutzte Adresse (10.77.x.y), damit die vielen
-// Registrierungen der Suite nie die Grenze je Anschluss (10 je Stunde) erreichen.
+// Registrierungen und Adressänderungen der Suite nie die Grenzen je Anschluss (10 neue Konten und 30 Adress-Abfragen
+// je Stunde) erreichen.
 func nextRegistrationAddress() string {
 	count := registrationAddressCounter.Add(1)
 	return fmt.Sprintf("10.77.%d.%d", (count/250)%250, count%250+1)
@@ -790,17 +795,24 @@ func (s *suite) startDumpApp(t *testing.T) (onDumpApp func(*client) *client, log
 	t.Helper()
 	dumpConfig := s.appConfig
 	dumpConfig.TemplateOverrides = dumpOverrides(t)
+	return s.startSecondApp(t, dumpConfig)
+}
+
+// startSecondApp startet eine zweite App mit einer anderen Konfiguration auf derselben Datenbank. onSecondApp liefert zu einem Client einen mit
+// derselben Sitzung auf dieser App, log ihr Protokoll.
+func (s *suite) startSecondApp(t *testing.T, appConfig config.Config) (onSecondApp func(*client) *client, log *lockedBuffer) {
+	t.Helper()
 	log = &lockedBuffer{}
-	dumpApplication, err := app.New(context.Background(), dumpConfig, slog.New(slog.NewTextHandler(log, nil)))
+	application, err := app.New(context.Background(), appConfig, slog.New(slog.NewTextHandler(log, nil)))
 	if err != nil {
-		t.Fatalf("dump-app starten: %v", err)
+		t.Fatalf("zweite app starten: %v", err)
 	}
-	t.Cleanup(dumpApplication.Close)
-	dumpServer := httptest.NewServer(dumpApplication.Handler)
-	t.Cleanup(dumpServer.Close)
-	dumpSuite := *s
-	dumpSuite.baseURL = dumpServer.URL
-	return func(normal *client) *client { return &client{suite: &dumpSuite, httpClient: normal.httpClient} }, log
+	t.Cleanup(application.Close)
+	server := httptest.NewServer(application.Handler)
+	t.Cleanup(server.Close)
+	secondSuite := *s
+	secondSuite.baseURL, secondSuite.application = server.URL, application
+	return func(normal *client) *client { return &client{suite: &secondSuite, httpClient: normal.httpClient} }, log
 }
 
 // registerPlayer registriert ein Konto mit dem Passwort passwort123 (wie die

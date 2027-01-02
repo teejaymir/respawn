@@ -35,6 +35,7 @@ import (
 	"respawn/internal/paypal"
 	"respawn/internal/revisions"
 	"respawn/internal/seats"
+	"respawn/internal/secondfactor"
 	"respawn/internal/security"
 	"respawn/internal/site"
 	"respawn/internal/sponsors"
@@ -69,7 +70,7 @@ func newAreaRoutes(mux web.Router, dependencies Dependencies, sessions *auth.Ses
 		log:          dependencies.Log,
 		appConfig:    dependencies.Config,
 		renderer:     dependencies.Renderer,
-		guard:        newGuard(dependencies.Renderer),
+		guard:        newGuard(dependencies.Renderer, dependencies.Services.RequiredSecondFactor),
 		sessions:     sessions,
 		services:     dependencies.Services,
 		editorUpload: media.EditorUpload(dependencies.Services.Media, dependencies.Log),
@@ -191,7 +192,7 @@ func (routes *areaRoutes) registerAccounts() {
 	// through credentials and confirms an unconfirmed address
 	passwordResetHandler := passwordreset.NewHandler(routes.services.PasswordReset, routes.renderer)
 	passwordResetHandler.Register(routes.mux)
-	account.NewHandler(routes.services.Account, routes.sessions, routes.renderer, routes.guard).Register(routes.mux)
+	account.NewHandler(routes.services.Account, routes.sessions, routes.renderer, routes.guard, routes.appConfig.UseSecureCookies).Register(routes.mux)
 	// Admin → Sicherheit: the counters that turn visitors away (the packages they belong to do not import security)
 	securityService := routes.services.Security
 	securityService.RegisterLimiters(routes.services.Account.Limiters()...)
@@ -199,7 +200,10 @@ func (routes *areaRoutes) registerAccounts() {
 	securityService.RegisterLimiters(passwordResetHandler.Limiters()...)
 	securityService.RegisterLimiters(routes.services.Payments.Limiters()...)
 	securityService.RegisterLimiters(routes.services.Tournaments.Limiters()...)
+	securityService.RegisterLimiters(routes.services.SecondFactor.Limiters()...)
 	security.NewHandler(securityService, routes.renderer, routes.guard).Register(routes.mux)
+	// Admin → Zwei-Faktor-Anmeldung: which areas ask for a second factor, for whoever looks after the security
+	secondfactor.NewHandler(routes.services.RequiredSecondFactor, routes.services.Keycloak, routes.renderer, routes.guard).Register(routes.mux, security.PermManage)
 	admin.NewHandler(routes.services.Admin, routes.services.KeycloakSync, routes.services.Overview, routes.renderer, routes.guard).Register(routes.mux)
 	// Verwaltung: GET /management forwards to the first page of the area the user may open
 	management.NewHandler(routes.guard, managementPages()).Register(routes.mux)

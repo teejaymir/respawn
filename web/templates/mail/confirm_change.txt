@@ -1,0 +1,12 @@
+{{/* A new address that somebody entered for an account (internal/emailconfirm), plain-text part and subject. It may go to a
+   stranger, so it does not say whose account it is. Data: emailconfirm.mailData (ConfirmURL, Email, ValidHours). */}}
+{{define "subject"}}Bestätige deine neue E-Mail-Adresse für {{.SiteTitle}}{{end}}
+{{define "content"}}Hallo,
+
+{{.Data.Email}} soll die neue E-Mail-Adresse für ein Konto bei {{.SiteTitle}} werden. Bestätige bitte, dass sie dir gehört:
+
+{{.Data.ConfirmURL}}
+
+Danach meldest du dich mit dieser Adresse an. Der Link ist {{.Data.ValidHours}} Stunden gültig.
+
+Wenn du das nicht angefordert hast, bestätige nichts und ignoriere diese Mail einfach. Ohne Bestätigung ändert sich nichts.{{end}}

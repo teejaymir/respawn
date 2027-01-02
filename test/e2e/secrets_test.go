@@ -131,7 +131,7 @@ func (s *suite) testUnreadableSecrets(t *testing.T) {
 	input := mail.SettingsInput{IsEnabled: current.IsEnabled, Host: current.Host, Port: strconv.Itoa(current.Port),
 		Encryption: current.Encryption, Username: current.Username, Password: "neues-passwort",
 		FromAddress: current.FromAddress, FromName: current.FromName, ReplyToAddress: current.ReplyToAddress,
-		RequiresRegistrationConfirmation: current.RequiresRegistrationConfirmation}
+		RequiresConfirmedAddresses: current.RequiresConfirmedAddresses}
 	s.check(t, "Mail-Service: Hinweis vor dem Speichern", "1", boolText(mailService.IsSecretUnreadable()))
 	if _, _, err := mailService.Update(ctx, input); err != nil {
 		t.Fatalf("neues passwort speichern: %v", err)

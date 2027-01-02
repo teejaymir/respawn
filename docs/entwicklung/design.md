@@ -228,7 +228,7 @@ Eigenes JavaScript nur, wo CSS und HTMX nicht reichen:
 
 - `web/static/js/app.js`: Toasts, Burgermenü, Editor-Toolbar, Bild-Upload im Editor, Sortieren per
   Drag & Drop, Pfeiltasten in der Bildansicht, Scroll-Position über HTMX-Swaps erhalten, Rückfrage bei
-  ungespeichertem Editor.
+  ungespeichertem Editor, Rückfragen im Dialog der Seite (`confirm_dialog`).
 - `web/static/js/seating-editor.js`: Sitzplan-Editor, nur auf der Editor-Seite geladen.
 
 **Scroll-Position über Swaps (`data-keep-scroll`):** Ersetzt ein HTMX-Swap per `outerHTML` ein Element, das

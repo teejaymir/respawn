@@ -127,6 +127,12 @@ func (s *suite) duringChange(t *testing.T, change string, id int64, action lockS
 // Änderung bestätigt ist – etwa die Änderung desselben Passworts im Fake von Keycloak, das action davor schon gefragt hat.
 func (s *suite) duringChangeAnd(t *testing.T, change string, id int64, beforeCommit func(), action lockSide) string {
 	t.Helper()
+	return s.whileHeld(t, heldRow{change, []any{id}}, beforeCommit, action)
+}
+
+// whileHeld ist duringChangeAnd für eine beliebige Anweisung, die etwas sperrt, worauf action wartet.
+func (s *suite) whileHeld(t *testing.T, held heldRow, beforeCommit func(), action lockSide) string {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*lockSideTimeout)
 	defer cancel()
 	observer, changer := s.connectForLocks(t, ctx), s.connectForLocks(t, ctx)
@@ -136,7 +142,7 @@ func (s *suite) duringChangeAnd(t *testing.T, change string, id int64, beforeCom
 	if err != nil {
 		t.Fatalf("transaktion beginnen: %v", err)
 	}
-	if _, err := changing.Exec(ctx, change, id); err != nil {
+	if _, err := changing.Exec(ctx, held.sql, held.args...); err != nil {
 		t.Fatalf("zeile ändern: %v", err)
 	}
 	done := startSide(ctx, action)
@@ -405,6 +411,7 @@ func (s *suite) testLockOrder(t *testing.T) {
 	s.testLocksTeam(t)
 	s.testLocksPayments(t)
 	s.testLocksEvents(t)
+	s.testLocksFreeEvents(t)
 	s.testLocksAccounts(t)
 	s.testLocksDeletedAccounts(t)
 	s.testLocksNewSession(t)
@@ -636,7 +643,7 @@ func (s *suite) testLocksEmailConfirmation(t *testing.T) {
 			return outcomeOf(err)
 		}},
 		lockSide{"Link öffnen", func(ctx context.Context) string {
-			_, err := service.Confirm(ctx, token)
+			_, err := service.Confirm(ctx, token, "")
 			return outcomeOf(err)
 		}})
 	s.check(t, "Von Hand bestätigen und Link öffnen: bestätigt, Link verbraucht", "ok|"+emailconfirm.ErrTokenUsed.Error(), marked+"|"+confirmed)

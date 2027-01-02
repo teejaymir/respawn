@@ -75,7 +75,7 @@ func (s *suite) changeSeatingPlan(t *testing.T, eventID, newPlanID int64) lockSi
 		MinAge: &event.MinAge, LocationID: event.LocationID, SeatingPlanID: &newPlanID, MaxTournamentTokens: &event.MaxTournamentTokens,
 		EntryFeeCents: &event.EntryFeeCents}
 	return lockSide{"Sitzplan wechseln", func(ctx context.Context) string {
-		_, err := events.NewStore(s.db).Update(ctx, eventID, event.UpdatedAt, input)
+		_, _, err := events.NewStore(s.db).Update(ctx, eventID, event.UpdatedAt, input)
 		return outcomeOf(err)
 	}}
 }

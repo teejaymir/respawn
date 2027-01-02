@@ -96,8 +96,8 @@
 //     status change – to QueueEventRegistration (wired in internal/app); internal/payments
 //     reports a completed or refunded payment of the entry fee to QueueEventPayment (wired in
 //     internal/app); internal/seats reports a seat the orga changed to QueueEventSeatChange (wired
-//     in internal/app); the scan announces each opening of a seat selection once (to paid
-//     participants without a seat; the baseline records open windows). E-mail needs a confirmed
+//     in internal/app); the scan announces each opening of a seat selection once (to the
+//     participants without a seat who may pick one; the baseline records open windows). E-mail needs a confirmed
 //     address and "Events / E-Mail" on, push a device and "Events / Push" on (both on by default);
 //     Discord has none. A payment message is outdated when the payment or share its row points to
 //     (event_payment_id, event_payment_share_id) no longer has the status it reports (e.g. refunded

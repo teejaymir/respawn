@@ -53,8 +53,10 @@ sofort mit einer Meldung und lassen sich später neu anfordern. Siehe auch [LAN-
 - Im Log stehen Zeilen wie `mail server unavailable, the other mails wait for the next run`,
   `notification mail not sent, trying again later`, `mail server rejected a notification` oder
   `confirmation mail could not be sent` mit der Fehlermeldung.
-- Kommt eine Bestätigungsmail nie an, kann ein Administrator die Adresse unter Admin → Nutzer
-  **Als bestätigt markieren**.
+- Kommt eine Bestätigungsmail nie an, kann die Orga (Recht „Nutzer verwalten“) die Adresse unter Admin → Nutzer
+  **Als bestätigt markieren**. Das bestätigt die Adresse, die das Konto gerade hat. Bei einer neuen, die jemand unter *Mein Konto* eingetragen hat und
+  die noch vorgemerkt ist, trägt sie die Orga vorher ein
+  ([Schritte](../orga/nutzer-und-rollen.md#jemand-kann-die-neue-adresse-nicht-bestätigen)).
 
 ## Entwicklung: Mailpit
 

@@ -14,6 +14,7 @@ laufen im Projektordner (dort, wo `compose.yaml` und `.env` liegen).
 - [Backup anlegen](#backup-anlegen)
 - [Backup automatisch jede Nacht](#backup-automatisch-jede-nacht)
 - [Backup zurückspielen (Restore)](#backup-zurückspielen-restore)
+- [Von neuen Versionen erfahren](#von-neuen-versionen-erfahren)
 - [Update auf eine neue Version](#update-auf-eine-neue-version)
 - [Zurück auf eine ältere Version?](#zurück-auf-eine-ältere-version)
 - [PostgreSQL aktualisieren](#postgresql-aktualisieren)
@@ -75,7 +76,8 @@ scp -r backup/ <benutzer>@<backup-rechner>:respawn-backup-$(date +%F)/
 
 Bewahre auch die Datei **`.env`** sicher auf (getrennt vom Backup, sie enthält das Passwort). Beim
 Restore legt die Datenbank Benutzer und Passwort aus `.env` neu an; mit der gesicherten `.env` ist die
-neue Installation genauso eingestellt wie die alte.
+neue Installation genauso eingestellt wie die alte. Ohne den bisherigen `APP_SECRET_KEY` daraus sind die Zugangsdaten aus dem Admin-Bereich nicht mehr lesbar, und die Codes aus den Apps der
+[Zwei-Faktor-Anmeldung](../teilnehmer/konto.md#zwei-faktor-anmeldung) gelten nicht mehr. Ersatzcodes gehen weiter, wer keine hat, [braucht die Orga](../orga/nutzer-und-rollen.md#jemand-hat-handy-und-ersatzcodes-verloren).
 
 ## Backup automatisch jede Nacht
 
@@ -173,11 +175,21 @@ podman compose logs app | tail -n 5
 ```
 
 `/healthz` antwortet `ok`, im Log steht `server started` – aber **keine** Zeile
-`no users yet – initial setup at /setup`. Danach im Browser mit einem bekannten Konto anmelden, ein Bild in der
+`no users yet – initial setup at /setup`. Steht sie da, ist die Sicherung nicht in der Datenbank: unter `/setup` nichts anlegen,
+sondern bei Schritt 1 neu beginnen. Sonst im Browser mit einem bekannten Konto anmelden, ein Bild in der
 Mediathek öffnen und testweise ein neues hochladen.
 
 > Weil das Bilder-Volume in Schritt 5 außerhalb von Compose entstanden ist, entfernt ein späteres
 > `podman compose down -v` es nicht mit. Wer es wirklich löschen will: `podman volume rm respawn_media-data`.
+
+## Von neuen Versionen erfahren
+
+Respawn meldet neue Versionen nicht von selbst. Sicherheitslücken werden nur in der neuesten behoben, also sieh regelmäßig nach, spätestens ein paar Wochen vor einer Lanparty:
+
+- alle Versionen: [Tags auf GitHub](https://github.com/teejaymir/respawn/tags),
+- von selbst im Feed-Reader: `https://github.com/teejaymir/respawn/tags.atom`.
+
+Welche Version bei dir läuft, steht unter Admin → Übersicht in der Karte „System“.
 
 ## Update auf eine neue Version
 
@@ -201,8 +213,8 @@ Neue Variablen immer in beide Dateien: Steht eine nur in `compose.yaml`, startet
 
 **3. Version wählen**
 
-In `.env` bei `RESPAWN_VERSION` die gewünschte Version eintragen, z. B. `RESPAWN_VERSION=0.7.0`. Steht
-dort `latest`, bekommst du automatisch das neueste Release und musst nichts ändern (siehe
+In `.env` bei `RESPAWN_VERSION` die neue Version eintragen, ohne `v`, z. B. `RESPAWN_VERSION=0.8.0`. **Ohne diesen Schritt ändert Schritt 4 nichts,** und es erscheint auch keine Meldung.
+Nur wenn dort `latest` steht, bekommst du das neueste Release von selbst (siehe
 [Welches Image?](installation.md#welches-image)).
 
 **4. Image holen und Container neu erzeugen**
@@ -221,6 +233,10 @@ docker compose pull
 docker compose up -d
 ```
 
+**Bei Podman zuerst die Ausgabe von `pull` ansehen.** Steht dort `Error`, den zweiten Befehl nicht ausführen: podman-compose entfernt dann trotzdem den laufenden Container, und die Seite ist weg. Auch `&&` zwischen
+den Befehlen schützt davor nicht. Trage in `.env` bei `RESPAWN_VERSION` wieder den alten Wert ein und suche die [Ursache](fehlersuche.md#image-lässt-sich-nicht-holen).
+Ist die Seite schon weg, bringt sie der alte Wert mit `podman compose up -d --force-recreate` zurück. Die Daten bleiben dabei erhalten.
+
 Bei Podman ist `--force-recreate` nötig: Ohne es erzeugt podman-compose die laufenden Container nicht
 neu, und die alte Version läuft weiter. Docker erzeugt Container mit geändertem Image von selbst neu.
 
@@ -234,7 +250,7 @@ curl http://localhost:8080/healthz
 podman inspect respawn_app_1 --format '{{index .Config.Labels "org.opencontainers.image.version"}}'
 ```
 
-Der letzte Befehl muss jetzt die neue Version zeigen. Bringt die neue Version Änderungen an der
+Der letzte Befehl muss jetzt die neue Version zeigen. Zeigt er noch die alte, fehlt Schritt 3 oder `--force-recreate`. Bringt die neue Version Änderungen an der
 Datenbank mit, spielt die App sie beim Start **automatisch** ein; im Log steht dann je Änderung eine
 Zeile wie
 
@@ -257,8 +273,8 @@ podman image prune
 entfernt alle namenlosen Images auf dem Rechner, die kein Container mehr nutzt. Ein Image mit fester
 Version entfernst du gezielt mit `podman rmi docker.io/teejaymir/respawn:<version>`.
 
-Getestet sind Holen und Start eines Images aus einer Registry; der Wechsel einer laufenden Installation
-auf eine neue Version ist noch nicht durchgespielt.
+Durchgespielt sind mit Podman das Holen und Starten eines Images aus einer Registry und der Wechsel einer laufenden Installation von `0.7.1` auf
+einen Zwischenstand vor `0.8.0`, samt einer neuen Migration. Der direkte Sprung auf `0.8.0` ist nicht durchgespielt.
 
 **Wie Migrationen funktionieren:** Jede Änderung an der Datenbank ist eine nummerierte Datei im Programm
 (`0001_accounts`, `0002_site_settings` …). Welche schon eingespielt sind, merkt sich die Datenbank in
@@ -274,7 +290,11 @@ Nicht direkt. Eine ältere Version kennt die neueren Migrationen nicht und verwe
 level=ERROR msg="server stopped" err="database is from another migration state (0014_… unknown) – in production start a matching version or restore a backup (docs/betrieb/fehlersuche.md), in the dev system make dev-reset"
 ```
 
-Im Betrieb gehst du so zurück:
+Ohne Backup geht es nur, wenn die neue Version schon vor der Datenbank an einer Einstellung gescheitert ist. Im Log steht dann bei `server stopped`
+eine Variable wie [`APP_SECRET_KEY`](fehlersuche.md#entwicklungsschlüssel), und keine Zeile `migration applied` der neuen Version. Dann genügen
+die ältere Version in `.env`, `podman compose pull app` und `podman compose up -d --force-recreate`.
+
+Sonst gehst du im Betrieb so zurück:
 
 1. In `.env` bei `RESPAWN_VERSION` die ältere Version eintragen (z. B. `0.7.0`).
 2. Das **vor dem Update** angelegte Backup nach [Restore](#backup-zurückspielen-restore) zurückspielen –

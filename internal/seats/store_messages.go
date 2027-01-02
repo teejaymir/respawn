@@ -36,15 +36,16 @@ func (s *Store) ListOpenSelections(ctx context.Context, now time.Time) ([]OpenSe
 	return openSelections, err
 }
 
-// ListUnseatedChoosers returns the accounts that pick their seat themselves (paid) and have none
+// ListUnseatedChoosers returns the accounts that pick their seat themselves and have none
 // yet – who the opening of the seat selection is told to.
 func (s *Store) ListUnseatedChoosers(ctx context.Context, eventID int64) ([]int64, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT user_id FROM event_attendees
-		WHERE event_id = $1 AND status = $2
+		JOIN events ON events.id = event_attendees.event_id
+		WHERE event_id = $1 AND `+attendance.TakesPlaceCondition("event_attendees.status", "events.entry_fee_cents")+`
 		  AND NOT EXISTS (SELECT 1 FROM event_seats
 		                  WHERE event_seats.event_id = event_attendees.event_id AND event_seats.user_id = event_attendees.user_id)
-		ORDER BY user_id`, eventID, attendance.StatusPaid)
+		ORDER BY user_id`, eventID)
 	if err != nil {
 		return nil, err
 	}

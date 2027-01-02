@@ -1,5 +1,6 @@
-// Package seats implements the seat reservation of events: paid participants pick a seat of
-// the event's seating plan on the event page while the seat selection is open, the orga with
+// Package seats implements the seat reservation of events: participants pick a seat of
+// the event's seating plan on the event page while the seat selection is open (who may is decided by
+// attendance.Rules: with an entry fee only who has paid, in a free event everybody registered), the orga with
 // the permission seats.manage assigns, moves and releases seats and blocks seats in the
 // management (Verwaltung → Events → Platzvergabe).
 //
@@ -19,8 +20,9 @@
 //     the orga lifts it for one event by occupying or unblocking the seat (table
 //     event_lifted_plan_blocks, migration 0048). Everything that shows or counts seats reads
 //     them through Store.LoadOccupancy, so page, map and counters cannot disagree.
-//   - Losing the seat: ReleaseIfIneligible frees the seat of someone who lost the status (refund in
-//     internal/payments, status change in internal/events), in the transaction of the caller;
+//   - Losing the seat (store_ineligible.go): ReleaseIfIneligible frees the seat of someone who lost the status
+//     (refund in internal/payments, status change in internal/events), ReleaseAllIneligible those of everybody who
+//     may no longer have one because the event costs an entry fee now – both in the transaction of the caller;
 //     withdrawing and being removed free it through the foreign key.
 //   - Service (service.go): everything the pages and other packages do with seats. After the orga changed
 //     the seat of a person it fires the hook SeatChanged, once per person and with the reason if there is
@@ -46,6 +48,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"respawn/internal/attendance"
 	"respawn/internal/auth"
 	"respawn/internal/database"
 	"respawn/internal/locations"
@@ -68,8 +71,8 @@ var (
 	ErrNoSeatingPlan = errors.New("event has no seating plan")
 	// ErrNotRegistered: the person is not registered for the event.
 	ErrNotRegistered = errors.New("not registered for the event")
-	// ErrNotEligible: the status of the registration does not allow a seat (only paid and orga),
-	// or – when choosing oneself – not choosing one's own seat (only paid).
+	// ErrNotEligible: the status of the registration does not allow a seat in this event, or – when
+	// choosing oneself – not choosing one's own seat (attendance.Rules).
 	ErrNotEligible = errors.New("registration status does not allow this seat")
 	// ErrSelectionNotOpen: the person chooses themselves outside the selection window.
 	ErrSelectionNotOpen = errors.New("seat selection is not open")
@@ -151,7 +154,13 @@ type Event struct {
 	EndsAt        time.Time
 	LocationID    *int64 // nil = no location
 	SeatingPlanID *int64 // nil = no seating plan, no seats
+	EntryFeeCents int    // 0 = free of charge
 	Window        Window
+}
+
+// Rules tell which registrations of the event may hold and choose a seat.
+func (event Event) Rules() attendance.Rules {
+	return attendance.Rules{IsFree: attendance.IsFree(event.EntryFeeCents)}
 }
 
 // HasSeatingPlan reports whether the event has a seating plan.
@@ -165,7 +174,7 @@ const (
 	PhaseClosed  = "closed"  // after "Platzwahl bis" or the end of the event: seats are fixed
 )
 
-// Window is the period in which paid participants pick their seat themselves.
+// Window is the period in which participants pick their seat themselves.
 type Window struct {
 	OpensAt  *time.Time // nil = selection off
 	ClosesAt *time.Time // nil = until the end of the event
@@ -215,7 +224,7 @@ func (reservation Reservation) IsPlanBlock() bool { return reservation.BlockOrig
 
 // ---------- People who may hold a seat ----------
 
-// SeatHolder is a registration that may hold a seat (paid or orga) with its seat, for the
+// SeatHolder is a registration that may hold a seat (attendance.Rules) with its seat, for the
 // seat assignment of the orga.
 type SeatHolder struct {
 	UserID     int64  `db:"user_id"`
@@ -225,6 +234,9 @@ type SeatHolder struct {
 	SeatGroup  string `db:"seat_group"`  // empty = no seat
 	SeatNumber int    `db:"seat_number"` // 0 = no seat
 }
+
+// StatusLabel returns the status for the user interface ("angemeldet", "bezahlt", "Orga").
+func (holder SeatHolder) StatusLabel() string { return attendance.StatusLabel(holder.Status) }
 
 // HasSeat reports whether the person has a seat.
 func (holder SeatHolder) HasSeat() bool { return holder.SeatGroup != "" }
@@ -262,7 +274,7 @@ type ReserveResult struct {
 	HasLiftedBlock bool
 }
 
-// ReleasedSeat is a reservation that ClearAll freed: who sat where.
+// ReleasedSeat is a reservation that ClearAll or ReleaseAllIneligible freed: who sat where.
 type ReleasedSeat struct {
 	UserID int64
 	Seat   Seat

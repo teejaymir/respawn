@@ -1,7 +1,8 @@
-ARG GO_VERSION=1.27
+# The base images carry the digest behind their tag, because a tag can be moved. `make pins` writes the current ones, before
+# every release (docs/entwicklung/container-image.md).
 
 # ---------- Base: Go toolchain + module cache ----------
-FROM docker.io/library/golang:${GO_VERSION}-alpine AS base
+FROM docker.io/library/golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS base
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -28,7 +29,7 @@ RUN CGO_ENABLED=0 go build -trimpath \
  && mkdir -p /out/data/media
 
 # ---------- Production: minimal image ----------
-FROM gcr.io/distroless/static-debian12:nonroot AS prod
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab AS prod
 # OCI labels: they show on the finished image (and on the running container)
 # which version was built from which commit – without git on the
 # server. Set by scripts/container-image.sh; without build args "dev" applies.

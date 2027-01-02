@@ -68,7 +68,7 @@
 {{define "tournaments.time_slot_not_found"}}Diese Runde gibt es in diesem Turnier nicht.{{end}}
 {{define "tournaments.registration_closed"}}Die Anmeldung zu diesem Turnier ist geschlossen.{{end}}
 {{define "tournaments.wrong_team_size"}}Das passt nicht zur Teamgröße dieses Turniers.{{end}}
-{{define "tournaments.not_eligible"}}Teilnehmen dürfen nur Teilnehmer mit Status bezahlt – Orga nur, wenn das Event es erlaubt.{{end}}
+{{define "tournaments.not_eligible"}}Teilnehmen dürfen nur Teilnehmer mit Status bezahlt, bei einem Event ohne Eintritt alle Angemeldeten – Orga nur, wenn das Event es erlaubt.{{end}}
 {{define "tournaments.already_entered"}}Du bist in diesem Turnier schon angemeldet.{{end}}
 {{define "tournaments.not_enough_tokens"}}Deine freien Tokens reichen für dieses Turnier nicht.{{end}}
 {{define "tournaments.tournament_full"}}Das Turnier ist voll – es gibt keinen Platz für weitere Teams.{{end}}
@@ -96,7 +96,7 @@
 {{define "tournaments.captain_required"}}Bitte ein Mitglied des Teams wählen.{{end}}
 {{define "tournaments.replacement_required"}}Bitte die Person wählen, die ins Team kommt.{{end}}
 {{/* The person the orga chose (enter, team, member, replacement) */}}
-{{define "tournaments.candidate_not_eligible"}}Diese Person darf nicht teilnehmen – nur Status bezahlt, Orga nur, wenn das Event es erlaubt.{{end}}
+{{define "tournaments.candidate_not_eligible"}}Diese Person darf nicht teilnehmen – nur Status bezahlt (bei einem Event ohne Eintritt auch angemeldet), Orga nur, wenn das Event es erlaubt.{{end}}
 {{define "tournaments.candidate_already_entered"}}Diese Person ist in diesem Turnier schon eingetragen.{{end}}
 {{define "tournaments.candidate_not_enough_tokens"}}Die freien Tokens dieser Person reichen für dieses Turnier nicht.{{end}}
 {{define "tournaments.note_too_long"}}Der Hinweis darf höchstens 300 Zeichen lang sein.{{end}}
@@ -172,6 +172,7 @@
 
 {{define "tournaments.reason_registration_closed"}}Anmeldung geschlossen{{end}}
 {{define "tournaments.reason_not_paid"}}Nur für Teilnehmer mit Status bezahlt{{end}}
+{{define "tournaments.reason_not_registered"}}Nur für Angemeldete des Events{{end}}
 {{define "tournaments.reason_orga_not_allowed"}}Orga darf nicht teilnehmen{{end}}
 {{define "tournaments.reason_not_enough_tokens"}}Nicht genug Tokens{{end}}
 

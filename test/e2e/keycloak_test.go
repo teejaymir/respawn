@@ -487,6 +487,11 @@ func (s *suite) testKeycloakLogin(t *testing.T) {
 	s.testLoginDuringKeycloakOutage(t, fake, teamRoleID)
 	s.testLoginDuringAdminOutage(t, fake, teamRoleID)
 	s.testRefusedLoginInput(t, fake, teamRoleID)
+	s.testOverlongPassword(t, fake, teamRoleID)
+	s.testLoginsLookAlike(t, fake, teamRoleID)
+	s.testKeycloakCodes(t, fake, teamRoleID)
+	s.testOwnCodeLogin(t, fake, teamRoleID)
+	s.testRequiredWithKeycloak(t, fake, teamRoleID)
 	s.testOwnEmailChangeKeycloak(t, fake, teamRoleID)
 
 	// ---------- 6. Mein Konto ----------
@@ -555,6 +560,7 @@ func (s *suite) testKeycloakLogin(t *testing.T) {
 	s.testKeycloakPasswordChecksBusy(t, fake, teamRoleID)
 	s.testReplacedKeycloakPassword(t, fake, teamRoleID)
 	s.testAbortedKeycloakPasswordChange(t, fake, teamRoleID)
+	s.testAbortedOwnPassword(t, fake, teamRoleID)
 	s.testMoveDuringPasswordChange(t, fake, teamRoleID)
 	s.testMoveOutcomes(t, fake, teamRoleID)
 	s.testMoveDuringEmailChange(t, fake, teamRoleID)

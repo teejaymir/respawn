@@ -12,6 +12,7 @@ import (
 	"respawn/internal/discordsync"
 	"respawn/internal/emailconfirm"
 	"respawn/internal/keycloaksync"
+	"respawn/internal/secondfactor"
 	"respawn/internal/userdeletion"
 )
 
@@ -23,6 +24,7 @@ type Dependencies struct {
 	DiscordSync  *discordsync.Service  // nil-safe; takes the Discord role of a deleted role from its members
 	Discord      *discord.Service      // nil-safe; knows the Discord link of an account and the role mapping
 	Confirmation *emailconfirm.Service // marks addresses as confirmed by hand
+	SecondFactor *secondfactor.Service // removes the one-time code of somebody who has lost it
 	UserDeletion *userdeletion.Service // the shared deletion sequence
 	Log          *slog.Logger
 }
@@ -35,6 +37,7 @@ type Service struct {
 	discordSync  *discordsync.Service
 	discord      *discord.Service
 	confirmation *emailconfirm.Service
+	secondFactor *secondfactor.Service
 	userDeletion *userdeletion.Service
 	log          *slog.Logger
 }
@@ -48,6 +51,7 @@ func NewService(dependencies Dependencies) *Service {
 		discordSync:  dependencies.DiscordSync,
 		discord:      dependencies.Discord,
 		confirmation: dependencies.Confirmation,
+		secondFactor: dependencies.SecondFactor,
 		userDeletion: dependencies.UserDeletion,
 		log:          dependencies.Log,
 	}

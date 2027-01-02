@@ -40,6 +40,9 @@ type EventPaymentEmailData struct {
 	// PaidAmount (both refunded kinds) is what was paid, if less than that went back; "" if all of it did.
 	PaidAmount string
 	Link       string // the public event page
+	// IsEventFree (refunded): the event has no entry fee any more, so being registered is enough and the refund
+	// takes nothing away.
+	IsEventFree bool
 	// IsOnlyPayer (completed): the payment is for the payer alone – the text then speaks of "your payment".
 	IsOnlyPayer bool
 	// People (completed): the nicknames of everyone the payment paid for, ordered by nickname.
@@ -200,6 +203,7 @@ func (s *Service) buildEventPaymentEmail(ctx context.Context, message queuedMess
 	data.Event = event.Name
 	data.Period = web.FormatPeriod(event.StartsAt, event.EndsAt, s.location)
 	data.Link = publicURL + "/events/" + strconv.FormatInt(event.ID, 10)
+	data.IsEventFree = event.IsFree()
 	return emailContent{templateName: message.Kind, data: data}, true, nil
 }
 

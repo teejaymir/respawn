@@ -22,6 +22,8 @@
 
     {{template "admin_user_form" .}}
 
+    {{with .SecondFactor}}{{template "admin_user_second_factor" .}}{{end}}
+
     {{if not .IsNew}}{{template "discord_member_link" .}}{{end}}
 
     {{if and (not .IsNew) .CanEditProfile}}

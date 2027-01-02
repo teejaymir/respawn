@@ -1,6 +1,6 @@
-// Database access for the registrations of an event: registering, withdrawing and status changes with
-// what goes along with them, the participant list and the search for people to register. The check-in
-// desk has its own queries in store_check_in.go.
+// Database access for the registrations of an event as the orga changes them: registering, status changes and removing
+// with what goes along with them, the participant list and the search for people to register. Registering and
+// withdrawing on one's own request is in store_registration.go, the check-in desk has its queries in store_check_in.go.
 
 package events
 
@@ -18,19 +18,6 @@ import (
 
 // ---------- Writing ----------
 
-// AddAttendee registers a user for an event and reports whether the registration is new. If
-// they are already registered, nothing happens (double click, second tab) and it reports false.
-// ErrNotFound or ErrAccountNotFound if the event or the account is gone.
-func (s *Store) AddAttendee(ctx context.Context, eventID, userID int64) (bool, error) {
-	result, err := s.db.Exec(ctx, `
-		INSERT INTO event_attendees (event_id, user_id) VALUES ($1, $2)
-		ON CONFLICT DO NOTHING`, eventID, userID)
-	if err != nil {
-		return false, referenceError(err)
-	}
-	return result.RowsAffected() == 1, nil
-}
-
 // AttendeeSaveResult tells what a change of a registration by the orga changed besides the status.
 type AttendeeSaveResult struct {
 	IsNew bool // the registration is new (false = only the status of an existing one was set)
@@ -47,9 +34,14 @@ type AttendeeSaveResult struct {
 // deliberately skip them (only Service.Register checks the rules). What the new status
 // no longer allows goes in the same transaction (see removeWhatStatusForbids). ErrNotFound or
 // ErrAccountNotFound if the event or the account is gone.
+//
+// The event is locked first, see lockEventForStatus.
 func (s *Store) AddAttendeeWithStatus(ctx context.Context, eventID, userID int64, status string) (AttendeeSaveResult, error) {
 	var result AttendeeSaveResult
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if err := lockEventForStatus(ctx, tx, eventID); err != nil {
+			return err
+		}
 		oldStatus, err := lockAttendeeStatus(ctx, tx, eventID, userID)
 		if err != nil && !errors.Is(err, ErrAttendeeNotFound) {
 			return err
@@ -70,10 +62,16 @@ func (s *Store) AddAttendeeWithStatus(ctx context.Context, eventID, userID int64
 
 // UpdateAttendeeStatus changes the status of an existing registration;
 // ErrAttendeeNotFound if the user is not (anymore) registered. What the new status no longer
-// allows goes in the same transaction (see removeWhatStatusForbids).
+// allows goes in the same transaction (see removeWhatStatusForbids). The event is locked first, see
+// lockEventForStatus; if it is gone, so is the registration.
 func (s *Store) UpdateAttendeeStatus(ctx context.Context, eventID, userID int64, status string) (AttendeeSaveResult, error) {
 	var result AttendeeSaveResult
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if err := lockEventForStatus(ctx, tx, eventID); errors.Is(err, ErrNotFound) {
+			return ErrAttendeeNotFound
+		} else if err != nil {
+			return err
+		}
 		oldStatus, err := lockAttendeeStatus(ctx, tx, eventID, userID)
 		if err != nil {
 			return err
@@ -85,6 +83,20 @@ func (s *Store) UpdateAttendeeStatus(ctx context.Context, eventID, userID int64,
 		return removeWhatStatusForbids(ctx, tx, eventID, userID, oldStatus, status, &result)
 	})
 	return result, err
+}
+
+// lockEventForStatus locks the event (FOR KEY SHARE) until the end of the transaction, before the registration whose
+// status changes; ErrNotFound if it is gone. What a status allows depends on the entry fee (attendance.Rules). Without
+// the lock somebody could be set back to "registered" while the event is being saved with its first entry fee: this
+// transaction would still read a free event and leave the seat, and the save would still see "paid" and leave it, too.
+// Registrations, payments and seats of the event are not blocked.
+func lockEventForStatus(ctx context.Context, tx pgx.Tx, eventID int64) error {
+	var lockedID int64
+	err := tx.QueryRow(ctx, `SELECT id FROM events WHERE id = $1 FOR KEY SHARE`, eventID).Scan(&lockedID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	return err
 }
 
 // lockAttendeeStatus locks a registration until the end of the transaction and returns its status;
@@ -102,9 +114,9 @@ func lockAttendeeStatus(ctx context.Context, tx pgx.Tx, eventID, userID int64) (
 
 // removeWhatStatusForbids takes away what the new status of a registration no longer allows and notes it
 // in result: the seat, and for everybody who is not orga the attendance and the shifts. It runs in the
-// transaction that changed the status and holds the registration, so neither a reservation (seats.Store.Reserve
-// locks the registration) nor an entry in the team planning slips in between. The clean-up does not ask for
-// the old status, so entries left over from earlier go as well.
+// transaction that changed the status and holds the event and the registration, so neither a reservation
+// (seats.Store.Reserve locks the registration) nor an entry in the team planning slips in between. The clean-up
+// does not ask for the old status, so entries left over from earlier go as well.
 func removeWhatStatusForbids(ctx context.Context, tx pgx.Tx, eventID, userID int64, oldStatus, newStatus string, result *AttendeeSaveResult) error {
 	var err error
 	if result.ReleasedSeat, err = seats.ReleaseIfIneligible(ctx, tx, eventID, userID); err != nil {
@@ -123,49 +135,6 @@ func removeWhatStatusForbids(ctx context.Context, tx pgx.Tx, eventID, userID int
 func (s *Store) RemoveAttendee(ctx context.Context, eventID, userID int64) error {
 	_, err := s.db.Exec(ctx, `DELETE FROM event_attendees WHERE event_id = $1 AND user_id = $2`, eventID, userID)
 	return err
-}
-
-// WithdrawAttendee withdraws a user from an event on their own request. Refused with
-// ErrAttendeePaid while the registration is paid and with ErrAttendeePaymentHeld while PayPal
-// holds money of it (a pending or completed share of a payment). If they were not registered, nothing happens.
-//
-// The checks and the deletion run in one transaction behind the lock of the registration: a
-// payment that is being completed (internal/payments, completeInTx) holds that lock while PayPal
-// captures, so the withdrawal waits for it and then sees its outcome – a single DELETE with the
-// conditions would check the payments with the snapshot from before the wait and lose a payment
-// that just became pending.
-func (s *Store) WithdrawAttendee(ctx context.Context, eventID, userID int64) error {
-	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		// 1. Lock the registration (waits for a completion that holds it)
-		var status string
-		err := tx.QueryRow(ctx, `SELECT status FROM event_attendees WHERE event_id = $1 AND user_id = $2 FOR UPDATE`,
-			eventID, userID).Scan(&status)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if status == attendance.StatusPaid {
-			return ErrAttendeePaid
-		}
-
-		// 2. Money at PayPal – a statement of its own, so it sees what was committed while waiting
-		var hasHeldPayment bool
-		if err := tx.QueryRow(ctx, `
-			SELECT EXISTS (SELECT 1 FROM event_payment_shares
-			               WHERE event_id = $1 AND user_id = $2 AND status IN ('pending', 'completed'))`,
-			eventID, userID).Scan(&hasHeldPayment); err != nil {
-			return err
-		}
-		if hasHeldPayment {
-			return ErrAttendeePaymentHeld
-		}
-
-		// 3. Withdraw
-		_, err = tx.Exec(ctx, `DELETE FROM event_attendees WHERE event_id = $1 AND user_id = $2`, eventID, userID)
-		return err
-	})
 }
 
 // ---------- Reading ----------

@@ -71,7 +71,7 @@ func (s *suite) testReadsAfterCommitOfEvents(t *testing.T) {
 	loadedUpdatedAt := s.eventUpdatedAt(t, eventID)
 	s.check(t, "Event ändern: liefert das Event, auch wenn es gleich danach gelöscht wird", input.Name,
 		s.deletedAfterCommit(t, "Event ändern", func(ctx context.Context, db *pgxpool.Pool) (string, error) {
-			event, err := events.NewStore(db).Update(ctx, eventID, loadedUpdatedAt, input)
+			event, _, err := events.NewStore(db).Update(ctx, eventID, loadedUpdatedAt, input)
 			return event.Name, err
 		}, "DELETE FROM events WHERE id = $1", eventID))
 }

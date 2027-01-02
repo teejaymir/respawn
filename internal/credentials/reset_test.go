@@ -70,7 +70,7 @@ func TestPasswordChangeLogFields(t *testing.T) {
 // TestResetWithoutKeycloak checks that nothing is found and nothing is reset while Keycloak is
 // switched off (no Keycloak service at all); neither method touches the database then.
 func TestResetWithoutKeycloak(t *testing.T) {
-	service := NewService(nil, nil, nil, nil, slog.New(slog.DiscardHandler))
+	service := NewService(nil, nil, nil, nil, nil, slog.New(slog.DiscardHandler))
 	ctx := context.Background()
 
 	subject, address, isFound, err := service.FindKeycloakUserForReset(ctx, "anna@example.org")

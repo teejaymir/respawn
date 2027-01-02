@@ -72,7 +72,8 @@ type Summary struct {
 	// LiftedPlanBlockCount: blocks of the seating plan the orga lifted for this event ("Alle Plätze
 	// freigeben" brings them back)
 	LiftedPlanBlockCount int
-	HolderCount          int  // registrations that may hold a seat (paid, orga)
+	HolderCount          int  // registrations that may hold a seat
+	IsFree               bool // the event has no entry fee, so registering is enough for a seat
 	CanManage            bool // the viewer has seats.manage – only then the card links to the seat assignment
 }
 
@@ -99,7 +100,7 @@ func (h *Handler) summarize(ctx context.Context, event Event, occupancy Occupanc
 		return nil, err
 	}
 	summary := &Summary{EventID: event.ID, Phase: event.Window.Phase(time.Now()), SeatCount: countReservableSeats(occupancy.Plan.Cells),
-		HolderCount: holderCount, LiftedPlanBlockCount: occupancy.LiftedPlanBlockCount, CanManage: currentUser.Can(PermManage)}
+		HolderCount: holderCount, IsFree: event.Rules().IsFree, LiftedPlanBlockCount: occupancy.LiftedPlanBlockCount, CanManage: currentUser.Can(PermManage)}
 	summary.ReservedCount, summary.EventBlockedCount, summary.PlanBlockedCount = occupancy.Counts()
 	summary.BlockedCount = summary.EventBlockedCount + summary.PlanBlockedCount
 	summary.OpensAtLabel, summary.ClosesAtLabel = h.formatWindow(event.Window)

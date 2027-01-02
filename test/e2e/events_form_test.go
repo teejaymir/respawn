@@ -12,18 +12,34 @@ func (s *suite) testEventNameCharacters(t *testing.T) {
 	const fields = "max_participants=10&max_tournament_tokens=10&min_age=0"
 	eventID := s.createEvent(t, "Zeichenparty", fields)
 	requireID(t, "zeichenparty", eventID)
-	form := curlForm(t, fields+"&starts_at=2030-08-10T18:00&ends_at=2030-08-12T14:00")
+	form := withEntryFee(curlForm(t, fields+"&starts_at=2030-08-10T18:00&ends_at=2030-08-12T14:00"))
 	s.checkInvalidCharacters(t, s.orgaClient, "/management/events", "name", "", form)
 	s.checkInvalidCharacters(t, s.orgaClient, "/management/events/"+eventID, "name", "", form)
 	s.check(t, "… nichts gespeichert", "1|0", s.queryText(t, "SELECT count(*) FILTER (WHERE name = 'Zeichenparty'), count(*) FILTER (WHERE name LIKE 'Kaputt%') FROM events"))
 	s.exec(t, "DELETE FROM events WHERE id=$1", eventID)
 }
 
-// saveEvent speichert ein bestehendes Event wie der Browser: lädt das Formular und sendet form samt dessen Stand (HTMX).
+// withEntryFee ergänzt ein Event-Formular um die Auswahl „Kostet Eintritt“ oder „Eintritt frei“, wie sie zu entry_fee passt: leer oder
+// 0 ist frei. Fehlt auch der Betrag, kostet das Event 25 €. So müssen Tests den Eintritt nur nennen, wenn er für sie zählt.
+func withEntryFee(form url.Values) url.Values {
+	if form.Has("has_entry_fee") {
+		return form
+	}
+	if !form.Has("entry_fee") {
+		return withValues(form, "has_entry_fee", "1", "entry_fee", "25")
+	}
+	if entryFee := form.Get("entry_fee"); entryFee == "" || entryFee == "0" {
+		return withValues(form, "has_entry_fee", "0")
+	}
+	return withValues(form, "has_entry_fee", "1")
+}
+
+// saveEvent speichert ein bestehendes Event wie der Browser: lädt das Formular und sendet form samt dessen Stand (HTMX),
+// beim Eintritt ergänzt wie in createEvent.
 func (c *client) saveEvent(t *testing.T, eventID string, form url.Values) response {
 	t.Helper()
 	address := "/management/events/" + eventID
-	return c.postHTMX(t, address, withValues(form, "form_version", c.formVersion(t, address+"/edit")))
+	return c.postHTMX(t, address, withValues(withEntryFee(form), "form_version", c.formVersion(t, address+"/edit")))
 }
 
 // testEventForm prüft das Formular eines Events: zwei Tabs, fehlender und unlesbarer Stand, das Korrigieren nach einem
@@ -35,7 +51,7 @@ func (s *suite) testEventForm(t *testing.T) {
 	eventURL := "/management/events/" + eventID
 	const period = "&starts_at=2030-08-10T18:00&ends_at=2030-08-12T14:00&max_tournament_tokens=10&min_age=0"
 	form := func(name, maxParticipants string) url.Values {
-		return curlForm(t, "name="+name+"&max_participants="+maxParticipants+period)
+		return withEntryFee(curlForm(t, "name="+name+"&max_participants="+maxParticipants+period))
 	}
 	saved := func() string {
 		return s.queryText(t, "SELECT name||'|'||max_participants FROM events WHERE id=$1", eventID)

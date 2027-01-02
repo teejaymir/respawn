@@ -140,6 +140,7 @@ type ownMatchView struct {
 var (
 	reasonRegistrationClosed = messages.Text("tournaments.reason_registration_closed")
 	reasonNotPaid            = messages.Text("tournaments.reason_not_paid")
+	reasonNotRegistered      = messages.Text("tournaments.reason_not_registered")
 	reasonOrgaNotAllowed     = messages.Text("tournaments.reason_orga_not_allowed")
 	reasonNotEnoughTokens    = messages.Text("tournaments.reason_not_enough_tokens")
 )
@@ -148,11 +149,13 @@ var (
 // registered cannot register – the same checks as
 // checkCanEnter in the store; empty = possible. "Turnier voll" is checked by the caller
 // separately, because it does not prevent joining open teams.
-func entryBlockedReason(attendeeStatus string, canOrgaJoin bool, freeTokens, tokenCost int) string {
+func entryBlockedReason(attendeeStatus string, rules attendance.Rules, freeTokens, tokenCost int) string {
 	switch {
-	case attendeeStatus == attendance.StatusOrga && !canOrgaJoin:
+	case attendeeStatus == attendance.StatusOrga && !rules.CanPlay(attendeeStatus):
 		return reasonOrgaNotAllowed
-	case !attendance.IsEligibleForTournament(attendeeStatus, canOrgaJoin):
+	case !rules.CanPlay(attendeeStatus) && rules.IsFree:
+		return reasonNotRegistered
+	case !rules.CanPlay(attendeeStatus):
 		return reasonNotPaid
 	case freeTokens < tokenCost:
 		return reasonNotEnoughTokens
@@ -226,7 +229,7 @@ func (h *Handler) loadParticipation(r *http.Request, event EventInfo, tournament
 		if err != nil {
 			return participationData{}, err
 		}
-		data.EntryBlockedReason = entryBlockedReason(attendeeStatus, event.CanOrgaJoin, maxTokens-spentTokens, tournament.TokenCost)
+		data.EntryBlockedReason = entryBlockedReason(attendeeStatus, event.Rules, maxTokens-spentTokens, tournament.TokenCost)
 	}
 	return data, nil
 }

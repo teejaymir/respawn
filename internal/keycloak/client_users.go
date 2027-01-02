@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -167,27 +168,61 @@ func (c *Client) SetPassword(ctx context.Context, subject, password string) erro
 	return response.errorFor()
 }
 
-// HasPassword reports whether the user has a password credential in Keycloak.
-func (c *Client) HasPassword(ctx context.Context, subject string) (bool, error) {
+// LoginMethods is what a user has set up in Keycloak for logging in.
+type LoginMethods struct {
+	HasPassword bool
+	HasCode     bool // a one-time code of an app. Whether a login through Respawn needs it depends on the flow in Keycloak
+}
+
+// LoginMethods returns what the user has set up in Keycloak for logging in. A password in a directory (LDAP) counts as well:
+// Keycloak 26.8.1 lists it among the credentials of the user, 26.0.0 does not, so without one there it takes a second question. Both
+// versions answer that one alike. Without it an outdated local copy would count as right and overwrite the password in the directory.
+func (c *Client) LoginMethods(ctx context.Context, subject string) (LoginMethods, error) {
 	response, err := c.callAdmin(ctx, http.MethodGet, userPathOf(subject)+"/credentials", nil, nil)
+	if err != nil {
+		return LoginMethods{}, err
+	}
+	if !response.isSuccess() {
+		return LoginMethods{}, response.errorFor()
+	}
+	var credentials []struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(response.Body, &credentials); err != nil {
+		return LoginMethods{}, fmt.Errorf("%w: reading credentials: %w", ErrUnavailable, err)
+	}
+	var methods LoginMethods
+	for _, credential := range credentials {
+		switch credential.Type {
+		case "password":
+			methods.HasPassword = true
+		case "otp":
+			methods.HasCode = true
+		}
+	}
+	if !methods.HasPassword {
+		if methods.HasPassword, err = c.hasPasswordInDirectory(ctx, subject); err != nil {
+			return LoginMethods{}, err
+		}
+	}
+	return methods, nil
+}
+
+// hasPasswordInDirectory reports whether the user comes from a directory (user storage) that has a password for it. For an ordinary
+// account the answer is no, also for one with a password.
+func (c *Client) hasPasswordInDirectory(ctx context.Context, subject string) (bool, error) {
+	response, err := c.callAdmin(ctx, http.MethodGet, userPathOf(subject)+"/configured-user-storage-credential-types", nil, nil)
 	if err != nil {
 		return false, err
 	}
 	if !response.isSuccess() {
 		return false, response.errorFor()
 	}
-	var credentials []struct {
-		Type string `json:"type"`
+	var types []string
+	if err := json.Unmarshal(response.Body, &types); err != nil {
+		return false, fmt.Errorf("%w: reading credential types of the directory: %w", ErrUnavailable, err)
 	}
-	if err := json.Unmarshal(response.Body, &credentials); err != nil {
-		return false, fmt.Errorf("%w: reading credentials: %w", ErrUnavailable, err)
-	}
-	for _, credential := range credentials {
-		if credential.Type == "password" {
-			return true, nil
-		}
-	}
-	return false, nil
+	return slices.Contains(types, "password"), nil
 }
 
 // StoredEmail is the e-mail address Keycloak has for a user and whether it is verified there.

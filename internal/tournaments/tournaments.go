@@ -6,8 +6,8 @@
 //   - Tournament templates (rules, team size, round time) are versioned and
 //     independent of events; a tournament refers to exactly one version.
 //   - A tournament belongs to an event and has a start time, a maximum number of
-//     teams and costs in tokens. Participation is allowed for whoever has the status
-//     "paid" – or "orga" if the event allows it.
+//     teams and costs in tokens. Who may take part is decided by attendance.Rules: with
+//     an entry fee the status "paid", in a free event everybody registered, and "orga" if the event allows it.
 //   - Each person pays the tournament costs from the token budget of the
 //     event when entering; withdrawing before the start refunds them.
 //   - The package deliberately does not import internal/events: it reads event data and the

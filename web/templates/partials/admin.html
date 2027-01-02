@@ -269,6 +269,26 @@
 </section>
 {{end}}
 
+{{/* The one-time code of an account that Respawn checks itself (admin.secondFactorView), only for whoever may remove it. The question names
+   what to check first: whoever asks may only pretend to be the owner. */}}
+{{define "admin_user_second_factor"}}
+<section class="card form">
+  <h2 class="form__title">Zwei-Faktor-Anmeldung</h2>
+  {{with .Status}}
+  <p><span class="status status--ok">eingerichtet am {{formatDate .SetUpAt}}</span> – {{if eq .RecoveryCodeCount 1}}noch 1 Ersatzcode{{else}}noch {{.RecoveryCodeCount}} Ersatzcodes{{end}}</p>
+  {{else}}
+  <p><span class="status status--draft">nicht eingerichtet</span></p>
+  {{end}}
+  {{if .Status}}
+  <div class="danger-zone__row">
+    <p>Hat {{.Nickname}} das Handy und die Ersatzcodes verloren, kannst du den Code entfernen. Prüf vorher, ob du wirklich mit {{.Nickname}} sprichst.</p>
+    <button class="btn btn--danger" type="button" hx-post="/admin/users/{{.UserID}}/second-factor/remove" hx-swap="none"
+            hx-confirm="Den Code von {{.Nickname}} entfernen? Bist du sicher, dass wirklich {{.Nickname}} darum bittet? {{.Nickname}} wird überall abgemeldet, und zum Anmelden genügt danach das Passwort.">Entfernen</button>
+  </div>
+  {{end}}
+</section>
+{{end}}
+
 {{/* Form to create/edit a role (roleFormData). */}}
 {{define "admin_role_form"}}
 {{$action := "/admin/roles"}}{{if not .IsNew}}{{$action = printf "/admin/roles/%d" .Role.ID}}{{end}}

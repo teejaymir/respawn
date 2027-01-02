@@ -33,7 +33,7 @@ func (s *suite) testLoginDuringKeycloakOutage(t *testing.T, fake *keycloaktest.S
 		return s.anonymous.postWithHeader(t, "/login", formValues("email", email, "password", password), "X-Forwarded-For", clientAddress)
 	}
 	describe := func(answer response) string {
-		return answer.code() + "|" + has(answer.Body, "E-Mail-Adresse oder Passwort ist falsch.")
+		return answer.code() + "|" + has(answer.Body, wrongLoginText)
 	}
 	s.check(t, "Keycloak aus: bekannte lokale Adresse, falsches Passwort", "401|1", describe(login(localEmail, "falsch1234")))
 	s.check(t, "Keycloak aus: unbekannte Adresse antwortet genauso", "401|1", describe(login("kc-ausfall-niemand@example.org", "falsch1234")))
@@ -126,7 +126,7 @@ func (s *suite) testRefusedLoginInput(t *testing.T, fake *keycloaktest.Server, t
 	for name, email := range map[string]string{"verknüpft": linkedEmail, "Team ohne lokales Passwort": unlinkedEmail, "unbekannt": unknownEmail} {
 		answer := login(email)
 		s.check(t, "Keycloak lehnt die Eingabe ab, "+name+": wie falsches Passwort, auch unter Volllast", "401|1|503|1",
-			answer.code()+"|"+has(answer.Body, "E-Mail-Adresse oder Passwort ist falsch.")+"|"+whileBusy(func() response { return login(email) }))
+			answer.code()+"|"+has(answer.Body, wrongLoginText)+"|"+whileBusy(func() response { return login(email) }))
 	}
 	answerWith(http.StatusBadGateway)
 	s.check(t, "Gegenprobe: Ausfall bleibt für beide 503", "503|503", login(linkedEmail).code()+"|"+login(unlinkedEmail).code())

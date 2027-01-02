@@ -22,7 +22,9 @@ func newGeneralFunctions(options Options) template.FuncMap {
 	location := options.Location
 	return template.FuncMap{
 		"formatDate": func(moment time.Time) string { return FormatDateTime(moment, location) },
-		"isoDate":    func(moment time.Time) string { return moment.Format(time.RFC3339) },
+		// formatTimeWithSeconds for comparing two clocks, e.g. "18:00:24 Uhr"
+		"formatTimeWithSeconds": func(moment time.Time) string { return FormatTimeWithSeconds(moment, location) },
+		"isoDate":               func(moment time.Time) string { return moment.Format(time.RFC3339) },
 		// formatDay for pure date specifications (DATE columns): without conversion into the
 		// time zone, otherwise midnight UTC would become the previous day.
 		"formatDay": FormatDate,

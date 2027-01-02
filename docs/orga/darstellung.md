@@ -32,7 +32,8 @@ einen anderen Server zeigen lässt, könnte fremde Konten übernehmen. Für alle
 2. Klicke auf **Speichern**. Ein leeres Feld löscht die Adresse; Links fehlen dann, und Discord lässt sich
    nicht einschalten.
 
-Ohne Adresse gehen auch keine Bestätigungsmails hinaus („Die öffentliche Adresse fehlt“), und
+Ohne Adresse gehen auch keine Bestätigungsmails hinaus („Die öffentliche Adresse fehlt“). [Müssen E-Mail-Adressen bestätigt
+werden](e-mail.md#bestätigte-e-mail-adressen), lehnt Respawn dann neue Registrierungen und Adressänderungen ab. Und
 Benachrichtigungs-Mails warten, bis sie gesetzt ist. Respawn nimmt die Adresse bewusst nur von hier und
 nie aus der Anfrage des Browsers – so lassen sich Links in Mails nicht auf fremde Server umbiegen. Die
 Adresse gilt für [E-Mail](e-mail.md) und [Discord](discord.md) gemeinsam; Discord zeigt sie in Schritt 4
@@ -92,9 +93,12 @@ Farben, Schriften, Maße, eigenes Layout oder eine eigene Startseite ändert man
 > **Ein Theme-Ordner bestimmt, was auf den Seiten steht – nur aus vertrauenswürdiger Quelle einbinden.**
 > Wer eine Seite bedient, handelt mit seinen eigenen Rechten. Respawn sperrt deshalb Admin-Bereich und
 > Verwaltung für eigene Templates und lädt kein Theme mit Formularen
-> ([Regeln](../betrieb/theme.md#was-ein-theme-darf)). Das CSS eines Themes kann Knöpfe aber optisch
-> verändern, auch hier im Admin-Bereich. Wirkt ein Knopf ungewohnt beschriftet, wähle **Eingebautes Theme**
-> und frag bei der Person nach, die den Ordner eingebunden hat.
+> ([Regeln](../betrieb/theme.md#was-ein-theme-darf)). Ganz verhindert das nicht, dass ein bösartiges Theme dich etwas auslösen lässt,
+> auch hier im Admin-Bereich ([bekannte Wege](../betrieb/theme.md#was-die-regeln-nicht-verhindern)).
+>
+> Sieht ein Knopf ungewohnt aus oder liegt etwas auf der Seite, das nicht dorthin gehört: nichts anklicken, nichts ziehen, nichts
+> einfügen. Bitte die Person, die den Server betreibt, das Theme dort zu entfernen. **Eingebautes Theme** hier auszuwählen ist
+> bei einem Verdacht der falsche Weg, denn auch diese Seite steckt im Rahmen des Themes.
 
 So wechselst du das Theme:
 
@@ -115,7 +119,8 @@ ersetzt, ob `theme.css` eingebunden ist und wie es um **Hell und dunkel** steht
 Außerdem:
 
 - **Neu laden** sucht neue Themes im Ordner und liest das aktive nach Änderungen neu ein.
-- **Eingebautes Theme** zeigt wieder das Aussehen von Respawn – der Ausweg, wenn ein Theme nicht mehr passt.
+- **Eingebautes Theme** zeigt wieder das Aussehen von Respawn – der Ausweg, wenn ein Theme nicht mehr passt (bei Verdacht auf ein
+  bösartiges Theme siehe oben).
 - **Nicht gefunden** heißt: Der Ordner des aktiven Themes fehlt (gelöscht oder umbenannt). Die Seite zeigt
   das eingebaute Aussehen, bis er wieder da ist (**Neu laden**) oder du ein anderes wählst.
 - **Rückfälle** zählt Seiten, bei denen ein Template des Themes scheiterte und Respawn die eingebaute

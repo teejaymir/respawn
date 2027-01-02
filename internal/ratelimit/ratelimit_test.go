@@ -137,3 +137,22 @@ func TestClientNetworkKey(t *testing.T) {
 		}
 	}
 }
+
+// TestClientSiteKey checks the wider key: IPv4 as it is, IPv6 per /48.
+func TestClientSiteKey(t *testing.T) {
+	cases := map[string]string{
+		"192.0.2.1":            "192.0.2.1",
+		"::ffff:192.0.2.1":     "192.0.2.1",
+		"2001:db8:1:2:3:4:5:6": "2001:db8:1::/48",
+		"2001:db8:1:ffff::2":   "2001:db8:1::/48",
+		"2001:db8:2:2::1":      "2001:db8:2::/48",
+		"fe80::1%eth0":         "fe80::/48",
+		"not an address":       "not an address",
+		"":                     "",
+	}
+	for clientIP, want := range cases {
+		if got := ClientSiteKey(clientIP); got != want {
+			t.Errorf("ClientSiteKey(%q) = %q, want %q", clientIP, got, want)
+		}
+	}
+}

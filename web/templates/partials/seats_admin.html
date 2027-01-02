@@ -13,7 +13,7 @@
     <p>
       {{.ReservedCount}} von {{.SeatCount}} Plätzen vergeben
       {{- with .BlockedCount}} · {{.}} gesperrt{{with $.PlanBlockedCount}} (davon {{.}} aus dem Sitzplan){{end}}{{end}}
-      · {{.HolderCount}} mit Anspruch (bezahlt oder Orga)
+      · {{.HolderCount}} mit Anspruch ({{if .IsFree}}angemeldet{{else}}bezahlt{{end}} oder Orga)
       <span class="table__secondary">{{template "seat_window_text" .}}</span>
     </p>
     {{if .CanManage}}<a class="btn btn--primary" href="/management/events/{{.EventID}}/seats">Platzvergabe öffnen</a>{{end}}
@@ -40,7 +40,7 @@
   <dl class="card facts">
     <div><dt>Vergeben</dt><dd>{{.Summary.ReservedCount}} von {{.Summary.SeatCount}} Plätzen</dd></div>
     <div><dt>Gesperrt</dt><dd>{{.Summary.BlockedCount}}{{with .Summary.PlanBlockedCount}} (davon {{.}} aus dem Sitzplan){{end}}</dd></div>
-    <div><dt>Mit Anspruch</dt><dd>{{.Summary.HolderCount}} (bezahlt oder Orga)</dd></div>
+    <div><dt>Mit Anspruch</dt><dd>{{.Summary.HolderCount}} ({{if .Summary.IsFree}}angemeldet{{else}}bezahlt{{end}} oder Orga)</dd></div>
     <div><dt>Platzwahl</dt><dd>{{template "seat_window_text" .Summary}}</dd></div>
   </dl>
 
@@ -156,7 +156,7 @@
       {{range .Rows}}
       <tr>
         <td class="seat-holders__person">{{.Nickname}}<span class="table__secondary">{{.FullName}}</span></td>
-        <td class="seat-holders__status">{{if eq .Status "orga"}}Orga{{else}}bezahlt{{end}}</td>
+        <td class="seat-holders__status">{{.StatusLabel}}</td>
         <td class="seat-holders__seat">{{with .SeatLabel}}{{.}}{{else}}<span class="text-muted">–</span>{{end}}
           {{- if $.IsHolderSeatMissing .}} <span class="tag">nicht mehr im Plan</span>{{end}}</td>
         <td class="table__actions">
@@ -178,6 +178,6 @@
 {{else if or .Query .SeatFilter}}
 <p class="empty">Niemand passt zur Suche.</p>
 {{else}}
-<p class="empty">Noch niemand mit Status bezahlt oder Orga.</p>
+<p class="empty">{{if .Event.Rules.IsFree}}Noch niemand angemeldet.{{else}}Noch niemand mit Status bezahlt oder Orga.{{end}}</p>
 {{end}}
 {{end}}

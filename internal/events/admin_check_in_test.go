@@ -12,7 +12,6 @@ import (
 
 	"respawn/internal/attendance"
 	"respawn/internal/auth"
-	"respawn/internal/messages"
 )
 
 // TestNormalizeLANCardID checks that a scanned or typed number compares with the stored one.
@@ -117,40 +116,52 @@ func TestFullEventWarning(t *testing.T) {
 		{name: "check in", step: stepCheckIn},
 		{name: "checked in", step: stepCheckedIn},
 	}
-	for _, paidCount := range []int{19, 20, 21} {
-		event := Event{MaxParticipants: 20, PaidCount: paidCount}
-		for _, testCase := range steps {
-			warning := fullEventWarning(event, testCase.step)
-			if isExpected := testCase.isWarns && paidCount >= 20; isExpected != (warning != "") {
-				t.Errorf("%s with %d / 20 paid: warning %q", testCase.name, paidCount, warning)
-			}
-			if warning != "" && !strings.Contains(warning, fmt.Sprintf("(%d / 20)", paidCount)) {
-				t.Errorf("%s: warning without the numbers: %q", testCase.name, warning)
+	for _, takenPlaces := range []int{19, 20, 21} {
+		for taken, event := range map[string]Event{
+			"bezahlt": {MaxParticipants: 20, EntryFeeCents: 2500, PaidCount: takenPlaces, ParticipantCount: takenPlaces + 5},
+			"belegt":  {MaxParticipants: 20, ParticipantCount: takenPlaces},
+		} {
+			for _, testCase := range steps {
+				warning := fullEventWarning(event, testCase.step)
+				if isExpected := testCase.isWarns && takenPlaces >= 20; isExpected != (warning != "") {
+					t.Errorf("%s with %d / 20 %s: warning %q", testCase.name, takenPlaces, taken, warning)
+				}
+				if warning != "" && !strings.Contains(warning, fmt.Sprintf("Plätze sind %s (%d / 20)", taken, takenPlaces)) {
+					t.Errorf("%s: warning without the word or the numbers: %q", testCase.name, warning)
+				}
 			}
 		}
 	}
 }
 
 // TestLimitWarning: an overbooked event warns after every action, a full one only after a
-// registration.
+// registration – and not at all if the event is free, because the registration was allowed to take the last place.
 func TestLimitWarning(t *testing.T) {
-	free := Event{MaxParticipants: 20, PaidCount: 19}
-	full := Event{MaxParticipants: 20, PaidCount: 20}
-	overbooked := Event{MaxParticipants: 20, PaidCount: 21}
+	event := func(paidCount int) Event {
+		return Event{MaxParticipants: 20, EntryFeeCents: 2500, PaidCount: paidCount, ParticipantCount: 30}
+	}
+	free, full, overbooked := event(19), event(20), event(21)
 
 	for _, isRegistration := range []bool{false, true} {
 		if warning := limitWarning(free, isRegistration); warning != "" {
 			t.Errorf("free places (registration %t): %q", isRegistration, warning)
 		}
 		warning := limitWarning(overbooked, isRegistration)
-		if warning != messages.TextWith("events.limit_exceeded", map[string]any{"PaidCount": 21, "MaxParticipants": 20}) {
+		if warning != "Gespeichert – Achtung: Teilnehmerlimit überschritten (21 / 20 bezahlt)." {
 			t.Errorf("overbooked (registration %t): %q", isRegistration, warning)
+		}
+		if warning := limitWarning(Event{MaxParticipants: 20, ParticipantCount: 20}, isRegistration); warning != "" {
+			t.Errorf("free event, last place taken (registration %t): %q", isRegistration, warning)
+		}
+		warning = limitWarning(Event{MaxParticipants: 20, ParticipantCount: 21, PaidCount: 1}, isRegistration)
+		if warning != "Gespeichert – Achtung: Teilnehmerlimit überschritten (21 / 20 belegt)." {
+			t.Errorf("free event, overbooked (registration %t): %q", isRegistration, warning)
 		}
 	}
 	if warning := limitWarning(full, false); warning != "" {
 		t.Errorf("full, no registration: %q", warning)
 	}
-	if warning := limitWarning(full, true); warning != allPlacesPaidText(full) {
+	if warning := limitWarning(full, true); warning != "Achtung: Alle Plätze sind bezahlt (20 / 20)." {
 		t.Errorf("full, registration: %q", warning)
 	}
 }

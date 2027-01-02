@@ -142,7 +142,7 @@ func (s *suite) testSecurityEscaping(t *testing.T) {
 
 	// ---------- Event ----------
 	admin.postHTMX(t, "/management/events", formValues("name", xssName, "starts_at", "2031-08-10T18:00", "ends_at", "2031-08-12T14:00",
-		"max_participants", "10", "min_age", "0", "max_tournament_tokens", "0"))
+		"max_participants", "10", "min_age", "0", "max_tournament_tokens", "0", "has_entry_fee", "0"))
 	securityEventID := s.queryText(t, "SELECT id FROM events WHERE name=$1", xssName)
 	requireID(t, "XSS-Event", securityEventID)
 	publicEvents := anonymous.get(t, "/").Body + anonymous.get(t, "/events").Body + anonymous.get(t, "/events/"+securityEventID).Body

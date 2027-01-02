@@ -98,6 +98,7 @@ type Server struct {
 	userListBlock *requestBlock
 	// tokenAnswer replaces the answer of the token endpoint while set (see AnswerTokenRequests)
 	tokenAnswer http.HandlerFunc
+	codes       codeState // see codes.go
 }
 
 // requestBlock holds requests until released: reached is closed when the first one arrives.
@@ -156,6 +157,7 @@ func NewServer() *Server {
 	mux.HandleFunc("PUT "+adminPath+"/users/{id}", server.requireServiceAccount(server.serveUpdateUser))
 	mux.HandleFunc("PUT "+adminPath+"/users/{id}/reset-password", server.requireServiceAccount(server.serveResetPassword))
 	mux.HandleFunc("GET "+adminPath+"/users/{id}/credentials", server.requireServiceAccount(server.serveCredentials))
+	mux.HandleFunc("GET "+adminPath+"/users/{id}/configured-user-storage-credential-types", server.requireServiceAccount(server.serveStorageCredentialTypes))
 
 	// Every endpoint, or only the Admin API, answers 503 while the fake is switched to unavailable;
 	// a hidden Admin API answers 404
@@ -606,11 +608,16 @@ func (server *Server) serveToken(w http.ResponseWriter, r *http.Request) {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "unreadable form")
 		return
 	}
+	server.noteLogin(r)
 	server.mutex.Lock()
 	tokenAnswer := server.tokenAnswer
 	server.mutex.Unlock()
 	if tokenAnswer != nil {
 		tokenAnswer(w, r)
+		return
+	}
+	if hasOverlongField(r.PostForm) {
+		w.WriteHeader(http.StatusRequestEntityTooLarge)
 		return
 	}
 	clientID, clientSecret := r.PostForm.Get("client_id"), r.PostForm.Get("client_secret")
@@ -633,23 +640,46 @@ func (server *Server) serveToken(w http.ResponseWriter, r *http.Request) {
 		server.serviceAccountTokens[token] = true
 		writeJSON(w, http.StatusOK, map[string]any{"access_token": token, "token_type": "Bearer", "expires_in": 300})
 	case "password":
-		server.servePasswordGrantLocked(w, clientID, r.PostForm.Get("username"), r.PostForm.Get("password"))
+		server.servePasswordGrantLocked(w, clientID, r.PostForm)
 	default:
 		writeOAuthError(w, http.StatusBadRequest, "unsupported_grant_type", "grant type not supported")
 	}
 }
 
+// MaxFormFieldLength is how many characters Keycloak takes in one field of a form (Quarkus, measured with 26.8.1). It answers
+// a longer one with 413 before it looks at client or user.
+const MaxFormFieldLength = 131072
+
+// hasOverlongField reports whether a field of the form is longer than Keycloak takes.
+func hasOverlongField(form url.Values) bool {
+	for _, values := range form {
+		for _, value := range values {
+			if len(value) > MaxFormFieldLength {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // servePasswordGrantLocked checks the user and answers with an access and an ID token. The order is that of the real Keycloak, measured
 // with 26.8.1, also with its brute force detection: only the right password learns that the account is disabled or not fully set up.
-// The caller holds the mutex.
-func (server *Server) servePasswordGrantLocked(w http.ResponseWriter, clientID, login, password string) {
-	id, user := server.findByLoginLocked(login)
-	if user == nil || user.Password == "" || user.Password != password {
-		writeOAuthError(w, http.StatusUnauthorized, "invalid_grant", "Invalid user credentials")
+// A wrong or missing code gets the answer of a wrong password. The caller holds the mutex.
+func (server *Server) servePasswordGrantLocked(w http.ResponseWriter, clientID string, form url.Values) {
+	id, user := server.findByLoginLocked(form.Get("username"))
+	if user == nil || user.Password == "" || user.Password != form.Get("password") {
+		server.countFailedLoginLocked(id)
+		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "Invalid user credentials")
 		return
 	}
 	if !user.IsEnabled {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "Account disabled")
+		return
+	}
+	isCodeAccepted, isCodeChecked := server.checkCodeLocked(id, form.Get("totp"))
+	if !isCodeAccepted {
+		server.countFailedLoginLocked(id)
+		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "Invalid user credentials")
 		return
 	}
 	if len(user.RequiredActions) > 0 {
@@ -657,12 +687,16 @@ func (server *Server) servePasswordGrantLocked(w http.ResponseWriter, clientID, 
 		return
 	}
 	now := time.Now()
-	idToken, err := server.signIDTokenLocked(map[string]any{
+	claims := map[string]any{
 		"iss": server.issuerLocked(), "sub": id, "aud": clientID,
 		"exp": now.Add(5 * time.Minute).Unix(), "iat": now.Unix(),
 		"email": user.Email, "email_verified": user.IsEmailVerified, "preferred_username": user.Username,
 		"given_name": user.FirstName, "family_name": user.LastName,
-	})
+	}
+	if server.codes.methodsClaim != nil {
+		claims["amr"] = server.codes.methodsClaim(isCodeChecked)
+	}
+	idToken, err := server.signIDTokenLocked(claims)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -1023,7 +1057,8 @@ func (server *Server) serveResetPassword(w http.ResponseWriter, r *http.Request)
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// serveCredentials answers GET /users/{id}/credentials: one password entry if a password is set.
+// serveCredentials answers GET /users/{id}/credentials: one entry each for a password and a code that is set up.
+// A password in a directory is missing (KeepPasswordInDirectory).
 func (server *Server) serveCredentials(w http.ResponseWriter, r *http.Request) {
 	server.mutex.Lock()
 	defer server.mutex.Unlock()
@@ -1033,8 +1068,11 @@ func (server *Server) serveCredentials(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	credentials := []map[string]any{}
-	if user.Password != "" {
+	if user.Password != "" && !server.codes.directoryUsers[r.PathValue("id")] {
 		credentials = append(credentials, map[string]any{"id": "credential-1", "type": "password"})
+	}
+	if _, isSetUp := server.codes.validCodes[r.PathValue("id")]; isSetUp {
+		credentials = append(credentials, map[string]any{"id": "credential-2", "type": "otp"})
 	}
 	writeJSON(w, http.StatusOK, credentials)
 }

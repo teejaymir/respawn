@@ -158,15 +158,18 @@ func (s *Store) Create(ctx context.Context, input Input) (Event, error) {
 
 // Update saves name, period, registration rules, entry fee, location, seating plan, seat
 // selection window, the tournament settings and the visibility of an event. A changed entry fee does not touch
-// payments made before (they keep their own amount). ErrSeatsReserved if the seating plan
-// changes while seats of the event are reserved or blocked – the foreign key of event_seats
-// refuses it (see 0024_event_seats). ErrLocationNotFound and ErrSeatingPlanNotFound as in Create.
+// payments made before (they keep their own amount). If the event is not over, the seats of everybody who may not have
+// one (any more) are freed and returned: people who have not paid, once a free event costs an entry fee.
+//
+// ErrSeatsReserved if the seating plan changes while seats of the event are reserved or blocked – the foreign key of
+// event_seats refuses it (see 0024_event_seats). ErrLocationNotFound and ErrSeatingPlanNotFound as in Create.
 //
 // loadedUpdatedAt is updated_at of the event as the form was loaded: if somebody has saved it since then, nothing is
 // saved and ErrChanged comes back; ErrNotFound if the event is gone. Only this function writes updated_at, so nothing
 // else (registrations, seats, payments) makes an open form outdated.
-func (s *Store) Update(ctx context.Context, id int64, loadedUpdatedAt time.Time, input Input) (Event, error) {
+func (s *Store) Update(ctx context.Context, id int64, loadedUpdatedAt time.Time, input Input) (Event, []seats.ReleasedSeat, error) {
 	var event Event
+	var releasedSeats []seats.ReleasedSeat
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		// 1. Lock the event. Blocks of the old seating plan that the orga lifted for this event go with the plan; they
 		// would stop the change (see seats.DeleteLiftedPlanBlocksOfOtherPlans)
@@ -203,11 +206,16 @@ func (s *Store) Update(ctx context.Context, id int64, loadedUpdatedAt time.Time,
 		if err := saveVisibleRoles(ctx, tx, id, input); err != nil {
 			return err
 		}
-		event, err = getEvent(ctx, tx, id, 0)
+		if event, err = getEvent(ctx, tx, id, 0); err != nil || event.HasEnded() {
+			return err
+		}
+
+		// 4. Seats nobody may have any more; last, because they come after the roles in the lock order
+		releasedSeats, err = seats.ReleaseAllIneligible(ctx, tx, id)
 		return err
 	})
 	if err != nil {
-		return Event{}, err
+		return Event{}, nil, err
 	}
-	return event, nil
+	return event, releasedSeats, nil
 }

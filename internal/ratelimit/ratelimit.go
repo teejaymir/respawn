@@ -2,7 +2,7 @@
 // instance. A restart resets the counters. That is acceptable: most windows last up to an hour, and the longest,
 // 24 hours for the notices about a changed address, only keeps a mailbox from being flooded.
 //
-// It is shared by the login lockout and the registration protection (internal/account), the
+// It is shared by the login lockout, the registration protection and the limit for taken addresses (internal/account), the
 // requests for confirmation and reset mails and the notices about a changed address
 // (internal/emailconfirm, internal/passwordreset), the
 // nickname lookup of a payment (internal/payments) and the bounds of the security incidents
@@ -235,6 +235,17 @@ func DescribeUser(key string) Subject {
 // usually has a whole /64 and single addresses would give a client unlimited keys. Anything
 // that is no IP address is used unchanged.
 func ClientNetworkKey(clientIP string) string {
+	return networkKey(clientIP, 64)
+}
+
+// ClientSiteKey is ClientNetworkKey with the /48 network of an IPv6 address: a connection has at least a /64, often a /56 and rarely
+// more than a /48. Neighbours of the same provider may share one, so nobody may be turned away for it. It is good for taking turns.
+func ClientSiteKey(clientIP string) string {
+	return networkKey(clientIP, 48)
+}
+
+// networkKey is the key of a client address with IPv6 addresses shortened to prefixLength bits (see ClientNetworkKey).
+func networkKey(clientIP string, prefixLength int) string {
 	address, err := netip.ParseAddr(clientIP)
 	if err != nil {
 		return clientIP
@@ -243,7 +254,7 @@ func ClientNetworkKey(clientIP string) string {
 	if address.Is4() {
 		return address.String()
 	}
-	network, err := address.WithZone("").Prefix(64)
+	network, err := address.WithZone("").Prefix(prefixLength)
 	if err != nil {
 		return clientIP
 	}

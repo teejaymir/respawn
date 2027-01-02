@@ -140,9 +140,26 @@ func TestEventStatus(t *testing.T) {
 		t.Error("past event: expected over and not running")
 	}
 
-	// Fully booked counts only paid seats
-	if (Event{MaxParticipants: 2, PaidCount: 1}).IsFull() || !(Event{MaxParticipants: 2, PaidCount: 2}).IsFull() {
-		t.Error("IsFull: expected fully booked from MaxParticipants paid seats")
+	// Places: with an entry fee only who has paid takes one, in a free event everybody registered
+	for _, testCase := range []struct {
+		description                                    string
+		event                                          Event
+		wantTaken                                      int
+		isFull, isOverbooked, isRegistrationFull, free bool
+	}{
+		{"entry fee, one of two paid", Event{EntryFeeCents: 1, MaxParticipants: 2, PaidCount: 1, ParticipantCount: 9}, 1, false, false, false, false},
+		{"entry fee, all paid", Event{EntryFeeCents: 1, MaxParticipants: 2, PaidCount: 2, ParticipantCount: 9}, 2, true, false, false, false},
+		{"entry fee, too many paid", Event{EntryFeeCents: 1, MaxParticipants: 2, PaidCount: 3, ParticipantCount: 9}, 3, true, true, false, false},
+		{"free, one of two", Event{MaxParticipants: 2, ParticipantCount: 1}, 1, false, false, false, true},
+		{"free, all taken", Event{MaxParticipants: 2, PaidCount: 1, ParticipantCount: 2}, 2, true, false, true, true},
+		{"free, too many", Event{MaxParticipants: 2, ParticipantCount: 3}, 3, true, true, true, true},
+	} {
+		event := testCase.event
+		if event.TakenPlaces() != testCase.wantTaken || event.IsFull() != testCase.isFull || event.IsOverbooked() != testCase.isOverbooked ||
+			event.IsRegistrationFull() != testCase.isRegistrationFull || event.IsFree() != testCase.free {
+			t.Errorf("%s: %d taken, full %v, overbooked %v, registration full %v, free %v", testCase.description, event.TakenPlaces(),
+				event.IsFull(), event.IsOverbooked(), event.IsRegistrationFull(), event.IsFree())
+		}
 	}
 
 	// Registration start

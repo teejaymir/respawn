@@ -80,8 +80,8 @@ Für den **Betrieb** heißt das: Server nutzen das Image eines Releases, nie den
 
 ### Container-Images
 
-Jeder Push auf `develop` und jeder Versions-Tag baut per Gitea Actions ein Image. Ein Push auf `main` baut nichts; `:latest` entsteht mit dem Versions-Tag und ist dasselbe
-Image wie die Version (Details: [Container-Image](container-image.md)):
+Jeder Push auf `develop` und jeder Versions-Tag baut per Gitea Actions ein Image. Ein Push auf `main` baut nichts; `:latest` entsteht mit dem höchsten Versions-Tag und ist dasselbe
+Image wie diese Version (Details: [Container-Image](container-image.md)):
 
 | Auslöser | Image-Tag | Registry |
 |---|---|---|
@@ -181,13 +181,12 @@ Features geschnitten.
 
 ## Release erstellen
 
-1. Kurzen Freeze auf `develop` ankündigen. Ab jetzt werden nur noch Bugfixes gemergt.
-2. Stand abnehmen – bis es eine Testumgebung gibt im Dev-System auf dem Stand von `develop`. Dazu einmal eine neue Installation mit
-   den Dateien aus `deploy/` starten, wie unter
-   [Lokal bauen und ausprobieren](container-image.md#lokal-bauen-und-ausprobieren), und in `.env` nur ändern, was dort steht. Grund: In
-   `0.7.0` startete eine neue Installation nicht, weil eine Zeile der Vorlage auskommentiert war. Im Dev-System fällt das nicht auf.
-3. CHANGELOG per Pull Request in `develop` aktualisieren (Branch z. B. `feature/release-1-5-0`). Die
-   Einträge ergeben sich aus den Commit-Titeln seit dem letzten Tag:
+1. Kurzen Freeze auf `develop` ankündigen. Ab jetzt werden nur noch Bugfixes gemergt. Nachsehen, dass die Tokens für Docker Hub und GitHub nicht
+   abgelaufen sind: Scheitert nur das Image, steht der Quellcode trotzdem schon auf GitHub.
+2. Das Release per Pull Request in `develop` vorbereiten (Branch z. B. `feature/release-1-5-0`). Er enthält drei Dinge:
+   - **`make pins`:** holt die aktuellen [Basis-Images](container-image.md#feste-prüfsummen) mit ihren Sicherheitsupdates,
+   - **`RESPAWN_VERSION=1.5.0`** in `deploy/.env.example`: Diese Version bekommt jede neue Installation. `go test` verlangt, dass sie zum CHANGELOG passt,
+   - **den CHANGELOG.** Die Einträge ergeben sich aus den Commit-Titeln seit dem letzten Tag:
 
    ```sh
    git fetch --tags
@@ -200,6 +199,10 @@ Features geschnitten.
 
    Danach muss der letzte Lauf von **container-image** auf `develop` grün sein: Er sucht auch nach privaten Angaben, die nicht
    veröffentlicht werden dürfen.
+3. Stand abnehmen – bis es eine Testumgebung gibt im Dev-System auf dem Stand von `develop`. Dazu einmal eine neue Installation mit
+   den Dateien aus `deploy/` starten, wie unter
+   [Lokal bauen und ausprobieren](container-image.md#lokal-bauen-und-ausprobieren), und in `.env` nur ändern, was dort steht. Grund: In
+   `0.7.0` startete eine neue Installation nicht, weil eine Zeile der Vorlage auskommentiert war. Im Dev-System fällt das nicht auf.
 4. Pull Request `develop` → `main` öffnen und mit **Merge-Commit** übernehmen, nicht squashen. So bleibt
    die Historie erhalten.
 5. Release auf `main` taggen. Die Befehle hängen mit `&&` zusammen, damit nach einem Fehler kein Tag entsteht. `HOMELAB_REPOSITORY`
@@ -209,14 +212,25 @@ Features geschnitten.
    git switch main && git pull &&
      HOMELAB_REPOSITORY=git.example.org bash scripts/check-private-data.sh HEAD &&
      git tag -a v1.5.0 -m "Release 1.5.0" &&
+     bash scripts/check-release-tag.sh refs/tags/v1.5.0 &&
      git push origin v1.5.0
    ```
+
+   Lehnt `check-release-tag.sh` den Tag ab, ist noch nichts passiert: `git tag -d v1.5.0`, den Fehler per Pull Request in `develop` beheben und ab Schritt 4
+   weitermachen. **Beim Hotfix** stattdessen per Pull Request in `main` und dann nur diesen Schritt wiederholen, sonst ginge der ganze Stand von `develop` mit hinaus. Nach dem Push gibt es kein Zurück mehr, dann fällt die Version aus.
 
    > **Der Tag veröffentlicht, und das lässt sich nicht zurückholen:** Er schickt das Image zu Docker Hub und den Quellcode zu
    > GitHub. Vorher prüfen, dass `main` wirklich der abgenommene Stand ist.
 
 6. Unter **Actions** beide Läufe abwarten: **container-image** (Images `:1.5.0` und `:latest`) und **publish-source** (Quellcode).
    Ist einer rot, hilft [Fehlerbilder](container-image.md#fehlerbilder) bzw. [Wenn etwas schiefgeht](quellcode-veroeffentlichen.md#wenn-etwas-schiefgeht).
+   **Ist nur container-image rot, eilt es:** Die Vorlage auf GitHub nennt die neue Version schon, und jede neue Installation scheitert, bis ihr Image da ist.
+   Danach [vergleichen](container-image.md#ein-veröffentlichtes-image-prüfen), ob das Image wirklich aus diesem Quellcode stammt:
+
+   ```sh
+   bash scripts/check-published.sh 1.5.0
+   ```
+
    Dann deployen: auf dem Server `RESPAWN_VERSION=1.5.0` in `.env` setzen, `podman compose pull` und
    `podman compose up -d --force-recreate` (siehe
    [Update auf eine neue Version](../betrieb/backup-und-updates.md#update-auf-eine-neue-version)).
@@ -237,14 +251,31 @@ Für dringende Fixes der Produktion.
    git switch -c hotfix/null-pointer-checkout
    ```
 
-2. Fix umsetzen und testen, den Eintrag für die Patch-Version in `CHANGELOG.md` ergänzen, Pull Request
-   gegen `main` öffnen, Review abwarten und mit Merge-Commit mergen. Ändert der Fix `deploy/`, vorher eine neue Installation damit
-   starten (wie beim [Release](#release-erstellen), Schritt 2).
-3. Patch-Version taggen, z. B. `v1.4.1`, beide Läufe abwarten und deployen (wie beim
+2. Fix umsetzen und testen, den Eintrag für die Patch-Version in `CHANGELOG.md` ergänzen, dieselbe Version in `deploy/.env.example`
+   eintragen und `make pins` ausführen (wie beim [Release](#release-erstellen), Schritt 2). Pull Request
+   gegen `main` öffnen, Review abwarten und mit Merge-Commit mergen. Ändert der Fix `deploy/` mehr als die Version, vorher eine neue Installation damit
+   starten (Schritt 3 dort).
+3. Patch-Version taggen, z. B. `v1.4.1`, beide Läufe abwarten, vergleichen und deployen (wie beim
    [Release](#release-erstellen), Schritte 5 und 6). Auch dieser Tag veröffentlicht sofort und endgültig, und kein Build von `develop` hat den Stand vorher
    geprüft: `check-private-data.sh` aus Schritt 5 nicht auslassen.
 4. `main` per Pull Request nach `develop` mergen (Merge-Commit), damit der Fix im nächsten Release nicht
    wieder verschwindet. Ist `develop` gerade im Freeze, trotzdem sofort mergen.
+
+   **Meldet Gitea Konflikte,** hat `develop` das nächste Release schon vorbereitet. Beide Branches sind geschützt, die Konflikte löst du deshalb auf einem eigenen:
+
+   ```sh
+   git switch develop && git pull
+   git switch -c feature/back-merge-1-4-1
+   git merge origin/main
+   ```
+
+   | Datei | Was bleibt |
+   |---|---|
+   | `CHANGELOG.md` | beide Abschnitte, die höhere Version oben |
+   | `deploy/.env.example` | die höhere Version |
+   | `Dockerfile` | die Seite mit der höheren Go-Version, bei gleicher eine von beiden, danach `make pins` |
+
+   Dann `git add` und `git commit`, die Prüfungen laufen lassen und statt des ersten Pull Requests einen von diesem Branch nach `develop` öffnen. Auch ihn mit **Merge-Commit** übernehmen. Gitea schlägt Squash vor, damit fehlte `develop` der Commit von `main` wieder.
 
 ## Versionierung und Tags
 

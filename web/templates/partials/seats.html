@@ -8,14 +8,17 @@
    locations.css); seats carry their state as seat-map__seat--<state>. Free seats the viewer may
    pick are submit buttons with name="seat" – the surrounding form posts the label. On the page where
    the orga picks a seat for a person (management_event_seat_pick) blocked seats are buttons too
-   (assigning one lifts its block).
+   (assigning one lifts its block). On the event page (.ChooseURL) every button sends itself and asks
+   first: htmx remembers the clicked button of a form only while it has the focus, and a dialog takes it. So the
+   request and the question belong to the button and not to the form.
    The map scrolls and is replaced on every swap, so it carries data-keep-scroll and a fixed id
    (app.js restores the scroll position). There is exactly one map per page: the event page, the
    seat assignment of the organizers and the page where they pick a seat never show two. */}}
 {{define "seat_map"}}
 <div id="seat-map" data-keep-scroll class="seat-map">
-  <div class="seat-map__grid" style="--seating-width: {{.Width}}; --seating-height: {{.Height}}">
-    {{- range .Cells}}
+  <div class="seat-map__grid" style="--seating-width: {{.Width}}; --seating-height: {{.Height}}"
+       {{- if .ChooseURL}} hx-target="#event-seats" hx-swap="outerHTML"{{end}}>
+    {{- range $cell := .Cells}}
     {{- if .IsSelectable}}
     <button class="seating-cell seating-cell--seat{{with .GroupColor}} seating-cell--group-{{.}}{{end}} seat-map__seat seat-map__seat--{{.State}}"
             type="submit" name="seat" value="{{.SeatLabel}}" style="--column: {{.Column}}; --row: {{.Row}}"
@@ -24,6 +27,9 @@
             aria-label="Platz {{.SeatLabel}} wählen, gesperrt – die Sperre wird aufgehoben"
             {{- else}}
             title="{{.SeatLabel}} – frei" aria-label="Platz {{.SeatLabel}} wählen"
+            {{- end}}
+            {{- if $.ChooseURL}} hx-post="{{$.ChooseURL}}"
+            hx-confirm="{{with $.ViewerSeat}}Von Platz {{.}} auf {{$cell.SeatLabel}} wechseln? {{.}} wird dann frei.{{else}}Platz {{.SeatLabel}} nehmen?{{end}}"
             {{- end}}>{{template "seating_cell_content" .}}</button>
     {{- else}}
     <span class="seating-cell seating-cell--{{.Type}}{{with .Direction}} seating-cell--{{.}}{{end}}{{with .GroupColor}} seating-cell--group-{{.}}{{end}}{{with .State}} seat-map__seat seat-map__seat--{{.}}{{end}}"
@@ -69,12 +75,13 @@
 
 {{/* ---------- Event page ----------
    Section "Sitzplan" (seats.EventSeats) below the event card. Every action returns the whole
-   section anew (hx-target on the section); choosing works without JavaScript too (form with
-   action, redirect to the event page), releasing needs HTMX (DELETE) like withdrawing from the
-   event. What the viewer may do is decided by the server (Store.Reserve) – the template only
+   section anew (hx-target on the section). Choosing, changing and releasing ask first
+   (confirm_dialog on the page). Choosing works without JavaScript too (form with action, redirect to
+   the event page; nobody asks then), releasing needs HTMX (DELETE) like withdrawing from the event. What the viewer may do is decided by the server (Store.Reserve) – the template only
    chooses the text:
-   - paid and open: free seats are buttons, plus a list of the free seats and "Platz freigeben";
-   - registered (not paid): picks after paying; orga: the orga places its members;
+   - may choose (attendance.Rules: paid, in a free event also registered) and open: free seats are buttons, plus a
+     list of the free seats and "Platz freigeben";
+   - registered with an entry fee still to pay: picks after paying; orga: the orga places its members;
    - not registered or not logged in: only the map. */}}
 {{define "event_seats"}}
 <section id="event-seats" class="card event-seats" aria-labelledby="event-seats-title">
@@ -99,10 +106,10 @@
     {{end}}
   </div>
 
-  {{/* The map; while the viewer may choose, free seats are buttons of this form */}}
+  {{/* The map; while the viewer may choose, free seats are buttons of this form. With HTMX each button
+     sends itself after the question and replaces this section (see seat_map). */}}
   {{if .CanChoose}}
-  <form action="/events/{{.EventID}}/seat" method="post"
-        hx-post="/events/{{.EventID}}/seat" hx-target="#event-seats" hx-swap="outerHTML">
+  <form action="/events/{{.EventID}}/seat" method="post">
     {{template "seat_map" .Map}}
   </form>
   {{else}}
@@ -115,7 +122,8 @@
   <div class="event-seats__actions">
     {{if .FreeSeats}}
     <form class="event-seats__choose" action="/events/{{.EventID}}/seat" method="post"
-          hx-post="/events/{{.EventID}}/seat" hx-target="#event-seats" hx-swap="outerHTML">
+          hx-post="/events/{{.EventID}}/seat" hx-target="#event-seats" hx-swap="outerHTML"
+          hx-confirm="Den gewählten Platz nehmen?{{with .ViewerSeat}} {{.}} wird dann frei.{{end}}">
       <label class="visually-hidden" for="event-seats-select">Freier Platz</label>
       <select id="event-seats-select" name="seat" required>
         {{range .FreeSeats}}<option value="{{.Label}}">{{.Label}}</option>{{end}}

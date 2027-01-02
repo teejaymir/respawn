@@ -1,6 +1,122 @@
 {{/* Fragments of Admin → Sicherheit (pages/admin_security.html, package internal/security). The
    e-mail addresses in both tables are whatever somebody typed at a login or registration. */}}
 
+{{/* ---------- Published credentials ---------- */}}
+
+{{/* One notice for each published credential in use, with the next step, or nothing; expects security.KnownCredentials (always empty
+   for everybody but administrators). The order of the steps for the first administrator matters: with the address
+   changed first the notice would be gone while the published password still works. */}}
+{{define "admin_security_known_credentials"}}
+{{if .IsAny}}
+<section class="security-section" aria-labelledby="security-known-credentials-heading">
+  <h2 id="security-known-credentials-heading">Bekannte Zugangsdaten</h2>
+  <p>Diese Zugangsdaten stehen im veröffentlichten Quellcode, jeder kann sie nachlesen. Sieh zuerst nach, ob sie schon jemand
+    benutzt hat. Wie das geht und alle Schritte danach stehen im Wiki unter „Fehlersuche“, Abschnitt „Bekannte Zugangsdaten“.</p>
+  {{with .ActiveSampleAccounts}}
+  <p class="alert alert--error" role="alert">{{if eq . 1}}Ein Testkonto des Entwicklungssystems ist aktiv. Sein{{else}}{{.}} Testkonten des Entwicklungssystems sind aktiv. Ihr{{end}}
+    Passwort steht im veröffentlichten Quellcode, falls es niemand geändert hat.
+    <a href="/admin/users?q=%40respawn.test">Testkonten ansehen</a> und sperren. Der erste Administrator lässt sich nicht sperren: Gib
+    ihm zuerst ein neues Passwort und danach eine eigene E-Mail-Adresse.</p>
+  {{end}}
+  {{if .IsKeycloakSecretKnown}}
+  <p class="alert alert--error" role="alert">Das Client-Secret für Keycloak ist das aus dem Entwicklungssystem. Wer dein Keycloak erreicht, kann
+    damit Konten anlegen und Passwörter ändern. Erzeuge in Keycloak ein neues und trage es gleich danach unter
+    <a href="/admin/settings/keycloak">Admin → Keycloak</a> ein.</p>
+  {{end}}
+  {{if .IsDatabasePasswordKnown}}
+  <p class="alert alert--warning" role="status">Das Passwort der Datenbank stammt aus der Vorlage oder dem Entwicklungssystem. Es nützt nur jemandem, der schon
+    im Netz der Container ist. Ändere es trotzdem, die Schritte stehen im Wiki unter „Konfiguration“.</p>
+  {{end}}
+</section>
+{{end}}
+{{end}}
+
+{{/* ---------- Shared address ---------- */}}
+
+{{/* The address nearly everybody comes from, or a trusted one that several accounts used, with the next step for its cause, or nothing;
+   expects security.SharedAddress. The order of the steps matters: with the address among the trusted proxies while the port is still
+   open, every guest could pretend to be anybody. */}}
+{{define "admin_security_shared_address"}}
+{{if .IsFound}}
+<section class="security-section" aria-labelledby="security-shared-address-heading">
+  <h2 id="security-shared-address-heading">Gemeinsame Adresse</h2>
+  {{if eq .Cause "trusted_proxy"}}
+  {{template "admin_security_trusted_address" .}}
+  {{else}}
+  <p>Fast alle, die sich zuletzt angemeldet haben, kommen von derselben Adresse: <strong>{{.Address}}</strong>.
+    Respawn kann sie nicht auseinanderhalten, und alle Grenzen je Netz gelten für sie zusammen. Gibt jemand zu oft ein falsches
+    Passwort ein, sind auch andere gesperrt. Hinein kommt dann nur noch, wer sich auf demselben Gerät schon einmal angemeldet hat.</p>
+  {{if eq .Cause "port_forwarding"}}
+  <div class="alert alert--warning" role="status">
+    <p>Das ist die eigene Adresse von Respawn. Wahrscheinlich verdeckt die Portweiterleitung des Containers, wer dahinter ist. Dagegen
+      hilft ein Reverse Proxy direkt auf dem Server. Halte diese Reihenfolge ein:</p>
+    <ol>
+      <li><code>APP_TRUSTED_PROXIES</code> leeren, falls dort schon etwas steht. Solange Gäste den Port von Respawn direkt erreichen,
+        könnte sonst jeder von ihnen eine beliebige Adresse vortäuschen.</li>
+      <li>Den Proxy einrichten und prüfen, dass die Seite darüber erreichbar ist.</li>
+      <li>Den Port von Respawn nur noch lokal freigeben: <code>APP_PORT=127.0.0.1:8080</code>. Ab dann kommen alle nur noch über den
+        Proxy auf die Seite.</li>
+      <li>Dem Container von Respawn eine feste Adresse geben. Die angezeigte kann sich bei jedem Neustart ändern.</li>
+      <li>Erst jetzt diese feste Adresse unter <code>APP_TRUSTED_PROXIES</code> eintragen.</li>
+    </ol>
+    {{template "admin_security_shared_address_wiki"}}
+  </div>
+  {{else if eq .Cause "internal"}}
+  <div class="alert alert--warning" role="status">
+    <p>Das ist eine interne Adresse. Sieh nach, wem sie gehört:</p>
+    <ul>
+      <li><strong>Einem Reverse Proxy vor Respawn</strong> (oder dem Container-Netz, wenn er direkt auf dem Server läuft): Sieh zuerst in
+        seinem Protokoll nach, welche Adresse die Besucher dort haben. Ist es für alle seine eigene, darf sie nicht unter
+        <code>APP_TRUSTED_PROXIES</code> stehen, sonst könnte jeder Gast eine beliebige Adresse vortäuschen. Sind es andere Adressen,
+        sorge dafür, dass nur noch er den Port von Respawn erreicht, und trage erst danach seine feste Adresse ein, nie ein ganzes Netz.</li>
+      <li><strong>Einem Router, hinter dem die Gäste sitzen:</strong> Auch sie darf nicht dort stehen, aus demselben Grund. Abhilfe
+        schafft nur ein Netz, in dem der Router die Adressen der Gäste nicht ersetzt.</li>
+      <li><strong>Einem Rechner, an dem sich viele nacheinander anmelden,</strong> etwa am Einlass: Du musst nichts tun.</li>
+    </ul>
+    {{template "admin_security_shared_address_wiki"}}
+  </div>
+  {{else}}
+  <div class="alert alert--info" role="status">
+    <p>Das ist eine öffentliche Adresse. Gehört sie dem Internetanschluss der Halle und steht der Server woanders, ist das normal und du
+      musst nichts tun. Sie darf dann nie unter <code>APP_TRUSTED_PROXIES</code> stehen, sonst könnte jeder Gast eine beliebige Adresse
+      vortäuschen. Kommen auch Leute, die gerade zu Hause sind, unter genau dieser Adresse an, gehört sie wahrscheinlich einem Proxy, den
+      Respawn nicht kennt.</p>
+    {{template "admin_security_shared_address_wiki"}}
+  </div>
+  {{end}}
+  {{end}}
+</section>
+{{end}}
+{{end}}
+
+{{/* Visitors arrive from a trusted address; expects security.SharedAddress. The whole value has to go, because the address shown is not
+   always the wrong one: with the network of the hall listed as well it is that of the proxy. The line has to stay, because
+   podman-compose 1.3 passes the placeholder on without it, and the app does not start any more. A plain restart does not read .env
+   again, but the notice would be gone. */}}
+{{define "admin_security_trusted_address"}}
+<div class="alert alert--error" role="alert">
+  <p>Mehrere Konten haben sich zuletzt unter Adressen angemeldet, die unter <code>APP_TRUSTED_PROXIES</code> stehen, einzeln oder als Teil
+    eines Netzes. Am häufigsten: <strong>{{.Address}}</strong>. Respawn erfährt dort nicht, wer wirklich dahinter ist. Wahrscheinlich kann
+    deshalb jeder Gast eine beliebige Adresse vortäuschen, und Sperren halten ihn nicht auf.</p>
+  <p>Saßen diese Leute am Server selbst oder am Rechner des Reverse Proxys, kann trotzdem alles stimmen. Das zeigt die Probe im Wiki.
+    Sonst braucht es jemanden mit Zugang zum Server:</p>
+  <ol>
+    <li>In der Datei <code>.env</code> alles hinter <code>APP_TRUSTED_PROXIES=</code> löschen, die Zeile selbst muss stehen bleiben. Danach
+      <code>podman compose up -d --force-recreate</code>. Angemeldet bleiben alle. Bis zum nächsten Schritt gelten die Grenzen je Netz
+      aber für alle zusammen, die über einen Proxy kommen.</li>
+    <li>Ohne Reverse Proxy bleibt sie leer. Sonst richte ihn erst so ein, wie es im Wiki steht, und trage danach nur ein, was dort für
+      deinen Aufbau steht.</li>
+  </ol>
+  <p>Nach dem Neustart ist dieser Hinweis in jedem Fall erst einmal weg. Ob wirklich alles stimmt, zeigt die Probe im Wiki.</p>
+  {{template "admin_security_shared_address_wiki"}}
+</div>
+{{end}}
+
+{{/* Where the wiki describes the steps in full. */}}
+{{define "admin_security_shared_address_wiki"}}
+<p>Alle Schritte im Einzelnen stehen im Wiki unter „HTTPS mit Reverse Proxy“, Abschnitt „Wenn Respawn alle unter einer Adresse sieht“.</p>
+{{end}}
+
 {{/* ---------- Active blocks ---------- */}}
 
 {{/* Table of the active blocks, or the empty state; expects the whole web.PageData (for .User.Can)
@@ -60,11 +176,14 @@
    comes back with it, so the question says so. */}}
 {{define "admin_security_unblock_question"}}
 {{- if eq .Limiter "login_per_account"}}Sperre für „{{.Email}}“ im Netz {{.ClientNetwork}} aufheben? Von dort lassen sich dann sofort wieder Passwörter für diese Adresse probieren. Die Zählung für das ganze Netz bleibt bestehen.
+{{- else if eq .Limiter "login_busy"}}Sperre für „{{.Email}}“ im Netz {{.ClientNetwork}} aufheben? Von dort lassen sich dann sofort wieder Passwörter für diese Adresse probieren. Die Fehlversuche bleiben gezählt.
 {{- else if eq .Limiter "login_per_network"}}Login-Sperre für das ganze Netz {{.ClientNetwork}} aufheben? Aus diesem Netz kamen sehr viele Fehlversuche – falls dort jemand Passwörter durchprobiert, kann er sofort weitermachen.
 {{- else if eq .Limiter "registration"}}Sperre für {{.ClientNetwork}} aufheben? Aus diesem Netz lassen sich dann sofort wieder Konten anlegen.
+{{- else if eq .Limiter "address_lookup"}}Sperre für {{.ClientNetwork}} aufheben? Aus diesem Netz lässt sich dann sofort wieder herausfinden, welche E-Mail-Adressen ein Konto haben.
 {{- else if eq .Limiter "payment_lookup"}}Sperre für das Konto „{{.Nickname}}“ aufheben? Es kann dann sofort wieder Nicknames nachschlagen.
-{{- else if eq .Limiter "account_password"}}Sperre für das Konto „{{.Nickname}}“ aufheben? Wer dort angemeldet ist, kann dann sofort wieder das aktuelle Passwort probieren.
+{{- else if or (eq .Limiter "account_password") (eq .Limiter "account_password_busy")}}Sperre für das Konto „{{.Nickname}}“ aufheben? Wer dort angemeldet ist, kann dann sofort wieder das aktuelle Passwort probieren.
 {{- else if eq .Limiter "team_changes"}}Sperre für das Konto „{{.Nickname}}“ aufheben? Es kann dann sofort wieder Teams gründen, Teams beitreten und als Kapitän ändern, und die betroffenen Mitglieder bekommen dazu Nachrichten.
+{{- else if or (eq .Limiter "second_factor") (eq .Limiter "second_factor_known_device")}}Sperre für das Konto „{{.Nickname}}“ aufheben? Wer das Passwort kennt, kann dann sofort wieder Codes probieren. Frag die Person vorher, ob sie es selbst war. Wenn nicht, braucht sie zuerst ein neues Passwort.
 {{- else}}Sperre für {{.ClientNetwork}} aufheben? Aus diesem Netz lassen sich dann sofort wieder Mails anfordern.
 {{- end -}}
 {{end}}
@@ -124,6 +243,7 @@
 {{- else if eq . "payment_lookup_blocked"}}Nickname-Suche gesperrt
 {{- else if eq . "account_password_blocked"}}Passwortabfrage im Konto gesperrt
 {{- else if eq . "team_changes_blocked"}}Team-Änderungen gesperrt
+{{- else if eq . "second_factor_blocked"}}Codes gesperrt
 {{- else if eq . "csp_violation"}}CSP-Verstoß
 {{- else if eq . "unblocked"}}Entsperrt
 {{- else if eq . "suppressed"}}Weitere Vorfälle unterdrückt
@@ -133,22 +253,30 @@
 {{/* Limiter behind a block (constants Limiter… in internal/ratelimit) */}}
 {{define "admin_security_limiter"}}
 {{- if eq . "login_per_account"}}Anmeldung je E-Mail und Netz
+{{- else if eq . "login_busy"}}Anmeldung je E-Mail und Netz, Server ausgelastet
 {{- else if eq . "login_per_network"}}Anmeldung je Netz
 {{- else if eq . "registration"}}Registrierung
+{{- else if eq . "address_lookup"}}E-Mail-Adressen abfragen
 {{- else if eq . "email_confirmation"}}Bestätigungsmail anfordern
 {{- else if eq . "password_reset"}}Passwort vergessen
 {{- else if eq . "payment_lookup"}}Nickname-Suche beim Bezahlen
 {{- else if eq . "account_password"}}Passwortabfrage im Konto
+{{- else if eq . "account_password_busy"}}Passwortabfrage im Konto, Server ausgelastet
 {{- else if eq . "team_changes"}}Team-Änderungen bei Turnieren
+{{- else if eq . "second_factor"}}Codes der Zwei-Faktor-Anmeldung, fremde Geräte
+{{- else if eq . "second_factor_known_device"}}Codes der Zwei-Faktor-Anmeldung, bekannte Geräte
 {{- else}}{{.}}{{end -}}
 {{end}}
 
 {{/* What a limiter counts, after a number */}}
 {{define "admin_security_limiter_unit"}}
 {{- if or (eq . "login_per_account") (eq . "login_per_network") (eq . "account_password")}}Fehlversuche
+{{- else if or (eq . "login_busy") (eq . "account_password_busy")}}Versuche ohne Ergebnis
 {{- else if eq . "registration"}}neue Konten
+{{- else if eq . "address_lookup"}}Abfragen
 {{- else if eq . "payment_lookup"}}Suchen
 {{- else if eq . "team_changes"}}Team-Änderungen
+{{- else if or (eq . "second_factor") (eq . "second_factor_known_device")}}falsche Codes
 {{- else}}Anfragen{{end -}}
 {{end}}
 

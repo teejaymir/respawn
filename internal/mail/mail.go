@@ -107,9 +107,9 @@ type Settings struct {
 	FromAddress    string
 	FromName       string
 	ReplyToAddress string // empty = no Reply-To header
-	// RequiresRegistrationConfirmation: new self-registered accounts must confirm their address
-	// before they can log in. Only effective while the mail server is enabled.
-	RequiresRegistrationConfirmation bool
+	// RequiresConfirmedAddresses: a self-registered account can only log in after its address was confirmed, and an
+	// address changed under Mein Konto only replaces the old one after that. Only effective while the mail server is enabled.
+	RequiresConfirmedAddresses bool
 }
 
 // HasPassword reports whether a password is stored.
@@ -131,17 +131,17 @@ func (settings Settings) IsUsable() bool {
 // SettingsInput is the form of the settings. An empty Password keeps the stored one unless
 // ShouldRemovePassword is set. Port is the raw text of the form field.
 type SettingsInput struct {
-	IsEnabled                        bool
-	Host                             string
-	Port                             string
-	Encryption                       string
-	Username                         string
-	Password                         string
-	ShouldRemovePassword             bool
-	FromAddress                      string
-	FromName                         string
-	ReplyToAddress                   string
-	RequiresRegistrationConfirmation bool
+	IsEnabled                  bool
+	Host                       string
+	Port                       string
+	Encryption                 string
+	Username                   string
+	Password                   string
+	ShouldRemovePassword       bool
+	FromAddress                string
+	FromName                   string
+	ReplyToAddress             string
+	RequiresConfirmedAddresses bool
 }
 
 // Normalize trims spaces. The password is not trimmed: spaces could belong to it.

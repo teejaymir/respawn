@@ -81,20 +81,44 @@ func (s *Service) loadCopyProof(ctx context.Context, user auth.User) (auth.Passw
 	return s.users.LoadPasswordProof(ctx, user.ID)
 }
 
-// refuseUnknownEmail answers a login with an address nobody has like one with a wrong password, after the
-// same time and under full load with the same error. Also for an account whose password only Keycloak knows when
-// Keycloak refuses the input itself: it must look the same.
-func refuseUnknownEmail(ctx context.Context, password string) error {
+// refuseLogin refuses a login for which nothing was hashed like one with a wrong local password: it takes a place for hashing as well, and
+// without a free one it ends with the same ErrBusy. Otherwise it would tell under full load that this account is not checked here, or that
+// there is none.
+func refuseLogin(ctx context.Context, password string) error {
 	if err := auth.SimulatePasswordCheck(ctx, password); err != nil {
 		return translateBusy(err)
 	}
 	return ErrInvalidCredentials
 }
 
+// finishRefusal turns err, with which the login rule has refused a login, into the error for the caller.
+func finishRefusal(ctx context.Context, password string, err error) error {
+	// 1. Every refusal because of a wrong password or address takes exactly one place, whoever has decided about it
+	if errors.Is(err, errRefusedUnhashed) {
+		err = refuseIfAborted(ctx, refuseLogin(ctx, password))
+	}
+	// 2. The visitor is gone, and the database stopped with them: that is no error for the log
+	if ctx.Err() != nil {
+		return translateBusy(err)
+	}
+	return err
+}
+
+// refuseIfAborted turns ErrBusy into a wrong password if the visitor is gone. For a password after Keycloak has been asked: whoever leaves then
+// must not get the attempt for free only because no place was free. Somebody could occupy the places in time and ask for any number of
+// addresses. The other side: a right password can count as a failure, if only the local check could have shown that (checkAfterRefusal,
+// fallBackToLocalCopy, verifyCopyIfPresent).
+func refuseIfAborted(ctx context.Context, err error) error {
+	if ctx.Err() != nil && errors.Is(err, ErrBusy) {
+		return ErrInvalidCredentials
+	}
+	return err
+}
+
 // translateBusy turns the errors of hashing and checking a password without a place into ErrBusy and leaves
 // everything else as it is. The end of the request while it waited (the browser is gone) counts as well: under
-// full load that is ordinary and no error for the log. Only for errors of that work – after a request to
-// Keycloak was cut off, nobody knows what it changed.
+// full load that is ordinary and no error for the log. Only for errors of that work, and for a login whose visitor is gone
+// (finishRefusal) – after another request to Keycloak was cut off, nobody knows what it changed.
 func translateBusy(err error) error {
 	if errors.Is(err, auth.ErrPasswordCheckBusy) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return ErrBusy

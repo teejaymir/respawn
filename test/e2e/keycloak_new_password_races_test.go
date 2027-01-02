@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"respawn/internal/auth"
 	"respawn/internal/keycloak/keycloaktest"
@@ -80,22 +79,16 @@ func (s *suite) testNewPasswordWhileLinked(t *testing.T, fake *keycloaktest.Serv
 		result+"|"+otherUser.Password)
 }
 
-// beforeHashingPause lässt einem Vorgang Zeit für alles, was er vor dem Hashen tut. Verlangt wird, dass dort nichts entschieden wird, was
-// sich beim Warten ändern kann. Reichte die Pause einmal nicht, bliebe nur ein solcher Fehler unentdeckt; rot wird davon nichts.
-const beforeHashingPause = 200 * time.Millisecond
-
 // whileHashing löst einen Link ein und führt change aus, sobald er beansprucht ist und das Einlösen auf einen Platz zum Hashen wartet.
+// Verlangt wird, dass davor nichts entschieden wird, was sich beim Warten ändern kann.
 func (s *suite) whileHashing(t *testing.T, member *returningMember, token string, change func()) response {
 	t.Helper()
 	release := auth.HoldPasswordChecks()
 	answered := make(chan response, 1)
 	go func() { answered <- member.redeem(t, token) }()
-	isClaimed := false
-	for deadline := time.Now().Add(lockWaitTimeout); !isClaimed && time.Now().Before(deadline); time.Sleep(lockPollInterval) {
-		isClaimed = s.queryText(t, "SELECT count(*) FROM password_reset_tokens WHERE token_hash = $1 AND used_at IS NOT NULL", linktoken.Hash(token)) == "1"
-	}
-	time.Sleep(beforeHashingPause)
-	s.check(t, "Link beansprucht, das Hashen wartet noch", "1|0", boolText(isClaimed)+"|"+strconv.Itoa(len(answered)))
+	waitingCount := len(waitForPasswordChecks(t, 1))
+	s.check(t, "Link beansprucht, das Hashen wartet noch", "1|1", s.queryText(t,
+		"SELECT count(*) FROM password_reset_tokens WHERE token_hash = $1 AND used_at IS NOT NULL", linktoken.Hash(token))+"|"+strconv.Itoa(waitingCount))
 	change()
 	release()
 	return <-answered
@@ -158,7 +151,7 @@ func (s *suite) testNewPasswordOutdated(t *testing.T, fake *keycloaktest.Server,
 						auth.UserInput{Profile: user.Profile, IsActive: true, Password: returnerNewPassword}, false, "")
 					saved <- outcomeOf(err)
 				}()
-				time.Sleep(beforeHashingPause)
+				waitForPasswordChecks(t, 1)
 				finishedCount := strconv.Itoa(len(saved))
 				s.exec(t, change.sql, member.id)
 				release()

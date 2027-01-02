@@ -6,13 +6,15 @@ import "respawn/internal/auth"
 
 // MenuEntry is a link of a menu as defined in code (internal/server/menus.go). It shows
 // only for viewers who have every permission of RequiresAll and, if RequiresAny is not
-// empty, at least one of RequiresAny – the same permissions the route behind it checks.
+// empty, at least one of RequiresAny – the same rules the route behind it checks.
 type MenuEntry struct {
 	Name        string // compared with PageData.MenuItem resp. AreaMenuItem, e.g. "news"
 	Label       string
 	URL         string
 	RequiresAll []auth.Permission
 	RequiresAny []auth.Permission
+	// IsForAdministrators: the route behind it is only for administrators, whatever permissions somebody has (auth.Guard.RequireAdministrator).
+	IsForAdministrators bool
 }
 
 // MenuSection is a group of entries in a side menu with an optional heading.
@@ -54,6 +56,9 @@ type MenuGroup struct {
 // IsVisibleTo reports whether the entry shows for the viewer (nil = not logged in). The start route of the
 // management area (internal/management) picks its target with it, so it only forwards to a page of the menu.
 func (entry MenuEntry) IsVisibleTo(viewer *Viewer) bool {
+	if entry.IsForAdministrators && (viewer == nil || !viewer.currentUser.IsSuperuser()) {
+		return false
+	}
 	for _, permission := range entry.RequiresAll {
 		if !viewer.Can(permission) {
 			return false

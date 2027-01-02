@@ -115,10 +115,30 @@
 {{/* The empty form behind "Bestätigung senden" in "E-Mail ändern" and "erneut senden" in "Benachrichtigungen", whose
    buttons refer to it with form="…". The page calls it once, outside of both blocks: HTMX replaces those, so in there it
    would be nested or doubled. It is always there, a new address makes the button appear without loading the page
-   again. It is a block of its own because a theme with its own page may not contain a form, only call this one. No data. */}}
+   again. It is a block of its own because a theme with its own page may not contain a form, only call this one. No data.
+   The other two belong to the buttons of a noted address in "E-Mail ändern", and are here because every such theme calls this block. */}}
 {{define "account_confirm_email_form"}}
 <form id="confirm-email-form" action="/account/confirm-email/resend" method="post"
       hx-post="/account/confirm-email/resend" hx-swap="none" hidden></form>
+<form id="email-change-resend-form" action="/account/email-change/resend" method="post"
+      hx-post="/account/email-change/resend" hx-target="#email-form" hx-swap="outerHTML" hidden></form>
+<form id="email-change-discard-form" action="/account/email-change/discard" method="post"
+      hx-post="/account/email-change/discard" hx-target="#email-form" hx-swap="outerHTML" hidden></form>
+{{end}}
+
+{{/* Input for a one-time code that Keycloak checks, always digits. Data: what the id begins with, because it has to differ on one page ("" or "email-"). The
+   hint below it has the id …one-time-code-hint. No pattern: people type spaces between the digits, the server removes them.
+   The id of every field for a code says what it is: input.autocomplete is empty for "one-time-code" in Firefox, so Bitwarden only goes by names there. */}}
+{{define "one_time_code_input"}}<input id="{{.}}one-time-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="32" aria-describedby="{{.}}one-time-code-hint">{{end}}
+
+{{/* Field for the one-time code below the current password, only for accounts that can need one (.CanNeedCode). Data: what the id of the input begins with. */}}
+{{define "account_code_field"}}
+<div class="field">
+  <label for="{{.}}one-time-code">Code aus der App <span class="optional">optional</span></label>
+  {{template "one_time_code_input" .}}
+  <p class="field__hint" id="{{.}}one-time-code-hint">Nur nötig, wenn du in der gemeinsamen Anmeldung einen Code eingerichtet hast. Jeder Code gilt nur einmal: Hast du dich
+    gerade erst damit angemeldet, nimm den nächsten.</p>
+</div>
 {{end}}
 
 {{/* Form "E-Mail ändern" on "Mein Konto" (account.emailForm): new address
@@ -142,6 +162,18 @@
     {{end}}
     {{end}}
   </p>
+  {{/* A new address that waits for its confirmation. Its buttons belong to the hidden forms of
+       account_confirm_email_form, for the same reason. */}}
+  {{with .Noted}}
+  <div class="alert alert--info">
+    <p>Vorgemerkt: <strong>{{.Email}}</strong>. Diese Adresse gilt erst, wenn du den Link in der Mail dorthin bestätigst. Das geht
+      bis {{formatDate .ExpiresAt}}.</p>
+    <p class="account-email-status">
+      <button class="btn btn--small" type="submit" form="email-change-resend-form">erneut senden</button>
+      <button class="btn btn--small" type="submit" form="email-change-discard-form">verwerfen</button>
+    </p>
+  </div>
+  {{end}}
   <div class="field{{if .Errors.email}} has-error{{end}}">
     <label for="new-email">Neue E-Mail</label>
     <input id="new-email" name="email" type="email" value="{{.Email}}" maxlength="254" required autocomplete="email">
@@ -158,6 +190,10 @@
     <input id="email-current-password" name="current_password" type="password" autocomplete="current-password" required>
     {{with .Errors.current_password}}<p class="field__error">{{.}}</p>{{end}}
   </div>
+  {{if .CanNeedCode}}{{template "account_code_field" "email-"}}{{end}}
+  {{if .IsConfirmationRequired}}
+  <p class="field__hint">Wir schicken dir eine Mail an die neue Adresse. Bis du den Link darin bestätigst, gilt die bisherige.</p>
+  {{end}}
   <div class="form__actions"><button class="btn btn--primary" type="submit">E-Mail ändern</button></div>
 </form>
 {{end}}
@@ -172,6 +208,7 @@
     <input id="current-password" name="current_password" type="password" autocomplete="current-password" required>
     {{with .Errors.current_password}}<p class="field__error">{{.}}</p>{{end}}
   </div>
+  {{if .CanNeedCode}}{{template "account_code_field" "password-"}}{{end}}
   <div class="field{{if .Errors.password}} has-error{{end}}">
     <label for="new-password">Neues Passwort</label>
     <input id="new-password" name="password" type="password" autocomplete="new-password" required minlength="8">

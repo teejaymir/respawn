@@ -191,7 +191,7 @@ func (s *suite) testLocksDeletedAccounts(t *testing.T) {
 	userID = s.lockID(t, "SELECT id FROM users WHERE email = 'sperresitzung@example.org'")
 	s.check(t, "Sitzung zu einem gelöschten Konto: nicht gefunden", auth.ErrNotFound.Error(),
 		s.duringDeletion(t, deleteUserSQL, userID, lockSide{"Sitzung anlegen", func(ctx context.Context) string {
-			return outcomeOf(auth.NewStore(s.db).CreateSession(ctx, "sperre-sitzung", userID, auth.WaivedPasswordProof(), time.Now().Add(time.Hour), "", ""))
+			return outcomeOf(auth.NewStore(s.db).CreateSession(ctx, "sperre-sitzung", userID, auth.WaivedPasswordProof(), auth.SecondFactorProof{}, time.Now().Add(time.Hour), "", ""))
 		}}))
 
 	// ---------- Rolle ----------
@@ -257,7 +257,7 @@ func (s *suite) testLocksNewSession(t *testing.T) {
 				t.Fatalf("konto laden: %v", err)
 			}
 			first := lockSide{"Sitzung anlegen", func(ctx context.Context) string {
-				return outcomeOf(store.CreateSession(ctx, "sperre-neue-sitzung", userID, proof, time.Now().Add(time.Hour), "", ""))
+				return outcomeOf(store.CreateSession(ctx, "sperre-neue-sitzung", userID, proof, auth.SecondFactorProof{}, time.Now().Add(time.Hour), "", ""))
 			}}
 			second := lockSide{change.name, func(ctx context.Context) string { return outcomeOf(change.run(ctx, user)) }}
 			want := "ok|ok|0"
@@ -278,7 +278,7 @@ func (s *suite) testLocksNewSession(t *testing.T) {
 		device := s.pushFake.NewDevice()
 		s.exec(t, "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ('sperre-geraet', $1, now() + interval '1 hour')", userID)
 		first := lockSide{"Sitzung anlegen", func(ctx context.Context) string {
-			return outcomeOf(store.CreateSession(ctx, "sperre-neben-geraet", userID, auth.PasswordProof{}, time.Now().Add(time.Hour), "", ""))
+			return outcomeOf(store.CreateSession(ctx, "sperre-neben-geraet", userID, auth.PasswordProof{}, auth.SecondFactorProof{}, time.Now().Add(time.Hour), "", ""))
 		}}
 		second := lockSide{"Push-Gerät hinzufügen", func(ctx context.Context) string {
 			_, err := pushStore.AddSubscription(ctx, userID, "sperre-geraet", webpush.NewSubscription{Endpoint: device.Endpoint, PublicKey: device.PublicKey, AuthSecret: device.AuthSecret})

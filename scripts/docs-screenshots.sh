@@ -476,7 +476,7 @@ done
 post_as admin /admin/settings/mail --data-urlencode is_enabled=on --data-urlencode "host=smtp.example.org" \
 	--data-urlencode port=587 --data-urlencode encryption=starttls --data-urlencode "username=respawn@example.org" --data-urlencode "password=example-password" \
 	--data-urlencode "from_address=respawn@example.org" --data-urlencode "from_name=Respawn LAN" \
-	--data-urlencode "reply_to_address=orga@example.org" --data-urlencode requires_registration_confirmation=on
+	--data-urlencode "reply_to_address=orga@example.org" --data-urlencode requires_confirmed_addresses=on
 # E-mail rows of the queue: sent, waiting and dropped
 mail_ticket_id=$(sql "SELECT id FROM support_tickets WHERE subject = 'Kein Netzwerk an Platz A-12'")
 require_id "Ticket" "$mail_ticket_id"
@@ -746,13 +746,21 @@ shoot startseite.png teilnehmer 1100 1000 /
 # 1400 px high: card and seat map (teilnehmer01 sits on A-12), then the start of the tournaments
 shoot event-seite.png teilnehmer 1100 1400 "/events/$event_id"
 shoot event-platzwahl.png teilnehmer 1100 1000 "/events/$event_id?docs_section=event-seats"
+# The question before somebody changes their seat: a click on a free seat opens the dialog of the page
+echo "   event-platzwahl-rueckfrage.png (teamsuche, 1100×640) /events/$event_id (a free seat clicked)"
+run_browser set viewport 1100 640 || fail "viewport for event-platzwahl-rueckfrage.png (see browser log)"
+run_browser open "http://127.0.0.1:${proxy_ports[teamsuche]}/events/$event_id?docs_section=event-seats" \
+	|| fail "page of event-platzwahl-rueckfrage.png not loaded (see browser log)"
+run_browser click 'button[name=seat][value=A-05]' || fail "clicking a free seat (see browser log)"
+run_browser screenshot "$shots_dir/event-platzwahl-rueckfrage.png" || fail "no screenshot event-platzwahl-rueckfrage.png (see browser log)"
+[ -s "$shots_dir/event-platzwahl-rueckfrage.png" ] || fail "no screenshot event-platzwahl-rueckfrage.png (see browser log)"
 # Team planning on the event page: only team members see the attendance grid
 shoot teamplanung-anwesenheit.png orga 1100 700 "/events/$event_id?docs_section=event-team-presence"
 shoot smartphone-teamplanung-anwesenheit.png orga 390 844 "/events/$event_id?docs_section=event-team-presence"
 shoot meine-lan.png teilnehmer 480 1800 /dashboard
 shoot registrierung.png anonym 1100 1000 /register
 # The whole page, so both columns are in the picture
-shoot mein-konto.png teilnehmer 1100 2014 /account
+shoot mein-konto.png teilnehmer 1100 2066 /account
 shoot mein-konto-discord.png teilnehmer 1100 240 "/account?docs_section=discord-section"
 shoot turnier-single-elimination.png teilnehmer 1100 1100 "$public_tournament_path/$rocket_league_id"
 shoot turnier-ergebnis-melden.png teilnehmer 1100 620 "$public_tournament_path/$rocket_league_id?docs_section=tournament-bracket"
@@ -810,6 +818,8 @@ shoot admin-mediathek.png admin 1100 800 /admin/media
 shoot admin-darstellung.png admin 1100 1000 /admin/settings/appearance
 # 1560 px high, so the card "PayPal-Zahlungen" below the seat assignment and the tournaments is in the picture
 shoot admin-event.png orga 1100 1560 "$event_admin_path"
+# The choice "Kostet Eintritt" / "Eintritt frei" of the event form, with the amount
+shoot admin-event-eintritt.png orga 1100 400 "$event_admin_path/edit?docs_section=event-entry-fee-choice"
 # The card "Sichtbarkeit" of the event form, on the sample event that only the role Orga sees
 restricted_event_id=$(sql "SELECT id FROM events WHERE name = 'Orgalan'")
 require_id "Orgalan" "$restricted_event_id"
@@ -874,7 +884,7 @@ shoot admin-discord-tickets.png admin 1100 1500 "/admin/settings/discord/checks?
 shoot admin-discord-nachrichten.png admin 1100 1000 /admin/settings/discord/messages
 shoot admin-discord-banner.png admin 1100 900 "/admin/settings/discord/checks?docs_section=discord-step-server-card"
 shoot admin-discord-schritt-4.png admin 1100 650 "/admin/settings/discord/checks?docs_section=discord-step-login"
-shoot admin-e-mail.png admin 1100 1750 /admin/settings/mail
+shoot admin-e-mail.png admin 1100 1790 /admin/settings/mail
 shoot admin-e-mail-nachrichten.png admin 1100 900 /admin/settings/mail/messages
 # Presentable values on Admin → PayPal (the secret stays); nothing calls PayPal from here on
 post_as admin /admin/settings/paypal --data-urlencode is_enabled=on --data-urlencode mode=sandbox \
@@ -883,6 +893,12 @@ shoot admin-paypal.png admin 1100 1180 /admin/settings/paypal
 shoot admin-push.png admin 1100 1000 /admin/settings/push
 shoot admin-sicherheit.png admin 1100 1000 /admin/security
 shoot admin-agpl.png admin 1100 1050 /admin/settings/agpl # with the footer, the link is the point
+# The second factor: some accounts have a code, and the session of the admin counts as proven, so that the switches can be used. The secret is only a
+# filler, nobody logs in with it. The address of the numbers shows the whole page with them in it.
+sql "INSERT INTO user_second_factors (user_id, secret_ciphertext, last_used_step)
+	SELECT id, 'docs', 0 FROM users WHERE email = '${account_emails[admin]}' OR email ~ '^orga0[1-68]@'" >/dev/null
+sql "UPDATE sessions SET second_factor = 'app_code' WHERE user_id = (SELECT id FROM users WHERE email = '${account_emails[admin]}')" >/dev/null
+shoot admin-zwei-faktor.png admin 1100 1000 /admin/settings/second-factor/accounts
 
 # Smartphone
 shoot smartphone-startseite.png teilnehmer 390 844 /

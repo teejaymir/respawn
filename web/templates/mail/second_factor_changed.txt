@@ -1,0 +1,18 @@
+{{/* Notice after somebody has set up or removed the one-time code of an account (internal/secondfactor, notify), plain-text part and
+   subject. Data: secondfactor.changeNotice (IsSetUp, IsByOrga). */}}
+{{define "subject"}}{{if .Data.IsSetUp}}Zwei-Faktor-Anmeldung bei {{.SiteTitle}} eingerichtet{{else}}Zwei-Faktor-Anmeldung bei {{.SiteTitle}} entfernt{{end}}{{end}}
+{{define "content"}}Hallo,
+
+{{if .Data.IsSetUp}}für dein Konto bei {{.SiteTitle}} wurde gerade die Zwei-Faktor-Anmeldung eingerichtet. Zum Anmelden brauchst du ab jetzt neben dem Passwort einen Code aus deiner App. Alle anderen Geräte wurden abgemeldet.
+
+Warst du das selbst, musst du nichts weiter tun. Heb die Ersatzcodes gut auf.
+
+Warst du das nicht? Dann kennt jemand dein Passwort. Leg zuerst ein neues fest, über „Passwort vergessen?“ auf der Anmeldeseite. Das meldet alle Geräte ab. Bitte erst danach die Orga, den Code zu entfernen: Ohne ihn genügt zum Anmelden wieder das Passwort. Geht „Passwort vergessen?“ nicht oder kommt keine Mail, wende dich sofort an die Orga. Sie setzt zuerst ein neues Passwort und entfernt dann den Code.{{else if .Data.IsByOrga}}die Orga hat die Zwei-Faktor-Anmeldung für dein Konto bei {{.SiteTitle}} entfernt. Du wurdest auf allen Geräten abgemeldet, zum Anmelden genügt ab jetzt wieder dein Passwort. Deine Ersatzcodes gelten nicht mehr.
+
+Hast du die Orga darum gebeten, melde dich an. Gibt es unter „Mein Konto“ noch die Zwei-Faktor-Anmeldung, richte dort einen neuen Code ein.
+
+Hast du nicht darum gebeten? Dann hat sich vielleicht jemand für dich ausgegeben, und wer dein Passwort kennt, kommt jetzt hinein. Leg sofort ein neues fest, über „Passwort vergessen?“ auf der Anmeldeseite. Das meldet alle Geräte ab. Sag danach der Orga Bescheid. Geht „Passwort vergessen?“ nicht oder kommt keine Mail, lass dir sofort von der Orga ein neues Passwort setzen.{{else}}die Zwei-Faktor-Anmeldung für dein Konto bei {{.SiteTitle}} wurde gerade entfernt. Zum Anmelden genügt ab jetzt wieder dein Passwort. Deine Ersatzcodes gelten nicht mehr, alle anderen Geräte wurden abgemeldet.
+
+Warst du das selbst, musst du nichts weiter tun.
+
+Warst du das nicht? Dann kennt jemand dein Passwort. Leg sofort ein neues fest, über „Passwort vergessen?“ auf der Anmeldeseite. Das meldet alle Geräte ab. Sag danach der Orga Bescheid. Geht „Passwort vergessen?“ nicht oder kommt keine Mail, lass dir sofort von der Orga ein neues Passwort setzen.{{end}}{{end}}

@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -26,11 +27,10 @@ import (
 type attendeesData struct {
 	Event           Event
 	Rows            []attendeeRow
-	StatusOptions   []statusOption
+	StatusOptions   []statusOption // all statuses, for the filter
 	PaidCount       int
 	RegisteredCount int
 	OrgaCount       int
-	IsOverbooked    bool // more paid seats than MaxParticipants (the orga may do that)
 	// CanRefund: the viewer has payments.refund – only then the rows show "Erstatten".
 	// Precomputed here; the refund route checks the permission itself.
 	CanRefund bool
@@ -54,6 +54,8 @@ type attendeeRow struct {
 	AgeAtStart int
 	HasNoAge   bool // birth date missing (account created from a Keycloak login): no age to show
 	IsUnderage bool // younger than the minimum age – only possible if the orga registered them
+	// StatusChoices are the statuses the orga can give the person (newStatusChoices).
+	StatusChoices []statusOption
 	// Share is the pending or completed PayPal share of the registration (the part of a PayPal
 	// payment that pays this person); nil = none. Removing or downgrading such a person warns
 	// that the money is not refunded on its own.
@@ -87,6 +89,15 @@ func newStatusOptions() []statusOption {
 	return options
 }
 
+// newStatusChoices returns the statuses the orga can give a person with currentStatus ("" = not registered yet). A free
+// event does not offer "bezahlt", because nobody pays there; who has the status from earlier keeps it. Only the
+// choice – the server accepts the status anyway, it takes nothing away from anybody.
+func newStatusChoices(event Event, currentStatus string) []statusOption {
+	return slices.DeleteFunc(newStatusOptions(), func(option statusOption) bool {
+		return event.IsFree() && option.Value == attendance.StatusPaid && currentStatus != attendance.StatusPaid
+	})
+}
+
 // candidatesData feeds the hit list of the search "Teilnehmer anmelden"
 // (fragment admin_event_candidates).
 type candidatesData struct {
@@ -118,14 +129,13 @@ func (h *Handler) loadAttendees(r *http.Request, eventID int64) (attendeesData, 
 	data.PaidCount = loaded.CountsByStatus[attendance.StatusPaid]
 	data.RegisteredCount = loaded.CountsByStatus[attendance.StatusRegistered]
 	data.OrgaCount = loaded.CountsByStatus[attendance.StatusOrga]
-	data.IsOverbooked = data.PaidCount > data.Event.MaxParticipants
 	startDay := data.Event.StartsAt.In(h.location)
 	for _, attendee := range loaded.Attendees {
 		var share *payments.HeldShare
 		if successfulShare, hasShare := loaded.SharesByUserID[attendee.UserID]; hasShare {
 			share = &successfulShare
 		}
-		data.Rows = append(data.Rows, newAttendeeRow(attendee, share, startDay, data.Event.MinAge))
+		data.Rows = append(data.Rows, newAttendeeRow(data.Event, attendee, share, startDay))
 	}
 	data.Pagination = web.NewPagination(loaded.Page, loaded.Total, attendeesPerPage, func(pageNumber int) string {
 		return web.ListURL(managementEventURL(eventID), attendeeFilter(data.Query, data.StatusFilter), pageNumber)
@@ -135,10 +145,11 @@ func (h *Handler) loadAttendees(r *http.Request, eventID int64) (attendeesData, 
 }
 
 // newAttendeeRow builds a row of the participant list: the age on startDay (the start of the
-// event in the configured time zone), whether it is below minAge, and the PayPal share (nil = none).
-func newAttendeeRow(attendee Attendee, share *payments.HeldShare, startDay time.Time, minAge int) attendeeRow {
-	row := attendeeRow{Attendee: attendee, Share: share}
-	row.AgeAtStart, row.HasNoAge, row.IsUnderage = ageOnDay(attendee.BirthDate, startDay, minAge)
+// event in the configured time zone), whether it is below the minimum age, the PayPal share (nil = none), and the
+// statuses to choose from.
+func newAttendeeRow(event Event, attendee Attendee, share *payments.HeldShare, startDay time.Time) attendeeRow {
+	row := attendeeRow{Attendee: attendee, Share: share, StatusChoices: newStatusChoices(event, attendee.Status)}
+	row.AgeAtStart, row.HasNoAge, row.IsUnderage = ageOnDay(attendee.BirthDate, startDay, event.MinAge)
 	// The list shows the age, not the birth date: templates get only what the viewer may see
 	row.BirthDate = time.Time{}
 	return row
@@ -191,7 +202,7 @@ func (h *Handler) showAttendeeCandidates(w http.ResponseWriter, r *http.Request)
 	if !found {
 		return
 	}
-	data := candidatesData{Event: event, Query: strings.TrimSpace(r.FormValue("q")), StatusOptions: newStatusOptions()}
+	data := candidatesData{Event: event, Query: strings.TrimSpace(r.FormValue("q")), StatusOptions: newStatusChoices(event, "")}
 	candidates, err := h.service.SearchCandidates(r.Context(), event.ID, data.Query)
 	if err != nil {
 		h.render.Fail(w, r, err)
@@ -284,8 +295,8 @@ func (h *Handler) respondWithAttendees(w http.ResponseWriter, r *http.Request, e
 	}
 	notes := attendeeChangeNotes(change)
 	switch {
-	case data.IsOverbooked:
-		web.Toast(w, web.KindInfo, messages.TextWith("events.limit_exceeded", map[string]any{"PaidCount": data.PaidCount, "MaxParticipants": data.Event.MaxParticipants})+notes)
+	case data.Event.IsOverbooked():
+		web.Toast(w, web.KindInfo, messages.TextWith("events.limit_exceeded", data.Event)+notes)
 	case change.IsRefundRepeated:
 		web.Toast(w, web.KindInfo, message+notes)
 	default:

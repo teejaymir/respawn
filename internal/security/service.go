@@ -1,5 +1,6 @@
 // The service: recording incidents, listing and counting them, and the clean-up by the ticker. The
-// active blocks are in service_blocks.go.
+// active blocks are in service_blocks.go, the published credentials in known_credentials.go, the shared
+// address in shared_address.go.
 
 package security
 
@@ -29,6 +30,10 @@ type Service struct {
 	registry  *ratelimit.Registry
 	admission *admission
 	log       *slog.Logger
+	// knownCredentialCheck is set in production only (see CheckKnownCredentials)
+	knownCredentialCheck *KnownCredentialCheck
+	// sharedAddressCheck is set in production only (see CheckSharedAddress)
+	sharedAddressCheck *SharedAddressCheck
 }
 
 // NewService creates the service and listens to new blocks of the registry.

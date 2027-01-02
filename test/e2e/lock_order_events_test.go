@@ -85,7 +85,8 @@ func (s *suite) testLocksEventReferences(t *testing.T) {
 	loadedVersion := s.adminClient.formVersion(t, editAddress+"/edit") // beim Anlegen ohne Bedeutung
 	form := func(name, locationID, planID string) url.Values {
 		return formValues("name", name, "starts_at", "2030-08-10T18:00", "ends_at", "2030-08-12T14:00", "max_participants", "50",
-			"min_age", "0", "max_tournament_tokens", "100", "location_id", locationID, "seating_plan_id", planID, "form_version", loadedVersion)
+			"min_age", "0", "max_tournament_tokens", "100", "has_entry_fee", "1", "entry_fee", "25", "location_id", locationID, "seating_plan_id", planID,
+			"form_version", loadedVersion)
 	}
 	const locationGone, planGone = "Diese Location gibt es nicht (mehr).", "Dieser Sitzplan gehört nicht zur gewählten Location."
 	save := func(name, address string, values url.Values, message string) lockSide {
@@ -196,7 +197,7 @@ func (s *suite) testLocksEventSaving(t *testing.T) {
 		input := s.eventInput(t, eventID)
 		input.Name = name
 		return lockSide{name, func(ctx context.Context) string {
-			_, err := events.NewStore(s.db).Update(ctx, eventID, loadedUpdatedAt, input)
+			_, _, err := events.NewStore(s.db).Update(ctx, eventID, loadedUpdatedAt, input)
 			switch {
 			case errors.Is(err, events.ErrChanged):
 				return "geändert"
@@ -229,7 +230,7 @@ func (s *suite) testLocksVisibleRoles(t *testing.T) {
 	saveEvent := func(roleIDs ...int64) lockSide {
 		input, loadedUpdatedAt := restrictedTo(roleIDs...), s.eventUpdatedAt(t, eventID)
 		return lockSide{"Event speichern", func(ctx context.Context) string {
-			_, err := store.Update(ctx, eventID, loadedUpdatedAt, input)
+			_, _, err := store.Update(ctx, eventID, loadedUpdatedAt, input)
 			return outcomeOf(err)
 		}}
 	}

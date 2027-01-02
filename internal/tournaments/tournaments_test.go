@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"respawn/internal/attendance"
 	"respawn/internal/tournaments/competition"
 	"respawn/web"
 )
@@ -223,25 +224,31 @@ func checkFieldErrors(t *testing.T, caseName string, fieldErrors map[string]stri
 // TestEntryBlockedReason checks the reasons on the tournament page – the same
 // order as checkCanEnter in the store: first eligibility, then tokens.
 func TestEntryBlockedReason(t *testing.T) {
+	orgaPlays, freeEvent := attendance.Rules{CanOrgaJoinTournaments: true}, attendance.Rules{IsFree: true}
 	cases := []struct {
 		name           string
 		attendeeStatus string
-		canOrgaJoin    bool
+		rules          attendance.Rules
 		freeTokens     int
 		tokenCost      int
 		want           string
 	}{
-		{"bezahlt mit genug Tokens", "paid", false, 5, 2, ""},
-		{"bezahlt, genau genug", "paid", false, 2, 2, ""},
-		{"bezahlt, zu wenig", "paid", false, 1, 2, reasonNotEnoughTokens},
-		{"Budget negativ, kostenlos", "paid", false, -1, 0, reasonNotEnoughTokens},
-		{"nur angemeldet", "registered", true, 5, 0, reasonNotPaid},
-		{"nicht im Event", "", true, 5, 0, reasonNotPaid},
-		{"Orga ohne Erlaubnis", "orga", false, 5, 0, reasonOrgaNotAllowed},
-		{"Orga mit Erlaubnis", "orga", true, 5, 2, ""},
+		{"paid with enough tokens", "paid", attendance.Rules{}, 5, 2, ""},
+		{"paid, exactly enough", "paid", attendance.Rules{}, 2, 2, ""},
+		{"paid, too few", "paid", attendance.Rules{}, 1, 2, reasonNotEnoughTokens},
+		{"negative budget, free tournament", "paid", attendance.Rules{}, -1, 0, reasonNotEnoughTokens},
+		{"only registered", "registered", orgaPlays, 5, 0, reasonNotPaid},
+		{"not in the event", "", orgaPlays, 5, 0, reasonNotPaid},
+		{"orga without permission", "orga", attendance.Rules{}, 5, 0, reasonOrgaNotAllowed},
+		{"orga with permission", "orga", orgaPlays, 5, 2, ""},
+		{"free event, registered", "registered", freeEvent, 5, 2, ""},
+		{"free event, registered, too few tokens", "registered", freeEvent, 1, 2, reasonNotEnoughTokens},
+		{"free event, paid", "paid", freeEvent, 5, 2, ""},
+		{"free event, not in the event", "", freeEvent, 5, 0, reasonNotRegistered},
+		{"free event, orga without permission", "orga", freeEvent, 5, 0, reasonOrgaNotAllowed},
 	}
 	for _, testCase := range cases {
-		got := entryBlockedReason(testCase.attendeeStatus, testCase.canOrgaJoin, testCase.freeTokens, testCase.tokenCost)
+		got := entryBlockedReason(testCase.attendeeStatus, testCase.rules, testCase.freeTokens, testCase.tokenCost)
 		if got != testCase.want {
 			t.Errorf("%s: %q, want %q", testCase.name, got, testCase.want)
 		}

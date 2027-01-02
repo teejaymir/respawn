@@ -1,0 +1,175 @@
+{{/* The own one-time code: the card on "Mein Konto" and the page /account/second-factor (package internal/account). */}}
+
+{{/* Card "Zwei-Faktor-Anmeldung" on "Mein Konto" (account.secondFactorCard). Only for accounts that have a code or can set one up. */}}
+{{define "account_second_factor"}}
+<section class="card form">
+  <h2 class="form__title">Zwei-Faktor-Anmeldung</h2>
+  {{if .IsLocked}}
+  <p class="alert alert--info">Während einer Übernahme gesperrt.</p>
+  {{else if .Status}}
+  <p><span class="status status--ok">eingerichtet am {{formatDate .Status.SetUpAt}}</span></p>
+  {{template "recovery_code_count" .Status}}
+  <div class="form__actions"><a class="btn" href="/account/second-factor">Verwalten</a></div>
+  {{else}}
+  <p><span class="status status--draft">nicht eingerichtet</span></p>
+  <p class="text-muted">Schütz dein Konto mit einem Code aus einer App auf deinem Handy.</p>
+  <div class="form__actions"><a class="btn btn--primary" href="/account/second-factor">Einrichten</a></div>
+  {{end}}
+</section>
+{{end}}
+
+{{/* How many recovery codes are left (secondfactor.Status). */}}
+{{define "recovery_code_count"}}
+{{if eq .RecoveryCodeCount 0}}
+<p class="alert alert--warning">Du hast keinen Ersatzcode mehr. Hol dir neue, sonst kommst du ohne dein Handy nicht mehr in dein Konto.</p>
+{{else}}
+<p>{{if eq .RecoveryCodeCount 1}}Noch 1 Ersatzcode{{else}}Noch {{.RecoveryCodeCount}} Ersatzcodes{{end}} übrig.</p>
+{{end}}
+{{end}}
+
+{{/* Content of the page, replaced as a whole by its forms (account.secondFactorData). HTMX must not keep a copy for "back": it can hold the secret or the
+   recovery codes. */}}
+{{define "second_factor_content"}}
+<div id="second-factor" class="stack" hx-history="false">
+  {{if and .Notice (not .RecoveryCodes)}}{{template "second_factor_notice" .Notice}}{{end}}
+  {{if .RecoveryCodes}}{{template "second_factor_recovery_codes" .}}
+  {{else if .Status}}{{template "second_factor_manage" .}}
+  {{else if .Setup}}{{template "second_factor_setup" .}}
+  {{else}}
+  <p class="alert alert--info">Einrichten geht gerade nicht: Auf dem Server fehlt der Schlüssel (<code>APP_SECRET_KEY</code>), mit dem Respawn deinen Code sicher speichert. Frag bitte die Person, die den Server betreibt.</p>
+  {{end}}
+</div>
+{{end}}
+
+{{/* Why somebody was led here from an area that asks for a second factor (account.secondFactorNotice). */}}
+{{define "second_factor_notice"}}
+<div class="alert alert--warning" role="status">
+  {{if .HasOwnCode}}
+  <p>{{if eq .Area "admin"}}Der Admin-Bereich{{else}}Die Verwaltung{{end}} verlangt einen zweiten Faktor. Deinen Code hast du schon eingerichtet, diese Anmeldung lief aber ohne ihn. Melde dich ab und mit Code wieder an.</p>
+  {{else}}
+  <p>Für {{if eq .Area "admin"}}den Admin-Bereich{{else}}die Verwaltung{{end}} brauchst du einen zweiten Faktor. Richte ihn hier ein, danach kommst du wieder hinein.</p>
+  {{end}}
+  {{if .CanNeedCode}}
+  <p>Hast du in der gemeinsamen Anmeldung {{if .HasOwnCode}}auch einen Code? Dann nimm diesen.{{else}}schon einen Code? Dann richte hier keinen ein, sondern melde dich ab und mit diesem Code wieder an.{{end}} Kommst du danach wieder hierher, zählt er in {{siteTitle}} noch nicht: Frag die Orga.</p>
+  {{end}}
+</div>
+{{end}}
+
+{{/* The form to set up an app in three steps (account.secondFactorData with .Setup). The secret travels encrypted in setup_token, so that opening the
+   page stores nothing. */}}
+{{define "second_factor_setup"}}
+<form class="card form" action="/account/second-factor" method="post" autocomplete="off"
+      hx-post="/account/second-factor" hx-target="#second-factor" hx-swap="outerHTML show:window:top" hx-disabled-elt="find button[type=submit]">
+  <h2 class="form__title">Einrichten</h2>
+  {{with .SetupError}}<p class="alert alert--error" role="alert">{{.}}</p>{{end}}
+  <input type="hidden" name="setup_token" value="{{.Setup.Token}}">
+  {{with .Notice}}<input type="hidden" name="required" value="{{.Area}}">{{end}}
+
+  <fieldset class="form__section">
+    <legend>1. QR-Code scannen</legend>
+    <p>Öffne auf deinem Handy eine Authenticator-App, zum Beispiel Aegis, Google Authenticator oder deinen Passwortmanager, und scanne damit diesen QR-Code.</p>
+    {{with call .Setup.QRCode}}
+    <svg class="second-factor__qr-code" viewBox="0 0 {{.Size}} {{.Size}}" role="img" aria-label="QR-Code für die Authenticator-App"><path d="{{.Path}}"/></svg>
+    {{end}}
+    <div class="field">
+      <label for="second-factor-key">Oder tipp diesen Schlüssel in die App</label>
+      <div class="copy-field">
+        <input id="second-factor-key" type="text" value="{{call .Setup.Key}}" readonly data-select-on-focus autocomplete="off">
+        <button class="btn copy-field__button" type="button" data-copy-target="second-factor-key">Kopieren</button>
+      </div>
+      <p class="field__hint">Die Striche kannst du weglassen. Fragt die App nach der Art, wähl „zeitbasiert“. Zeig den Schlüssel und den QR-Code niemandem.</p>
+    </div>
+  </fieldset>
+
+  <fieldset class="form__section">
+    <legend>2. Code eintippen</legend>
+    <div class="field{{if .Errors.new_code}} has-error{{end}}">
+      <label for="new-one-time-code">Code, den die App jetzt zeigt</label>
+      <input id="new-one-time-code" class="second-factor__code" name="new_code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="32" required aria-describedby="new-one-time-code-hint">
+      {{with .Errors.new_code}}<p class="field__error">{{.}}</p>{{end}}
+      <p class="field__hint" id="new-one-time-code-hint">Beim Laden dieser Seite war es auf dem Server <time datetime="{{isoDate .ServerTime}}">{{formatTimeWithSeconds .ServerTime}}</time>. Dein Handy muss dieselbe Uhrzeit haben, sonst stimmen die Codes nicht. Ohne Internet, etwa auf einer LAN, stell sie von Hand.</p>
+    </div>
+  </fieldset>
+
+  <fieldset class="form__section">
+    <legend>3. Mit deinem Passwort bestätigen</legend>
+    <div class="field{{if .Errors.current_password}} has-error{{end}}">
+      <label for="setup-current-password">Aktuelles Passwort</label>
+      <input id="setup-current-password" name="current_password" type="password" autocomplete="current-password" required>
+      {{with .Errors.current_password}}<p class="field__error">{{.}}</p>{{end}}
+    </div>
+    <p class="field__hint">Danach bekommst du Ersatzcodes für den Fall, dass dein Handy weg ist. Alle anderen Geräte werden abgemeldet.</p>
+  </fieldset>
+  <div class="form__actions"><button class="btn btn--primary" type="submit">Einrichten</button></div>
+</form>
+{{end}}
+
+{{/* The recovery codes, only once (account.secondFactorData with .RecoveryCodes). The hidden field is for the button "Kopieren", which copies the value of a field. Without
+   the clipboard (plain HTTP in the LAN) app.js shows it with everything selected. */}}
+{{define "second_factor_recovery_codes"}}
+{{$recoveryCodes := call .RecoveryCodes}}
+<section class="card form">
+  <h2 class="form__title">Deine Ersatzcodes</h2>
+  <p class="alert alert--warning" role="alert">Schreib dir diese Codes jetzt auf oder druck die Seite aus. Du siehst sie nur dieses eine Mal.</p>
+  <ol class="second-factor__recovery-codes">
+    {{range $recoveryCodes}}<li><code>{{.}}</code></li>
+    {{end}}
+  </ol>
+  <textarea id="recovery-codes" class="visually-hidden" readonly tabindex="-1" rows="11" aria-label="Alle Ersatzcodes" autocomplete="off">{{range $recoveryCodes}}{{.}}
+{{end}}</textarea>
+  <ul>
+    <li>Ein Ersatzcode ersetzt beim Anmelden den Code aus der App, wenn dein Handy weg oder kaputt ist.</li>
+    <li>Jeder gilt genau einmal. Streich ihn danach durch.</li>
+    <li>Bewahre sie nicht auf demselben Handy auf wie die App.</li>
+    <li>Ältere Ersatzcodes gelten nicht mehr.</li>
+  </ul>
+  <div class="form__actions">
+    <button class="btn copy-field__button" type="button" data-copy-target="recovery-codes">Kopieren</button>
+    {{if not .Notice}}<a class="btn btn--primary" href="/account">Ich habe sie aufgeschrieben</a>
+    {{else if eq .Notice.Area "admin"}}<a class="btn btn--primary" href="/admin">Aufgeschrieben, weiter zum Admin-Bereich</a>
+    {{else}}<a class="btn btn--primary" href="/management">Aufgeschrieben, weiter zur Verwaltung</a>{{end}}
+  </div>
+</section>
+{{end}}
+
+{{/* The app that is set up, with the forms for new recovery codes and for removing it (account.secondFactorData with .Status). */}}
+{{define "second_factor_manage"}}
+<section class="card form">
+  <h2 class="form__title">Dein Code</h2>
+  <p><span class="status status--ok">eingerichtet am {{formatDate .Status.SetUpAt}}</span></p>
+  {{template "recovery_code_count" .Status}}
+  <p class="text-muted">Du hast ein neues Handy? Entferne den Code und richte ihn mit dem neuen Handy wieder ein. Hast du dein altes nicht mehr, nimm dafür einen Ersatzcode. Hast du auch keinen Ersatzcode, kann die Orga den Code entfernen.</p>
+</section>
+<div class="grid-2">
+  <form class="card form" action="/account/second-factor/recovery-codes" method="post" autocomplete="off"
+        hx-post="/account/second-factor/recovery-codes" hx-target="#second-factor" hx-swap="outerHTML show:window:top" hx-disabled-elt="find button[type=submit]">
+    <h2 class="form__title">Neue Ersatzcodes</h2>
+    <p class="text-muted">Du bekommst zehn neue. Die alten gelten dann nicht mehr.</p>
+    {{template "second_factor_change_fields" .Replace}}
+    <div class="form__actions"><button class="btn btn--primary" type="submit">Neue Ersatzcodes holen</button></div>
+  </form>
+  <form class="card form" action="/account/second-factor/remove" method="post" autocomplete="off"
+        hx-post="/account/second-factor/remove" hx-target="#second-factor" hx-swap="outerHTML show:window:top" hx-disabled-elt="find button[type=submit]">
+    <h2 class="form__title">Entfernen</h2>
+    <p class="text-muted">Zum Anmelden genügt danach wieder dein Passwort. Alle anderen Geräte werden abgemeldet.</p>
+    {{template "second_factor_change_fields" .Remove}}
+    <div class="form__actions"><button class="btn btn--danger" type="submit">Zwei-Faktor-Anmeldung entfernen</button></div>
+  </form>
+</div>
+{{end}}
+
+{{/* Password and code for a change of an app that is set up (account.secondFactorChangeForm). One message for both fields: it does not tell which one was
+   wrong. */}}
+{{define "second_factor_change_fields"}}
+{{with .Error}}<p class="alert alert--error" role="alert">{{.}}</p>{{end}}
+<div class="field{{if .Error}} has-error{{end}}">
+  <label for="{{.Name}}-current-password">Aktuelles Passwort</label>
+  <input id="{{.Name}}-current-password" name="current_password" type="password" autocomplete="current-password" required>
+</div>
+{{if .CanNeedCode}}{{template "account_code_field" (printf "%s-" .Name)}}{{end}}
+<div class="field{{if .Error}} has-error{{end}}">
+  <label for="{{.Name}}-second-factor-code">Code aus der App oder ein Ersatzcode</label>
+  <input id="{{.Name}}-second-factor-code" class="second-factor__code" name="second_factor_code" type="text" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="64" required aria-describedby="{{.Name}}-second-factor-hint">
+  <p class="field__hint" id="{{.Name}}-second-factor-hint">Jeder Code gilt nur einmal. Hast du ihn gerade erst benutzt, nimm den nächsten.</p>
+</div>
+{{end}}

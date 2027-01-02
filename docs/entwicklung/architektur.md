@@ -62,10 +62,16 @@ internal/
                        ohne Bereich (routes.go), Weiterleitungen alter Adressen (legacy_redirects.go), Menüs (menus.go),
                        Middleware-Kette (middleware.go), Header und Größen (security.go), Zähler „Gerade aktiv“
                        (activity.go), Sperre der Events (event_access.go), Typ `Services` (services.go)
-  auth/                Nutzer, Rollen, Rechte-Registry, Sitzungen, Guard
+  auth/                Nutzer, Rollen, Rechte-Registry, Sitzungen, Guard; Passwörter hashen (password.go), dafür je Prozessor
+                       ein Platz (password_limiter.go), und wer als Nächstes drankommt (password_lines.go); eigene
+                       Codes und was ein geprüfter beweist (second_factor.go, store_second_factors.go)
   account/             Login, Logout, Registrierung, Ersteinrichtung, „Mein Konto“: Anwendungsfälle (service*.go), Routen
-                       (handler.go), Login und Einrichtung (handler_login.go), „Mein Konto“ (handler_account.go),
-                       Bot-Fallen (registration.go), Zähler der Anmeldung (limiter.go)
+                       (handler.go), Login und Einrichtung (handler_login.go), verschlüsselter Stand zwischen Passwort
+                       und Code (login_step.go), Einrichtungscode (setup_code.go),
+                       „Mein Konto“ (handler_account.go), Bot-Fallen (registration.go), Zähler der Anmeldung und
+                       der Adress-Abfragen (limiter.go), bekannte Geräte (known_devices.go), eigener Code
+                       (service_second_factor.go, handler_second_factor.go) und der Weg dorthin aus einem Bereich, der ihn
+                       verlangt (second_factor_required.go)
   admin/               Admin-Bereich: Nutzer, Rollen & Rechte. Wer was darf (rules.go), Anwendungsfälle
                        (service_users.go, service_roles.go), Liste und Formular (users.go), Aktionen an einem
                        Konto (user_actions.go), Rollen (roles.go)
@@ -84,7 +90,7 @@ internal/
                        (events.go), Fehler und ihre Meldungen (errors.go), Anwendungsfälle: Lesen und Karten (service.go),
                        An- und Abmelden samt Hook `Registered` (service_registration.go), Teilnehmerliste und Änderungen
                        der Orga (service_attendees.go), Anlegen und Bearbeiten (service_form.go); Datenbank (store.go,
-                       store_attendees.go, store_delete.go, store_visible_roles.go);
+                       store_registration.go, store_attendees.go, store_delete.go, store_visible_roles.go);
                        Seiten: Übersicht /events und Event-Seite (handler.go), Verwaltung (admin.go, Formular
                        admin_form.go, Teilnehmerliste admin_attendees.go). Zeigt die Platzwahl über seats.Handler,
                        Karte und Teambereich der Teamplanung über teamplan.Handler;
@@ -99,10 +105,12 @@ internal/
                        als Prüfung eines Events (`IsVisible` in store.go, für die Sperre in server/event_access.go; eine
                        Paketfunktion ohne Service, weil sie vor jedem Handler läuft); importiert nur auth und database.
                        Neue Routen unter /events/{id} deckt die Sperre ab, neue Listen filtern mit `Condition`
-  attendance/          Anmelde-Status bei einem Event (angemeldet/bezahlt/Orga) und seine Regeln –
-                       gemeinsam für alle Bereiche, die mit Anmeldungen arbeiten
+  attendance/          Anmelde-Status bei einem Event (angemeldet/bezahlt/Orga) und was er je nach Eintritt erlaubt
+                       (`Rules`, in SQL `TakesPlaceCondition` und `HoldsSeatCondition`) – gemeinsam für alle
+                       Bereiche, die mit Anmeldungen arbeiten
   seats/               Platzwahl: Modell, Zeitfenster und Prüfung der Gründe (seats.go), Anwendungsfälle und Hook
                        SeatChanged (service.go), Datenbank (store.go liest, store_reserve.go belegt und gibt frei,
+                       store_ineligible.go gibt frei, was jemandem nicht mehr zusteht,
                        store_blocks.go sperrt, store_messages.go für die Benachrichtigungen; Event-Daten selbst per SQL),
                        Sitzplan auf der Event-Seite mit Wählen/Freigeben (event_page.go), Platzvergabe der Orga und Karte
                        auf der Event-Seite der Verwaltung (management.go, seat_pick.go, management_changes.go, `LoadSummary`);
@@ -157,7 +165,9 @@ internal/
   credentials/         Prüft und ändert Zugangsdaten (Login-Regel, Registrierung, Passwort, E-Mail) lokal
                        und bei verknüpften Konten in Keycloak zugleich (credentials.go, authenticate.go,
                        authenticate_keycloak.go, move_to_keycloak.go, manage.go, passwords.go, names.go,
-                       update_user.go, email.go, reset.go; unlinked_password.go: neues Passwort für ein Konto,
+                       update_user.go, email.go, reset.go; verify_password.go: aktuelles Passwort unter „Mein Konto“;
+                       verify_for_second_factor.go: dasselbe vor dem Einrichten und Entfernen eines eigenen Codes;
+                       one_time_code.go: Einmal-Code bei der Anmeldung, aus Keycloak oder eigener; unlinked_password.go: neues Passwort für ein Konto,
                        das erst noch verknüpft wird) und die Sammelübertragung nach/aus Keycloak (transfer.go,
                        transfer_handler.go); account und admin rufen es auf, auth und keycloak importieren
                        es nicht. Wer nach Keycloak gehört (nur Team-Mitglieder, nie der erste
@@ -217,6 +227,7 @@ internal/
                        (message.go, templates.go, Texte aus web/templates/mail/), Mail-Layout des aktiven Themes
                        mit Prüfungen und Rückfall (theme_layout.go), Admin → E-Mail mit Testmail (admin.go); eine Mail
                        sofort senden und das Ergebnis festhalten: `SendTemplate` (15 s), `SendTemplateWithin` (eigene Frist);
+                       Hinweise an das Konto im Hintergrund mit zwei Tagesgrenzen (`Notices`, notices.go);
                        Recht mail.manage
     mailtest/          Fake-SMTP-Server im Prozess für Unit- und Integrationstests
   webpush/             Web-Push, der dritte Kanal: Einstellungen mit verschlüsseltem privatem VAPID-Schlüssel
@@ -251,20 +262,23 @@ internal/
                        (service_reading.go), Bezahlen, Rückweg, Abbruch und Zahlungsliste in der Verwaltung
                        (handler.go, admin.go); Recht payments.refund
   emailconfirm/        Bestätigung von E-Mail-Adressen: Tokens (store.go), Senden mit Grenzen und Bestätigen
-                       (service.go), Seiten /account/confirm-email (handler.go); Bestätigungsmails gehen direkt
-                       hinaus, nicht über die Warteschlange
+                       (service.go), Seiten /account/confirm-email (handler.go); neue Adressen unter „Mein
+                       Konto“, die bis zum Klick nur vorgemerkt sind (service_change.go, store_change.go);
+                       Bestätigungsmails gehen direkt hinaus, nicht über die Warteschlange
   passwordreset/       Passwort vergessen: Tokens und Versandgrenzen (store.go), Anfordern und Zurücksetzen
                        (service.go), Seiten /account/forgot-password und /account/reset-password (handler.go);
                        Mails direkt, nicht über die Warteschlange
   userdeletion/        Gemeinsame Löschfolge für Konten (Keycloak sperren, Discord räumen, lokal löschen und Keycloak
                        noch einmal sperren, bei Ablehnung zurückrollen) für Admin → Nutzer und den Ticker, der unbestätigte Konten nach 7 Tagen entfernt;
                        locks.go nennt die Zeilen anderer Bereiche, die vor dem Konto gesperrt werden (service.go, SQL in store.go)
-  ratelimit/           Gleitendes Zeitfenster im Speicher je Instanz (Login-Sperre, Passwort-Reset-Anfragen,
-                       Registrierung, Bestätigungsmail anfordern), Schlüssel je Client-Netz (IPv6 je /64);
+  ratelimit/           Gleitendes Zeitfenster im Speicher je Instanz (unter anderem Login-Sperre, Passwort-Reset-Anfragen,
+                       Registrierung, Adress-Abfragen, Bestätigungsmail anfordern), Schlüssel je Client-Netz (IPv6 je /64),
+                       je Anschluss (IPv6 je /48) nur für die Reihenfolge der Passwortprüfungen;
                        `Allow` prüft und zählt in einem Schritt, `Release` gibt einen Platz zurück, `Allows`/`Record` trennen
                        beides; die Registry
                        (registry.go) kennt alle Zähler, meldet jede neue Sperre einmal und hebt einzelne auf;
                        der `AttemptLimiter` (attempts.go) zählt bei Passwortprüfungen auch die laufenden mit
+                       und getrennt davon die ohne Ergebnis (`LimitBusy`)
   security/            Admin → Sicherheit: aktive Sperren der Registry mit „Entsperren“ und die Vorfälle
                        (security_incidents, service_blocks.go für die Sperren); welche gespeichert werden, entscheidet admission.go (Wiederholungen,
                        Grenze je Art und Stunde); Recht security.manage
@@ -278,6 +292,14 @@ internal/
                        und reißt die Seite nicht mit; „System“ nennt auch Geheimnisse, die sich nicht entschlüsseln lassen
   buildinfo/           Version des laufenden Programms (beim Bauen per `-X` aus `IMAGE_VERSION`, sonst Commit aus
                        den Build-Daten, sonst „dev“) und Startzeitpunkt, für die Karte „System“; Adresse des veröffentlichten Quellcodes
+  secondfactor/        Codes, die Respawn selbst prüft: Einrichten mit QR-Code und verschlüsseltem Formularwert (setup.go,
+                       qrcode.go), Prüfen mit Grenze gegen Raten, neue Ersatzcodes und Entfernen (check.go), Mail an
+                       die Person (notice.go). Die Zeilen schreibt auth, weil ein Code in derselben Transaktion
+                       verbraucht wird wie das, was er erlaubt. Dazu die Pflicht für Admin und Verwaltung: Schalter
+                       im Speicher (requirement.go, store.go), Speichern (service_requirement.go), Zahl der Konten
+                       ohne Code mit Keycloak (service_accounts.go), Seite (handler_requirement.go)
+  totp/                Codes der Authenticator-Apps nach RFC 6238 (reine Funktionen): rechnen, prüfen, `otpauth`-Adresse
+  readablecode/        Zufällige Codes zum Abtippen („K7QF-M2XH-6RTB-4WNC“, 80 Bit): Einrichtungscode und Ersatzcodes
   linktoken/           Einmalige Link-Tokens (Zufall, SHA-256-Hash, Formatprüfung) für emailconfirm und
                        passwordreset
   secrets/             Verschlüsselt Zugangsdaten, die im Admin eingetragen werden (AES-256-GCM,
@@ -348,15 +370,17 @@ web/
     js/htmx.min.js     htmx 2.0.11, lokal ausgeliefert (LAN ohne Internet!), daneben sein Lizenztext (htmx-license.txt)
     js/app.js          eigenes JavaScript: Toasts, Burgermenü, Editor-Toolbar,
                        Bild-Upload im Editor, Rückfrage bei ungespeichertem Text, Sortieren per Drag & Drop,
-                       Pfeiltasten in der Bildansicht
+                       Pfeiltasten in der Bildansicht, Rückfragen im Dialog der Seite
     js/seating-editor.js  Sitzplan-Editor (nur auf der Editor-Seite geladen)
     img/seating-icons.svg Symbole der Sitzplan-Felder (SVG-Sprite)
 test/e2e/              Integrationstests (Build-Tag e2e, `make e2e`), ein File je Bereich
   testdata/            Testdateien (Bilder mit EXIF usw.)
 scripts/               Hilfsskripte: Schema-Fingerabdruck, ungenutzte CSS-Klassen, Link-Prüfung, Sprachprüfung,
-                       Schichtprüfung (check-architecture), Lizenztexte (check-licenses), Planprüfung (check-plan),
-                       Doku-Screenshots; container-image.sh (Image bauen und pushen), publish-source.sh (Release auf GitHub),
-                       check-release-tag.sh und check-private-data.sh (Prüfungen vor jedem Push) mit ihren Tests in publish_test.go
+                       Schichtprüfung (check-architecture), Lizenztexte (check-licenses), Prüfsummen der Basis-Images und Actions
+                       (check-pins), Planprüfung (check-plan), Doku-Screenshots; container-image.sh (Image bauen und pushen),
+                       publish-source.sh (Release auf GitHub), check-release-tag.sh und check-private-data.sh (Prüfungen vor jedem Push),
+                       newer-release.sh (welche Version `:latest` bekommt),
+                       check-published.sh (Vergleich danach) mit ihren Tests in publish_test.go und check_published_test.go
 deploy/                Beispiele für den Betrieb (compose, .env), ziehen das Image von Docker Hub;
                        bunkerweb/ = Plugin-Ordner mit dem BunkerWeb-Template `respawn`, respawn-ui-template.json = dasselbe
                        Template für den Upload in der Weboberfläche, erzeugt aus dem Plugin-Ordner – nie von Hand ändern;
@@ -396,14 +420,15 @@ schließt, bricht keinen Abgleich ab. Zusammen haben sie fünf Minuten, ein Fehl
 | `seats.Service.SeatChanged` | `notifications.QueueEventSeatChange` |
 | `tournaments.Service.TeamChanged` | `notifications.QueueTournamentTeamChange` |
 | `account.Service.BotRejected` | `security.RecordBotRejection` |
-| `credentials.Service.PasswordChanged` | `passwordreset.InvalidateLinks`: offene Passwort-Links enden |
-| `credentials.Service.EmailChanged` (eigene Änderung, oder ein Login bzw. ein Passwort-Link übernimmt eine in Keycloak geänderte Adresse) | `emailconfirm.NotifyAddressChanged`: Hinweis an die alte Adresse |
+| `credentials.Service.PasswordChanged` | `passwordreset.InvalidateLinks`: offene Passwort-Links enden; `emailconfirm.EndAddressChange`: eine vorgemerkte Adresse ist verworfen |
+| `credentials.Service.EmailChanged` (eigene Änderung, sofort oder mit dem Link, oder ein Login bzw. ein Passwort-Link übernimmt eine in Keycloak geänderte Adresse) | `emailconfirm.NotifyAddressChanged`: Hinweis an die alte Adresse |
 | `keycloak.Service.SettingsChanged` | voller Lauf von `keycloaksync` |
 | `discord.Service.LinkChanged`, `RoleMappingChanged`, `SettingsChanged` | `discordsync` (`wireDiscordSync`) |
 | `site.Settings.PublicURLChanged` | `discord.Service.PublicURLChanged` |
 
 Keine Hooks sind Funktionen, deren Antwort zählt: Die drei `Set…SwitchedOnListener` laufen **vor** dem Einschalten eines Kanals und brechen
-es bei einem Fehler ab, `emailconfirm.SetConfirmedListener` liefert, ob Keycloak mitgezogen hat.
+es bei einem Fehler ab, `emailconfirm.SetConfirmedListener` liefert, ob Keycloak mitgezogen hat, und an der Antwort von
+`emailconfirm.SetAddressChanger` (`credentials.ReplaceWithConfirmedEmail`) hängt, ob der Link einer neuen Adresse verbraucht ist oder weiter gilt.
 Wiederholt sich „Verbindung nutzbar? → voller Abgleich → Warnung im Log“ (Keycloak- und Discord-Ticker, Discord-Hooks), nutzt `internal/app`
 dafür `synchronizeIfUsable`.
 
@@ -581,7 +606,7 @@ die Anteile ohne eigene Sperre. So entscheiden Platzgrenze (für alle Personen z
 gemeinsam: Passt eine Person nicht, wird für niemanden abgebucht. Der eindeutige Teilindex
 `event_payment_shares_one_successful_idx` verhindert eine zweite erfolgreiche Zahlung je Anmeldung.
 
-**Sperren und Vorfälle:** Jedes Paket mit Zählern nennt sie in `Limiters()` (`account`, `emailconfirm`,
+**Sperren und Vorfälle:** Jedes Paket mit Zählern, die jemanden abweisen, nennt sie in `Limiters()` (`account`, `secondfactor`, `emailconfirm`,
 `passwordreset`, `payments`, `tournaments`); `internal/server/areas.go` meldet sie beim `security.Service` an, der sie in die
 `ratelimit.Registry` aus `app.New` einträgt. Ein Zähler meldet eine Sperre **einmal** – die Login-Zähler beim Erreichen der Grenze, die
 übrigen bei der ersten Ablehnung –, der Service schreibt sie als Vorfall. Als Bot abgewiesene Registrierungen kommen über
@@ -604,6 +629,15 @@ lässt aus, was der Betrachter nicht sehen darf, und lädt es gar nicht erst. Ei
 – keine Einstellungen, keine Geheimnisse und von einem Fehler nur den Zeitpunkt, nie den Text (der steht auf der Seite
 der Anbindung). Ein nicht lesbares Geheimnis zeigt die Karte vor „an“ und „aus“ und nennt die Anbindung in der Karte
 „System“. Die Seite lädt die Karten alle 30 Sekunden per HTMX (`admin_overview_cards`, `no-store`).
+
+**Bekannte Zugangsdaten:** Den veröffentlichten `APP_SECRET_KEY` lehnt `config.Load` im Betrieb ab, bevor die Datenbank angefasst wird. Vor den
+übrigen warnt `internal/security` (`known_credentials.go`): beim Start im Log, unter Admin → Sicherheit und auf der Karte „Sicherheit“.
+`internal/app/known_credentials.go` übergibt dafür nur Antworten und eine Funktion, nie einen Wert, und nur im Betrieb. `security` importiert deshalb weder
+`keycloak` noch `sampledata`. Aktive Testkonten und Client-Secret werden bei jedem Aufruf neu nachgesehen, das Passwort der Datenbank steht seit dem Start fest.
+
+**Gemeinsame Adresse:** `internal/security` (`shared_address.go`) sieht bei jedem Aufruf der Seite und der Karte in `sessions` nach, von welchen Adressen die zuletzt angemeldeten Konten kamen. Es meldet, wenn fast alle dieselbe haben
+oder mehrere eine vertraute (`APP_TRUSTED_PROXIES`). Was vertraut ist, entscheidet `clientip.IsTrusted`, dieselbe Funktion wie bei jeder Anfrage. Was nur die App weiß (Start, eigene Adressen, vertraute Proxys), übergibt
+`internal/app/shared_address.go`, nur im Betrieb. Eine Ursache (`SharedAddressCause`) wählt den Text im Template.
 
 **Benachrichtigungs-Kern:** `internal/notifications` erkennt jedes Ereignis **einmal** und stellt es je
 Empfänger und Kanal zu. Die Regeln stehen im Paketkommentar (`notifications.go`); kurz:
@@ -682,12 +716,13 @@ Konten und Administration) und je Paket `NewHandler(…).Register(…)`. `server
    (Header `Sec-Fetch-Site`/`Origin`, Go ≥ 1.25). Deshalb braucht kein Formular ein CSRF-Token.
    `/csp-report` ist ausgenommen, weil Browser Berichte ohne brauchbaren `Origin` senden.
 3. **`clientip.Middleware`** – ermittelt die Besucher-IP (bei vertrauten Proxys aus `X-Forwarded-For`,
-   `APP_TRUSTED_PROXIES`) und legt sie in den Kontext; Abruf mit `clientip.From(r)`.
+   `APP_TRUSTED_PROXIES`) und legt sie in den Kontext; Abruf mit `clientip.From(r)`, ohne Anfrage mit `clientip.FromContext(ctx)`.
 4. **`limitRequestBody`** – begrenzt Anfragekörper auf 2 MiB (413 bei zu großem `Content-Length`,
    sonst `MaxBytesReader`). Ausgenommen sind nur die Upload-Routen aus der festen Liste
    `uploadRoutePatterns` (`internal/server/security.go`), die in `media.ParseUploads` ihre eigene Grenze
    haben; neue Upload-Routen müssen dort eingetragen werden (der Name der Route spielt keine Rolle).
-5. **`logRequests`** – schreibt jede Anfrage mit Status, Dauer und Client-IP ins Log.
+5. **`logRequests`** – schreibt jede Anfrage mit Status, Dauer und Client-IP ins Log. Lange Werte kürzt erst der Logger selbst, für alle Zeilen
+   (`limitLogValue` in `cmd/server/logger.go`).
 6. **`recoverPanics`** – fängt Panics ab, schreibt sie mit Stacktrace ins Log (nie an den Browser) und
    antwortet mit 500 – nur, wenn der Handler noch nichts gesendet hat. Liegt innerhalb von
    `logRequests`, damit auch die abgebrochene Anfrage ihre Zeile im Request-Log bekommt.
@@ -738,9 +773,9 @@ neue Version, deshalb gibt es dort keinen Sonderweg mehr (früher `no-store`).
   `tournaments`, `teamplan` und `seats` brauchen es nicht: Ihre Adressen unter `/events/{id}` deckt die Sperre ab.
 - `discord` importiert weder `discordsync` noch `notifications`: `discordsync` → `discord`,
   `discord/gateway`, `auth`; `notifications` → `discord`, `mail`, `webpush`, `events`, `news`, `seats`, `support`, `tournaments`, `payments`,
-  `circulars`, `auth`; `emailconfirm` → `mail`, `auth`, `linktoken`, `ratelimit`; `passwordreset` → `auth`, `mail`, `credentials`,
-  `emailconfirm`, `linktoken`, `ratelimit`; `mail` → `auth`, `secrets`, `lasterror`, `templaterules`; `credentials` → `auth`, `keycloak`,
-  `keycloaksync`, `discordsync`, `mail`; `credentials`, `account`, `admin` und `userdeletion` rufen `discordsync` für Einzelabgleiche auf. Die Rückrichtung läuft über Hooks, die `internal/app`
+  `circulars`, `auth`; `emailconfirm` → `mail`, `auth`, `linktoken`, `ratelimit`, `detach` und `credentials` (nur dessen Fehlerwerte); `passwordreset` → `auth`, `mail`, `credentials`,
+  `emailconfirm`, `linktoken`, `ratelimit`; `secondfactor` → `auth`, `keycloak` (nur für die Zahl der Konten ohne Code), `mail`, `ratelimit`, `secrets`, `detach`, `totp`, `readablecode` (`credentials`, `account` und `admin` rufen es auf, nie umgekehrt); `mail` → `auth`, `secrets`, `lasterror`, `ratelimit`, `templaterules`; `credentials` → `auth`, `keycloak`,
+  `keycloaksync`, `discordsync`, `mail`, `secondfactor`, `totp`; `credentials`, `account`, `admin` und `userdeletion` rufen `discordsync` für Einzelabgleiche auf. Die Rückrichtung läuft über Hooks, die `internal/app`
   verdrahtet (wie bei `keycloak` und `keycloaksync`). `discord/gateway` kennt nur `buildinfo` (Adresse des Quellcodes für den User-Agent).
 - `support` und `events` importieren weder ein Discord-Paket noch `notifications`; ihre Änderungen erreichen
   den Kern über die Hooks `TicketChanged` bzw. `Registered`. Weder `discord` noch `mail` importieren
@@ -797,7 +832,7 @@ neue Version, deshalb gibt es dort keinen Sonderweg mehr (früher `no-store`).
 - **Menüs:** Hauptmenü, Bereichs-Links (Verwaltung, Admin) und die Seitenmenüs von Admin und Verwaltung
   stehen mit den Rechten ihrer Routen in `internal/server/menus.go` (`web.Menus`). `Renderer.Page`
   filtert sie für den Betrachter, die Templates geben nur `.MainMenu`, `.AreaMenu` und `.SideMenu` aus –
-  ein Link ohne Recht steht gar nicht im HTML. `managementMenu` ist die einzige Liste der Seiten der Verwaltung: Daraus
+  ein Link ohne Recht steht gar nicht im HTML. `IsForAdministrators` gehört an Seiten, deren Route `RequireAdministrator` nutzt. `managementMenu` ist die einzige Liste der Seiten der Verwaltung: Daraus
   kommen auch das Ziel von `/management` und die Rechte, mit denen der Link „Verwaltung“ erscheint.
 - **Schutz gegen Rechteausweitung:** Wer kein Administrator ist, kann nur Rechte und Rollen vergeben, die
   er selbst hat (`CurrentUser.CanAssign`, `CanManage`). Konten mit mehr Rechten als den eigenen sind nur
@@ -818,7 +853,9 @@ Details: [Sicherheit](sicherheit.md)
   dessen Hash.
 - CSRF-Schutz über `http.CrossOriginProtection` (siehe oben).
 - Login-Sperre nach 5 Fehlversuchen in 10 Minuten, je E-Mail-Adresse und Client-IP (`internal/clientip`, `APP_TRUSTED_PROXIES`),
-  und nach 50 Fehlversuchen je Client-IP allein; IPv6-Adressen zählen je /64-Netz.
+  und nach 50 Fehlversuchen je Client-IP allein; IPv6-Adressen zählen je /64-Netz. War kein Platz fürs Hashen frei (503), zählt das bei eingeschaltetem Keycloak getrennt, 15-mal in 10 Minuten (`busyOutcome`). Geräte, auf denen sich das Konto schon einmal angemeldet hat, erkennt die App am Cookie
+  `respawn_known_devices` und gibt ihnen 5 eigene Versuche je Konto (und 15 ohne freien Platz), bevor diese Grenzen gelten (`loginGuard.attempt`). Eine gescheiterte Anmeldung wird erst zur vollen Sekunde
+  beantwortet und zählt auch, wenn der Besucher abbricht ([warum](sicherheit.md#maßnahmen)).
 - Markdown wird mit goldmark ohne `WithUnsafe` gerendert – Roh-HTML bleibt verboten.
 - Angemeldet wird mit E-Mail-Adresse und Passwort (Groß-/Kleinschreibung der Adresse egal); einen
   Benutzernamen gibt es nicht.
@@ -828,6 +865,21 @@ Details: [Sicherheit](sicherheit.md)
   gelöschtes oder gesperrtes Konto. Wer kein aktuelles Passwort braucht (Verwaltung, Passwort-Link, die erste
   Sitzung nach Registrierung und Ersteinrichtung), sagt das mit `auth.WaivedPasswordProof`. `account.Service.LogIn` prüft nach so einem
   Konflikt erneut, insgesamt höchstens dreimal: Es kann auch eine zweite Anmeldung derselben Person gewesen sein, die das Passwort gerade nach Keycloak gebracht hat.
+  Ist dabei schon ein Einmal-Code an Keycloak gegangen, gibt es keinen zweiten Durchgang, denn der Code ist verbraucht: Die Anmeldung endet mit 409 („… mit dem nächsten Code noch einmal“,
+  `credentials.ErrChangedAfterCode`) und zählt als Fehlversuch.
+- **Ein geprüfter eigener Code gilt erst mit der Sitzung:** `credentials` fragt gleich nach dem richtigen Passwort nach ihm (`requireOwnCode`, je Durchgang einmal) und reicht den Nachweis (`auth.SecondFactorProof`) bis zu `CreateSession` durch.
+  Fehlt der Code, kommt `secondfactor.ErrCodeMissing` bis zum Handler, und der zeigt die Seite dafür. Adresse und Passwort stehen verschlüsselt darin (`SealLoginStep`), und mit dem Code läuft `LogIn` noch einmal von vorn: Das Passwort wird dann weiter gebraucht, für Keycloak, den
+  Umzug dorthin und die lokale Kopie. Nach einem Nein von Keycloak entscheidet `checkAfterRefusal`, ob der fehlende oder falsche Code überhaupt gemeldet wird.
+  Das ist eine Transaktion: Konto sperren (`FOR SHARE`) und Passwort-Nachweis prüfen, dann in einer eigenen Anweisung den Faktor (`requireSecondFactorInTx`: Schritt merken oder Ersatzcode löschen), dann die Sitzung. Die eigene Anweisung
+  ist nötig, weil eine, die auf die Sperre gewartet hat, von anderen Zeilen noch den Stand davor sähe. Passt der Nachweis nicht mehr (gerade eingerichtet, ersetzt, entfernt oder benutzt), kommt `auth.ErrSecondFactorChanged`, und
+  `LogIn` prüft noch einmal wie bei `auth.ErrPasswordChanged`. Wer ein Konto zu einem Keycloak-Nutzer sucht (`resolveAccountForIdentity`), übergibt die Prüfung als Funktion, damit sie vor Verknüpfen und neuer Adresse läuft; „Passwort vergessen?“
+  übergibt `withoutLogin`, weil dort niemand angemeldet wird.
+- **Ob ein Bereich einen zweiten Faktor verlangt, fragt nur `auth.Guard`:** `auth` kennt `secondfactor` nicht, deshalb bekommt der Guard zwei Funktionen (`IsSecondFactorRequired`, `SecondFactorMissing`), die `internal/server` verdrahtet. Eine neue Route unter `/admin`
+  oder `/management` braucht also nur den passenden Wächter. `RequireAny` prüft erst danach: Wer den Bereich, aber keins der Fachrechte hat, sieht zuerst die Seite zum Einrichten und dann 403.
+  Den Grund auf der Seite zum Einrichten prüft `newSecondFactorNotice` noch einmal am Konto; dafür trägt `LoadRequirement` die Schalter in den `secondfactor.Service` ein (`IsRequired`).
+- **Scheitert das Speichern der Schalter, liest `Requirement` sie neu:** Die Zeitgrenze kann mitten im Commit abgelaufen sein, oder jemand hat sie mit `psql` geändert. Ohne das neue Lesen bliebe jedes Formular veraltet.
+- **Der Nachweis aus Keycloak entsteht nur in `secondFactorOf`:** Es braucht `Identity.HasProvenCode` und einen Code, der dort eingerichtet ist (`keycloak.LoginMethods`). Danach fragt `proofFromKeycloak`, und zwar nur, wenn `amr` einen Code nennt; `checkExisting` hat
+  die Antwort schon. Ohne Antwort ist der Nachweis leer, und `requireCodeUnlessProven` verlangt den eigenen Code.
 - **Ein neues Passwort und eine neue Adresse landen dort, wo das Konto jetzt lebt:** `ChangePassword`, `ResetPassword`, `ChangeOwnEmail` und
   `UpdateUser` in `auth.Store` vergleichen beim Schreiben auch die Verknüpfung mit der, die beim Laden galt. Ist es eine andere
   (`auth.ErrLinkChanged`), lädt `internal/credentials` das Konto neu und geht den passenden Weg; die Nutzerverwaltung meldet „inzwischen geändert“,
@@ -970,6 +1022,7 @@ Nicht nachbauen, sondern diese verwenden:
   `web.FormatDateTimeLocal` mit der Zeitzone aus der Konfiguration (`APP_TIMEZONE`); Zeiträume im
   Template mit `formatPeriod`. Für Meldungen vorher formatieren: `web.FormatDateTime`
   („13.11.2026, 18:00 Uhr“), `web.FormatWeekdayTime`, `web.FormatWeekdayDate`, `web.FormatDurationHours`.
+  Zum Vergleichen zweier Uhren mit Sekunden: `formatTimeWithSeconds` („18:00:24 Uhr“).
 - **Geldbeträge** in Cent (`int`): Eingabe mit `web.ParseEuroCents` (`25`, `25,5`, `25,50`, `25.50`, mit `€`),
   Anzeige mit `web.FormatEuroCents` bzw. im Template `formatEuro` („25,00 €“). An PayPal gehen Beträge immer
   als `25.00`, unabhängig von der Anzeige.

@@ -46,17 +46,30 @@
   </div>
   <p class="field__hint">Zeitzone: {{.TimeZoneName}}. Ohne Anmeldebeginn ist die Anmeldung sofort offen; sie endet mit dem Event.</p>
 
-    {{/* Entry fee in euros (text, so "25,50" works on every keyboard); empty = free.
-     Registered participants pay it online once PayPal is set up (Admin → PayPal). */}}
-  <div class="form__grid">
-    <div class="field{{if .Errors.entry_fee}} has-error{{end}}">
-      <label for="event-entry-fee">Eintritt in € <span class="optional">optional</span></label>
-      <input id="event-entry-fee" name="entry_fee" type="text" inputmode="decimal" maxlength="12"
-             placeholder="0,00" value="{{.EntryFeeValue}}">
-      {{with .Errors.entry_fee}}<p class="field__error">{{.}}</p>{{end}}
-      <p class="field__hint">Leer oder 0 = Eintritt frei. Mit eingerichtetem PayPal zahlen Angemeldete online und gelten danach als bezahlt.</p>
+    {{/* Entry fee: a choice and the amount in euros (text, so "25,50" works on every keyboard). What belongs
+     to the other choice is hidden (CSS, events.css). The amount is not "required": hidden, it would keep the
+     browser from sending the form; the server asks for it. Whoever has only registered loses seat and
+     tournaments when a free event starts to cost something, so that is announced first. */}}
+  <fieldset class="form__section event-entry-fee" id="event-entry-fee-choice">
+    <legend>Eintritt</legend>
+    <div class="segmented event-entry-fee__choice">
+      <label><input type="radio" name="has_entry_fee" value="1"{{if .HasEntryFee}} checked{{end}}><span>Kostet Eintritt</span></label>
+      <label><input type="radio" name="has_entry_fee" value="0"{{if not .HasEntryFee}} checked{{end}}><span>Eintritt frei</span></label>
     </div>
-  </div>
+    <div class="event-entry-fee__amount">
+      <div class="field{{if .Errors.entry_fee}} has-error{{end}}">
+        <label for="event-entry-fee">Eintritt in €</label>
+        <input id="event-entry-fee" name="entry_fee" type="text" inputmode="decimal" maxlength="12"
+               placeholder="25,00" value="{{.EntryFeeValue}}">
+        {{with .Errors.entry_fee}}<p class="field__error">{{.}}</p>{{end}}
+        <p class="field__hint">Erst mit dem Status „bezahlt“ belegt jemand einen der Plätze, wählt einen Sitzplatz und spielt in Turnieren mit. Mit eingerichtetem PayPal zahlen Angemeldete online und gelten danach als bezahlt.</p>
+      </div>
+      {{if and (not .IsNew) .Event.IsFree (not .Event.HasEnded)}}
+      <p class="alert alert--warning">Das Event ist bisher frei. Wer den Status „angemeldet“ hat, verliert Sitzplatz und Turniere in der Anmeldephase. Ist die Person Kapitän, löst sich ihr Team auf.{{if .Event.IsRunning}} Das Event läuft schon: Das trifft auch Leute, die eingecheckt auf ihrem Platz sitzen.{{end}}</p>
+      {{end}}
+    </div>
+    <p class="field__hint event-entry-fee__free">Anmelden genügt: Alle Angemeldeten dürfen einen Sitzplatz wählen und in Turnieren mitspielen. Jede Anmeldung belegt einen Platz. Sind alle belegt, kann sich niemand mehr selbst anmelden.</p>
+  </fieldset>
 
     {{/* Visibility (internal/eventaccess): a restricted event exists only for the holders of the
      ticked roles, for registered people and for the event management. The roles show while
@@ -123,7 +136,7 @@
     </div>
   </div>
 
-    {{/* Seat selection (internal/seats): paid participants pick their seat themselves within
+    {{/* Seat selection (internal/seats): participants pick their seat themselves within
      the window; empty "Platzwahl ab" = off. The orga assigns seats at any time. */}}
   <div class="form__grid">
     <div class="field{{if .Errors.seat_reservation_opens_at}} has-error{{end}}">
@@ -137,7 +150,7 @@
       {{with .Errors.seat_reservation_closes_at}}<p class="field__error">{{.}}</p>{{end}}
     </div>
   </div>
-  <p class="field__hint">Nur mit Sitzplan. Ab „Platzwahl ab“ wählen bezahlte Teilnehmer ihren Platz selbst, bis „Platzwahl bis“ (leer = bis zum Event-Ende). Ohne „Platzwahl ab“ vergibt nur die Orga die Plätze. Den Sitzplan wechseln geht erst, wenn keine Plätze mehr reserviert oder gesperrt sind.</p>
+  <p class="field__hint">Nur mit Sitzplan. Ab „Platzwahl ab“ wählen bezahlte Teilnehmer ihren Platz selbst (bei freiem Eintritt alle Angemeldeten), bis „Platzwahl bis“ (leer = bis zum Event-Ende). Ohne „Platzwahl ab“ vergibt nur die Orga die Plätze. Den Sitzplan wechseln geht erst, wenn keine Plätze mehr reserviert oder gesperrt sind.</p>
 
   <div class="form__actions">
     {{if not .IsNew}}
@@ -164,8 +177,9 @@
 <section id="event-attendees" class="card">
   <h2 class="card__title">Teilnehmer</h2>
   <p class="attendee-summary">
-    Bezahlt {{.PaidCount}} / {{.Event.MaxParticipants}} · Angemeldet {{.RegisteredCount}} · Orga {{.OrgaCount}}
-    {{- if .IsOverbooked}} <span class="tag">überbucht</span>{{end}}
+    {{if .Event.IsFree}}Belegt {{.Event.TakenPlaces}} / {{.Event.MaxParticipants}}{{with .PaidCount}} · davon bezahlt {{.}}{{end}}
+    {{- else}}Bezahlt {{.PaidCount}} / {{.Event.MaxParticipants}} · Angemeldet {{.RegisteredCount}}{{end}} · Orga {{.OrgaCount}}
+    {{- if .Event.IsOverbooked}} <span class="tag">überbucht</span>{{end}}
   </p>
 
   <form class="toolbar" action="/management/events/{{.Event.ID}}" method="get" role="search"
@@ -231,7 +245,7 @@
                   hx-post="/management/events/{{$.Event.ID}}/attendees/{{.UserID}}/status?{{$.FilterQuery}}" hx-trigger="change"
                   hx-target="#event-attendees" hx-swap="outerHTML"
                   {{- if .Share}} hx-confirm="Status von {{.Nickname}} ändern? {{.Nickname}} hat per PayPal bezahlt{{template "attendee_paid_by_note" .}}. Die Zahlung wird nicht automatisch erstattet."{{end}}>
-            {{range $.StatusOptions}}<option value="{{.Value}}"{{if eq .Value $row.Status}} selected{{end}}>{{.Label}}</option>{{end}}
+            {{range .StatusChoices}}<option value="{{.Value}}"{{if eq .Value $row.Status}} selected{{end}}>{{.Label}}</option>{{end}}
           </select>
           {{with .Share}}
           {{if .IsCompleted}}<span class="badge attendee-payment">PayPal {{formatEuro .AmountCents}}{{if $row.IsPaidByOther}} · {{if $row.IsPayerDeleted}}von gelöschtem Konto{{else}}von <span class="attendee-payment__payer">{{.PayerNickname}}</span>{{end}}{{end}}</span>

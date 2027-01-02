@@ -32,6 +32,17 @@
   justify-self: center;
 }
 
+/* Field for the one-time code, closed until somebody needs it */
+.auth-card__code summary {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.auth-card__code > .field {
+  margin-block-start: var(--space-3);
+}
+
 /* ---------- Mein Konto: notification preferences ---------- */
 
 /* One narrow, centred column per channel next to the topic names */
@@ -93,4 +104,33 @@
   align-items: center;
   gap: var(--space-2);
   font-size: var(--text-sm);
+}
+
+/* The buttons of a noted new address, below its text */
+.alert > .account-email-status {
+  margin-block-start: var(--space-2);
+}
+
+/* ---------- Two-factor login (/account/second-factor) ---------- */
+
+/* The white edge that scanners need is part of the drawing. Without forced-color-adjust a high-contrast mode of the system could swap the
+   colours. */
+.second-factor__qr-code {
+  width: min(100%, 16rem);
+  height: auto;
+  background: var(--color-qr-ground);
+  fill: var(--color-qr-code);
+  forced-color-adjust: none;
+}
+
+/* A code is short and easier to compare in monospace */
+.second-factor__code {
+  max-width: 20rem;
+  font-family: var(--font-mono);
+}
+
+/* Two columns where there is room, filled from top to bottom like on paper */
+.second-factor__recovery-codes {
+  columns: 14rem 2;
+  font-family: var(--font-mono);
 }

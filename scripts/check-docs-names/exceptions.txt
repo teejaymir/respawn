@@ -16,6 +16,9 @@ ersteVerzögerung # German name of a parameter in a sketch
 
 # Names from outside
 PostgreSQL # product
+LogConfig # field in the output of "podman inspect" and "docker inspect"
+MaxRetentionSec # setting of the systemd journal
+RateLimitBurst # setting of the systemd journal
 ModSecurity # product
 SecResponseBodyAccess # directive of ModSecurity
 includeSubDomains # directive of the HSTS header

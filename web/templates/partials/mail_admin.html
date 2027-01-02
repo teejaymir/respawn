@@ -53,10 +53,11 @@
   <div class="field{{if .Errors.password}} has-error{{end}}">
     <label for="mail-password">Passwort</label>
     <input id="mail-password" name="password" type="password" maxlength="500" value="" autocomplete="new-password">
-    <p class="field__hint">{{if .HasPassword}}gespeichert – leer lassen, um es zu behalten; nach einer Änderung von Server, Port oder Verschlüsselung neu eingeben{{else}}nicht gespeichert{{end}}</p>
+    <p class="field__hint">{{if .HasPassword}}gespeichert – leer lassen, um es zu behalten; nach einer Änderung von Server, Port oder Verschlüsselung neu eingeben{{else if .IsSecretUnreadable}}gespeichert, aber nicht mehr lesbar{{else}}nicht gespeichert{{end}}</p>
     {{with .Errors.password}}<p class="field__error">{{.}}</p>{{end}}
   </div>
-  {{if .HasPassword}}
+  {{/* Also for a password nobody can read any more (APP_SECRET_KEY changed): otherwise the notice stays for good */}}
+  {{if or .HasPassword .IsSecretUnreadable}}
   <label class="checkbox">
     <input type="checkbox" name="should_remove_password"{{if .Values.ShouldRemovePassword}} checked{{end}}>
     <span>Gespeichertes Passwort entfernen</span>
@@ -86,11 +87,15 @@
   </div>
 
   <label class="checkbox">
-    <input type="checkbox" name="requires_registration_confirmation"{{if .Values.RequiresRegistrationConfirmation}} checked{{end}}>
-    <span>Neue Konten müssen ihre E-Mail-Adresse bestätigen</span>
+    <input type="checkbox" name="requires_confirmed_addresses"{{if .Values.RequiresConfirmedAddresses}} checked{{end}}>
+    <span>E-Mail-Adressen müssen bestätigt werden</span>
   </label>
-  <p class="field__hint">Gilt nur, solange der Mailserver aktiv ist: Wer sich registriert, kann sich erst nach dem Klick
-    auf den Link in der Bestätigungsmail anmelden.</p>
+  <p class="field__hint">Gilt nur, solange der Mailserver aktiv ist: Wer sich registriert, kann sich erst nach dem Klick auf den Link
+    in der Bestätigungsmail anmelden. Ändert jemand unter Mein Konto die Adresse, gilt die neue erst nach dem Klick. Adressen, die die
+    Orga einträgt, gelten sofort.</p>
+  <p class="field__hint">Empfohlen, wenn Respawn aus dem Internet erreichbar ist: Sonst kann jemand ein Konto mit einer fremden Adresse
+    benutzen. Auf einer LAN ohne Internet kommen die Mails nicht an, nimm den Haken dafür vorher weg. Unter Admin → Darstellung muss die
+    öffentliche Adresse eingetragen sein, ohne sie lehnt Respawn Registrierungen und Adressänderungen ab.</p>
   </fieldset>
 
   {{if .CanChangeSettings}}

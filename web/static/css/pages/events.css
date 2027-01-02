@@ -347,6 +347,28 @@
   overflow-wrap: anywhere;
 }
 
+/* ---------- Form: entry fee ---------- */
+
+.event-entry-fee__choice {
+  max-width: 24rem;
+}
+
+.event-entry-fee__amount {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.event-entry-fee__amount input {
+  max-width: 12rem;
+}
+
+/* The amount with its warning belongs to one choice, the hint about free events to the other */
+.event-entry-fee:has(input[value="0"]:checked) .event-entry-fee__amount,
+.event-entry-fee:has(input[value="1"]:checked) .event-entry-fee__free {
+  display: none;
+}
+
 /* ---------- Form: who sees the event ---------- */
 
 /* The fields around this section have no fieldset of their own: without a line above and below,

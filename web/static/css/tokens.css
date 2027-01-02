@@ -149,6 +149,10 @@
   --color-text-muted: #5c5769;
   --color-heading: #0e0c14;
 
+  /* QR codes: black on white, the same in both modes – scanners expect it */
+  --color-qr-code: #000000;
+  --color-qr-ground: #ffffff;
+
   /* Colors – accents. By day the brand violet carries links itself (10:1 on the page). */
   --color-accent-hover: #5a14cc;
   --color-accent-contrast: #ffffff;
@@ -243,6 +247,10 @@
   --color-text-muted: #a09cab;
   --color-heading: #ffffff;
 
+  /* QR codes: black on white, the same in both modes – scanners expect it */
+  --color-qr-code: #000000;
+  --color-qr-ground: #ffffff;
+
   /* Colors – accents. The brand violet is a fill (white on it 10.9:1) but as a line or text on black
      it hardly shows, therefore there is a lighter variant for text, links and focus (7.3:1). */
   --color-accent-hover: #5a14cc;
@@ -327,6 +335,10 @@
     --color-text: #ecebf1;
     --color-text-muted: #a09cab;
     --color-heading: #ffffff;
+
+    /* QR codes: black on white, the same in both modes – scanners expect it */
+    --color-qr-code: #000000;
+    --color-qr-ground: #ffffff;
 
     /* Colors – accents. The brand violet is a fill (white on it 10.9:1) but as a line or text on black
        it hardly shows, therefore there is a lighter variant for text, links and focus (7.3:1). */

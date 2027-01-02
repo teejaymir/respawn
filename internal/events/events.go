@@ -74,10 +74,10 @@ type Event struct {
 	Name                string     `db:"name"`
 	StartsAt            time.Time  `db:"starts_at"`
 	EndsAt              time.Time  `db:"ends_at"`
-	MaxParticipants     int        `db:"max_participants"`      // seats; only taken by status "paid"
+	MaxParticipants     int        `db:"max_participants"`      // places; who takes one is decided by attendance.Rules
 	MinAge              int        `db:"min_age"`               // minimum age at the start; 0 = none
 	RegistrationOpensAt *time.Time `db:"registration_opens_at"` // nil = registration open immediately
-	EntryFeeCents       int        `db:"entry_fee_cents"`       // entry fee in cents (EUR); 0 = free, no online payment
+	EntryFeeCents       int        `db:"entry_fee_cents"`       // entry fee in cents (EUR); 0 = free: registering is enough for everything
 	CreatedAt           time.Time  `db:"created_at"`
 	UpdatedAt           time.Time  `db:"updated_at"`
 	ParticipantCount    int        `db:"participant_count"` // registered + paid (without orga)
@@ -106,7 +106,7 @@ type Event struct {
 	LocationWebsiteURL string `db:"location_website_url"` // http(s) address, empty = the location has none
 	SeatingPlanName    string `db:"seating_plan_name"`
 
-	// Seat selection (internal/seats): from when paid participants pick their seat themselves
+	// Seat selection (internal/seats): from when participants pick their seat themselves
 	// (nil = off, only the orga assigns seats) and until when (nil = until the end). The
 	// viewer's seat comes from a subquery (empty group = no seat).
 	SeatReservationOpensAt  *time.Time `db:"seat_reservation_opens_at"`
@@ -164,10 +164,41 @@ func (event Event) IsRegistrationPending() bool {
 	return event.RegistrationOpensAt != nil && time.Now().Before(*event.RegistrationOpensAt)
 }
 
-// IsFull reports whether all seats are paid. Registering is still possible –
-// "Ausgebucht" is only a hint.
+// IsFree reports whether the event has no entry fee.
+func (event Event) IsFree() bool {
+	return attendance.IsFree(event.EntryFeeCents)
+}
+
+// Rules tell what the status of a registration allows in the event.
+func (event Event) Rules() attendance.Rules {
+	return attendance.Rules{IsFree: event.IsFree(), CanOrgaJoinTournaments: event.CanOrgaJoinTournaments}
+}
+
+// TakenPlaces is how many of the MaxParticipants places are taken: by everybody registered in a free event,
+// otherwise only by those who have paid. The orga takes none.
+func (event Event) TakenPlaces() int {
+	if event.IsFree() {
+		return event.ParticipantCount
+	}
+	return event.PaidCount
+}
+
+// IsFull reports whether all places are taken. With an entry fee registering is still possible, "Ausgebucht" is
+// only a hint there; a free event refuses it (IsRegistrationFull).
 func (event Event) IsFull() bool {
-	return event.PaidCount >= event.MaxParticipants
+	return event.TakenPlaces() >= event.MaxParticipants
+}
+
+// IsRegistrationFull reports whether nobody can register themselves any more because every place of a free event is
+// taken. Only the display – Store.AddAttendee decides.
+func (event Event) IsRegistrationFull() bool {
+	return event.IsFree() && event.IsFull()
+}
+
+// IsOverbooked reports whether more places are taken than there are: the orga may exceed the limit, and it can be
+// lowered later.
+func (event Event) IsOverbooked() bool {
+	return event.TakenPlaces() > event.MaxParticipants
 }
 
 // CanDelete reports whether the event may be deleted: only without paid participants and
@@ -267,7 +298,7 @@ type Card struct {
 func (card Card) IsPaymentOutstanding() bool {
 	event := card.Event
 	return card.IsOnlinePaymentAvailable && event.ViewerStatus == attendance.StatusRegistered &&
-		event.EntryFeeCents > 0 && !event.HasEnded()
+		!event.IsFree() && !event.HasEnded()
 }
 
 // CanPayOnline reports whether the card shows "Mit PayPal bezahlen": the fee is outstanding,
@@ -283,7 +314,7 @@ func (card Card) CanPayOnline() bool {
 // check the same rules again – this only decides the display.
 func (card Card) CanPayForOthers() bool {
 	event := card.Event
-	return card.IsLoggedIn && card.IsOnlinePaymentAvailable && event.EntryFeeCents > 0 && !event.HasEnded() && !event.IsFull()
+	return card.IsLoggedIn && card.IsOnlinePaymentAvailable && !event.IsFree() && !event.HasEnded() && !event.IsFull()
 }
 
 // newCards wraps events as cards for the calling user (nil = not
@@ -343,7 +374,7 @@ type Input struct {
 	LocationID                    *int64     // nil = no location
 	SeatingPlanID                 *int64     // nil = no seating plan; only together with a location
 	MaxTournamentTokens           *int       // token budget per person for tournaments (0–1000)
-	EntryFeeCents                 *int       // entry fee in cents; nil = not a valid amount (an empty field is 0)
+	EntryFeeCents                 *int       // entry fee in cents, 0 = free; nil = neither "free" chosen nor a valid amount
 	CanOrgaJoinTournaments        bool       // orga may take part in tournaments
 	// IsRestricted and the roles that then see the event; the roles count only with IsRestricted,
 	// and none is allowed (then only the event management and registered people see it)

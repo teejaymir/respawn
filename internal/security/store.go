@@ -1,4 +1,4 @@
-// Database access for the security incidents.
+// Database access for the security incidents and for the checks of the instance (published credentials, shared address).
 
 package security
 
@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Store encapsulates all SQL queries of the incidents.
+// Store encapsulates all SQL queries of the package.
 type Store struct {
 	db *pgxpool.Pool
 }
@@ -150,4 +150,36 @@ func (s *Store) findAccounts(ctx context.Context, emails []string, userIDs []int
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByName[account])
+}
+
+// ---------- Published credentials ----------
+
+// countActiveAccountsOfDomain counts the accounts that are not locked and have a confirmed address of the domain. Only confirmed ones,
+// because anybody can register with an address of that domain, but nobody can confirm it: mails to .test go nowhere. The sample
+// accounts are created as confirmed.
+func (s *Store) countActiveAccountsOfDomain(ctx context.Context, emailDomain string) (int, error) {
+	var count int
+	err := s.db.QueryRow(ctx, `
+		SELECT count(*) FROM users
+		WHERE is_active AND email_confirmed_at IS NOT NULL AND right(lower(email), length($1) + 1) = '@' || $1`, emailDomain).Scan(&count)
+	return count, err
+}
+
+// ---------- Shared address ----------
+
+// countRecentLoginAddresses looks at the accounts that logged in last since a moment, at most maxAccounts, each with its latest session.
+// It returns their addresses, the most used one first. Sessions that somebody has ended are gone and do not count.
+func (s *Store) countRecentLoginAddresses(ctx context.Context, since time.Time, maxAccounts int) ([]addressUsage, error) {
+	rows, err := s.db.Query(ctx, `
+		WITH latest_sessions AS (
+			SELECT DISTINCT ON (user_id) user_id, ip, created_at FROM sessions
+			WHERE created_at >= $1 ORDER BY user_id, created_at DESC
+		), recent_logins AS (
+			SELECT ip FROM latest_sessions ORDER BY created_at DESC, user_id DESC LIMIT $2
+		)
+		SELECT ip, count(*) FROM recent_logins GROUP BY ip ORDER BY count(*) DESC, ip`, since, maxAccounts)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[addressUsage])
 }

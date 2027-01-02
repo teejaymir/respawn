@@ -190,13 +190,13 @@ func (s *Store) SearchEntryCandidates(ctx context.Context, tournamentID int64, q
 
 // listEntryCandidates reads the persons the orga can enter, by nickname – the same rules as
 // checkCanEnter; searchPattern (database.SearchPattern, empty = all) filters the nickname.
-// Eligibility is checked in Go with attendance.IsEligibleForTournament, so that the rule lives in
+// Eligibility is checked in Go with attendance.Rules, so that the rule lives in
 // one place – that is also why a search cannot use LIMIT in SQL (the list is no longer than the
 // attendees of one event).
 func listEntryCandidates(ctx context.Context, connection database.Querier, tournamentID int64, searchPattern string) ([]EntryCandidate, error) {
 	rows, err := connection.Query(ctx, `
 		SELECT a.user_id, u.nickname, ev.max_tournament_tokens - spent.tokens AS free_tokens,
-			a.status, ev.can_orga_join_tournaments
+			a.status, ev.entry_fee_cents, ev.can_orga_join_tournaments
 		FROM tournaments t
 		JOIN events ev ON ev.id = t.event_id
 		JOIN event_attendees a ON a.event_id = ev.id
@@ -216,11 +216,13 @@ func listEntryCandidates(ctx context.Context, connection database.Querier, tourn
 	for rows.Next() {
 		var candidate EntryCandidate
 		var attendeeStatus string
+		var entryFeeCents int
 		var canOrgaJoin bool
-		if err := rows.Scan(&candidate.UserID, &candidate.Nickname, &candidate.FreeTokens, &attendeeStatus, &canOrgaJoin); err != nil {
+		if err := rows.Scan(&candidate.UserID, &candidate.Nickname, &candidate.FreeTokens, &attendeeStatus, &entryFeeCents, &canOrgaJoin); err != nil {
 			return nil, err
 		}
-		if attendance.IsEligibleForTournament(attendeeStatus, canOrgaJoin) {
+		rules := attendance.Rules{IsFree: attendance.IsFree(entryFeeCents), CanOrgaJoinTournaments: canOrgaJoin}
+		if rules.CanPlay(attendeeStatus) {
 			candidates = append(candidates, candidate)
 		}
 	}

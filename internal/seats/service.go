@@ -19,8 +19,8 @@ import (
 type SeatChange struct {
 	EventID int64
 	UserID  int64 // whose seat changed
-	// Reason is the optional explanation of the orga for an assignment or move (at most
-	// MaxSeatChangeReasonLength characters). It is not stored at the seat: the notification carries it.
+	// Reason is the optional explanation of the orga for an assignment or move, or why seats were freed by
+	// themselves (at most MaxSeatChangeReasonLength characters). It is not stored at the seat: the notification carries it.
 	Reason string
 }
 
@@ -29,8 +29,8 @@ type Service struct {
 	store *Store
 
 	// SeatChanged fires after every committed change of a person's seat by the orga (assign, move,
-	// release, free everything) – not for the participants' own choices and not for seats freed by a
-	// status change. The receivers run in the request, so they should be quick (e.g. queue a message).
+	// release, free everything) and when an event starts to cost an entry fee (ReportReleased) – not for the
+	// participants' own choices and not for seats freed by a status change. The receivers run in the request, so they should be quick (e.g. queue a message).
 	SeatChanged *hooks.Hook[SeatChange]
 }
 
@@ -88,10 +88,17 @@ func (s *Service) ClearAll(ctx context.Context, eventID int64) ([]ReleasedSeat, 
 	if err != nil {
 		return nil, 0, err
 	}
-	for _, releasedSeat := range releasedSeats {
-		s.SeatChanged.Fire(ctx, SeatChange{EventID: eventID, UserID: releasedSeat.UserID})
-	}
+	s.ReportReleased(ctx, eventID, releasedSeats, "")
 	return releasedSeats, blockCount, nil
+}
+
+// ReportReleased tells everybody whose seat was freed (the hook SeatChanged), with the reason if there is one (at
+// most MaxSeatChangeReasonLength characters). Call it after the commit; internal/events does when it saved an event
+// that costs an entry fee now (ReleaseAllIneligible).
+func (s *Service) ReportReleased(ctx context.Context, eventID int64, releasedSeats []ReleasedSeat, reason string) {
+	for _, releasedSeat := range releasedSeats {
+		s.SeatChanged.Fire(ctx, SeatChange{EventID: eventID, UserID: releasedSeat.UserID, Reason: reason})
+	}
 }
 
 // Block blocks a free seat for this event; note says why (validateBlockNote). For the other errors see
@@ -135,7 +142,7 @@ func (s *Service) GetNickname(ctx context.Context, userID int64) (string, error)
 	return s.store.GetNickname(ctx, userID)
 }
 
-// ListSeatHolders returns one page of the people who may hold a seat (paid, orga) with their seat, and the
+// ListSeatHolders returns one page of the people who may hold a seat with their seat, and the
 // total number that matches the filter.
 func (s *Service) ListSeatHolders(ctx context.Context, eventID int64, filter SeatHolderFilter) ([]SeatHolder, int, error) {
 	return s.store.ListSeatHolders(ctx, eventID, filter)
@@ -143,11 +150,11 @@ func (s *Service) ListSeatHolders(ctx context.Context, eventID int64, filter Sea
 
 // GetSeatHolder returns a person who may hold a seat, with their seat; ErrNotRegistered or ErrNotEligible
 // for everyone else.
-func (s *Service) GetSeatHolder(ctx context.Context, eventID, userID int64) (SeatHolder, error) {
-	return s.store.GetSeatHolder(ctx, eventID, userID)
+func (s *Service) GetSeatHolder(ctx context.Context, event Event, userID int64) (SeatHolder, error) {
+	return s.store.GetSeatHolder(ctx, event, userID)
 }
 
-// CountSeatHolders counts the people who may hold a seat (paid, orga).
+// CountSeatHolders counts the people who may hold a seat.
 func (s *Service) CountSeatHolders(ctx context.Context, eventID int64) (int, error) {
 	return s.store.CountSeatHolders(ctx, eventID)
 }

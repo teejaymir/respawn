@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"respawn/internal/auth"
+	"respawn/internal/detach"
 	"respawn/internal/keycloak"
 )
 
@@ -19,54 +20,57 @@ const (
 	maxNicknameRandomAttempts = 5
 )
 
-// authenticateThroughKeycloak is step 5b (also reached from 4a): Keycloak checks the
-// password, then resolveAccountForIdentity finds the Respawn account by subject, links it by
-// verified e-mail address (team members) or creates it, and the login is recorded. If Keycloak does not
-// answer: errNoAnswer or errInputRefused (both an ErrUnavailable), ErrBusy if the request itself is over.
-func (s *Service) authenticateThroughKeycloak(ctx context.Context, email, password string, settings keycloak.Settings) (Login, error) {
-	// 1. Ask Keycloak
-	client, err := s.keycloakClient(ctx)
+// authenticateThroughKeycloak is step 5b (also reached from 4a): Keycloak checks password
+// and one-time code, then resolveAccountForIdentity finds the Respawn account by subject, links it by
+// verified e-mail address (team members) or creates it, and the login is recorded. known is the account with the typed address, nil
+// without one. errNoAnswer (an ErrUnavailable) if Keycloak does not answer, errRefusedUnhashed if it or Respawn says no.
+func (s *Service) authenticateThroughKeycloak(ctx context.Context, known *auth.User, attempt *LoginAttempt, settings keycloak.Settings) (Login, error) {
+	// 1. Ask Keycloak, also if the visitor leaves meanwhile (see authenticateLinked)
+	questionContext, cancel := detach.FromRequest(ctx, keycloakQuestionTimeout)
+	defer cancel()
+	client, err := s.keycloakClient(questionContext)
 	if err != nil {
-		return Login{}, noAnswerReason(ctx, err)
+		return Login{}, errNoAnswer
 	}
-	identity, err := client.Authenticate(ctx, email, password)
+	identity, err := client.Authenticate(questionContext, attempt.Email, attempt.Password, attempt.sendCode())
+	if known != nil && (errors.Is(err, keycloak.ErrAccountDisabled) || errors.Is(err, keycloak.ErrAccountNotReady)) {
+		// Keycloak says so only after the right password
+		if _, err := s.requireOwnCode(ctx, *known, attempt); err != nil {
+			return Login{}, err
+		}
+	}
 	switch {
 	case errors.Is(err, keycloak.ErrInvalidCredentials):
-		return Login{}, ErrInvalidCredentials
+		return Login{}, errRefusedUnhashed
 	case errors.Is(err, keycloak.ErrAccountDisabled):
 		return Login{}, ErrUserInactive
 	case errors.Is(err, keycloak.ErrAccountNotReady):
-		s.log.Warn("keycloak account is not fully set up", "email", email)
-		return Login{}, ErrUnavailable
+		s.log.Warn("keycloak account is not fully set up", "email", attempt.Email)
+		return Login{}, ErrAccountNotReady
+	case errors.Is(err, keycloak.ErrRequestRefused):
+		s.log.Warn("keycloak login failed", "error", err)
+		return Login{}, errRefusedUnhashed // no outage: Keycloak cannot take what was typed
 	case err != nil:
 		s.log.Warn("keycloak login failed", "error", err)
-		return Login{}, noAnswerReason(ctx, err)
+		return Login{}, errNoAnswer
 	}
 
 	// 2. The identity must carry the entered e-mail address – anything else could attach a foreign
 	// Keycloak account to somebody's Respawn account. Keycloak also takes the user name, which stays the
 	// old address after a change; that one must not log in any more. Whether it must be verified depends on the account
 	// (resolveAccountForIdentity)
-	if identity.Email == "" || !strings.EqualFold(identity.Email, email) {
+	if identity.Email == "" || !strings.EqualFold(identity.Email, attempt.Email) {
 		s.log.Warn("keycloak identity without matching e-mail address", "subject", identity.Subject)
-		return Login{}, ErrIncompleteIdentity
+		return Login{}, errRefusedUnhashed
 	}
 
-	// 3. Find, link or create the Respawn account
-	user, err := s.resolveAccountForIdentity(ctx, identity, settings, func() (auth.PasswordHash, error) {
-		// Keycloak may accept longer passwords than bcrypt can hash. Such an account is created
-		// without one (and sets one with "Passwort vergessen") instead of refusing the login.
-		if !auth.CanHashPassword(password) {
-			s.log.Warn("password from keycloak cannot be stored locally", "subject", identity.Subject)
-			return auth.PasswordHash{}, nil
-		}
-		// A new team member is linked and keeps no local password, so there is nothing to hash. Should
-		// the default roles change before the account is created, it has no password like the one above.
-		if _, isTeamMember, err := s.loadDefaultRoles(ctx); err != nil || isTeamMember {
-			return auth.PasswordHash{}, err
-		}
-		return hashPassword(ctx, password)
-	})
+	// 3. Find, link or create the Respawn account. One that exists may have a code of its own
+	provenThere := s.proofFromKeycloak(ctx, client, identity)
+	secondFactor := provenThere
+	user, err := s.resolveAccountForIdentity(ctx, identity, settings, func(user auth.User) (err error) {
+		secondFactor, err = s.requireCodeUnlessProven(ctx, user, attempt, provenThere)
+		return err
+	}, func() (auth.PasswordHash, error) { return s.hashForNewAccount(ctx, identity, attempt.Password) })
 	if errors.Is(err, auth.ErrEmailChanged) {
 		return Login{}, auth.ErrPasswordChanged // the address belongs to nobody any more: the caller asks once more
 	}
@@ -79,40 +83,52 @@ func (s *Service) authenticateThroughKeycloak(ctx context.Context, email, passwo
 	if err != nil {
 		return Login{}, err
 	}
-	return s.recordLogin(ctx, user, proof)
+	return s.recordLogin(ctx, user, proof, secondFactor)
 }
 
-// noAnswerReason tells why Keycloak said nothing about a password when asking it failed with err. Only errNoAnswer is
-// an outage, so nothing a visitor can cause may end as one: neither giving up while Keycloak is being asked (ErrBusy;
-// the time limits of the Keycloak client leave ctx alone and stay an outage) nor typing something it does not take.
-func noAnswerReason(ctx context.Context, err error) error {
-	switch {
-	case ctx.Err() != nil:
-		return ErrBusy
-	case errors.Is(err, keycloak.ErrRequestRefused):
-		return errInputRefused
+// hashForNewAccount returns the hash of the password Keycloak has just accepted, for an account that is about to be created; empty if the
+// account gets none.
+func (s *Service) hashForNewAccount(ctx context.Context, identity keycloak.Identity, password string) (auth.PasswordHash, error) {
+	// Keycloak may accept longer passwords than bcrypt can hash. Such an account is created
+	// without one (and sets one with "Passwort vergessen") instead of refusing the login.
+	if !auth.CanHashPassword(password) {
+		s.log.Warn("password from keycloak cannot be stored locally", "subject", identity.Subject)
+		return auth.PasswordHash{}, nil
 	}
-	return errNoAnswer
+	// A new team member is linked and keeps no local password, so there is nothing to hash. Should
+	// the default roles change before the account is created, it has no password like the one above.
+	if _, isTeamMember, err := s.loadDefaultRoles(ctx); err != nil || isTeamMember {
+		return auth.PasswordHash{}, err
+	}
+	return hashPassword(ctx, password)
 }
+
+// accountCheck decides whether the account found for a Keycloak user may be used. It runs before the account changes in any way and before
+// anybody learns that it is locked.
+type accountCheck func(user auth.User) error
+
+// withoutLogin is the accountCheck for whoever logs nobody in: the owner of an own code is still asked for it at the next login.
+func withoutLogin(auth.User) error { return nil }
 
 // resolveAccountForIdentity returns the Respawn account of a Keycloak user who has proven to be
 // one: found by subject, linked by e-mail address (team members only) or created (only if settings
 // allow new users). Linking and creating need an address that is verified in Keycloak; an account that
-// is linked to this very user already also follows an unverified one. loadPasswordHash returns the hash
+// is linked to this very user already also follows an unverified one. check comes between finding an account that fits and
+// changing it (link, address); its error is returned. It is not asked for a new account. loadPasswordHash returns the hash
 // of the password Keycloak just accepted or got; it is only asked for a new account, which keeps
 // it if it stays unlinked. The login hashes in there, the reset has done it before it changed
 // Keycloak. No login is recorded – the login (authenticateThroughKeycloak) does that itself, the
 // password reset (ResetPasswordOfKeycloakUser) logs nobody in; it only gets here with a verified
 // address (isResettableKeycloakUser). Errors: ErrInvalidCredentials (no fitting account, or new
-// users are not allowed), ErrIncompleteIdentity (address not verified), ErrUserInactive, those of
-// loadPasswordHash or an internal error.
+// users are not allowed, or an address that is not verified; as errRefusedUnhashed as long as nothing was hashed),
+// ErrUserInactive, those of loadPasswordHash or an internal error.
 func (s *Service) resolveAccountForIdentity(ctx context.Context, identity keycloak.Identity, settings keycloak.Settings,
-	loadPasswordHash func() (auth.PasswordHash, error)) (auth.User, error) {
+	check accountCheck, loadPasswordHash func() (auth.PasswordHash, error)) (auth.User, error) {
 	// 1. Self-healing: an account that is already linked to this Keycloak user wins, even if
 	// the address was changed in Keycloak – the account follows it instead of a second one being created
 	linkedUser, err := s.users.FindUserByKeycloakSubject(ctx, identity.Subject)
 	if err == nil {
-		return s.followKeycloakAddress(ctx, linkedUser, identity)
+		return s.followKeycloakAddress(ctx, linkedUser, identity, check)
 	}
 	if !errors.Is(err, auth.ErrNotFound) {
 		return auth.User{}, err
@@ -121,21 +137,21 @@ func (s *Service) resolveAccountForIdentity(ctx context.Context, identity keyclo
 	// 2. From here on only the address says whose account it is, so it must be proven
 	if !identity.IsEmailVerified {
 		s.log.Warn("keycloak identity without verified e-mail address", "subject", identity.Subject)
-		return auth.User{}, ErrIncompleteIdentity
+		return auth.User{}, errRefusedUnhashed
 	}
 
 	// 3. An account with this address: link it if it is a team member without a way to log in yet
 	existingUser, err := s.users.FindUserByEmail(ctx, identity.Email)
 	switch {
 	case err == nil:
-		return s.linkExistingUser(ctx, existingUser, identity)
+		return s.linkExistingUser(ctx, existingUser, identity, check)
 	case !errors.Is(err, auth.ErrNotFound):
 		return auth.User{}, err
 	}
 
 	// 4. No account at all: create one if the settings allow it
 	if !settings.AllowsNewUsers {
-		return auth.User{}, ErrInvalidCredentials
+		return auth.User{}, errRefusedUnhashed
 	}
 	passwordHash, err := loadPasswordHash()
 	if err != nil {
@@ -145,8 +161,11 @@ func (s *Service) resolveAccountForIdentity(ctx context.Context, identity keyclo
 }
 
 // followKeycloakAddress returns the account that is linked to the identity, with the address Keycloak has (adoptKeycloakAddress). A locked
-// account is refused with ErrUserInactive.
-func (s *Service) followKeycloakAddress(ctx context.Context, user auth.User, identity keycloak.Identity) (auth.User, error) {
+// account is refused with ErrUserInactive. check comes before both (resolveAccountForIdentity).
+func (s *Service) followKeycloakAddress(ctx context.Context, user auth.User, identity keycloak.Identity, check accountCheck) (auth.User, error) {
+	if err := check(user); err != nil {
+		return auth.User{}, err
+	}
 	if !keycloak.IsStoredAs(identity.Email, user.Email) {
 		var err error
 		if user, err = s.adoptKeycloakAddress(ctx, user); err != nil {
@@ -200,13 +219,16 @@ func (s *Service) adoptKeycloakAddress(ctx context.Context, user auth.User) (aut
 // linkExistingUser links an unlinked team member without local password to the identity.
 // Anything else (no team member, linked to another Keycloak user, with a local password
 // that was not asked, or with an address that only looks alike) is refused. auth.ErrEmailChanged if it got another address since it
-// was found by the one of the identity.
-func (s *Service) linkExistingUser(ctx context.Context, user auth.User, identity keycloak.Identity) (auth.User, error) {
+// was found by the one of the identity. check comes before anything is changed (resolveAccountForIdentity).
+func (s *Service) linkExistingUser(ctx context.Context, user auth.User, identity keycloak.Identity, check accountCheck) (auth.User, error) {
 	// BelongsInKeycloak is false for the first administrator as well. An address that only looks alike belongs to somebody else
 	if !user.BelongsInKeycloak() || user.KeycloakSubject != "" || user.HasLocalPassword || !identity.HasExactEmail(user.Email) {
 		s.log.Warn("keycloak identity does not fit the account with this e-mail address",
 			"user_id", user.ID, "token_subject", identity.Subject, "stored_subject", user.KeycloakSubject)
-		return auth.User{}, ErrInvalidCredentials
+		return auth.User{}, errRefusedUnhashed
+	}
+	if err := check(user); err != nil {
+		return auth.User{}, err
 	}
 	if !user.IsActive {
 		return auth.User{}, ErrUserInactive
@@ -214,7 +236,7 @@ func (s *Service) linkExistingUser(ctx context.Context, user auth.User, identity
 	// The proof of an account without a local password: whoever has set one meanwhile keeps it
 	err := s.users.LinkKeycloakSubject(ctx, user, identity.Subject, auth.PasswordProof{})
 	if errors.Is(err, auth.ErrKeycloakSubjectTaken) || errors.Is(err, auth.ErrLinkChanged) {
-		return auth.User{}, ErrInvalidCredentials
+		return auth.User{}, errRefusedUnhashed
 	}
 	if err != nil {
 		return auth.User{}, err

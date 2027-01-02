@@ -129,6 +129,9 @@ func (s *suite) runPaymentTicker(t *testing.T) {
 	s.application.RunPaymentTasks(context.Background(), s.appLogger)
 }
 
+// entryFeeMessage ist die Meldung am Feld „Eintritt“ des Event-Formulars.
+const entryFeeMessage = "Trage einen Betrag bis 1000 € ein, z. B. 25 oder 12,50, oder wähle „Eintritt frei“."
+
 // testPayments prüft Eintritt und Bezahlen mit PayPal.
 func (s *suite) testPayments(t *testing.T) {
 	admin, orga, anonymous, fake := s.adminClient, s.orgaClient, s.anonymous, s.paypalFake
@@ -140,23 +143,33 @@ func (s *suite) testPayments(t *testing.T) {
 
 	// ---------- Eintritt im Event-Formular ----------
 	baseForm := "starts_at=2030-09-10T18:00&ends_at=2030-09-12T14:00&max_participants=10&min_age=0&max_tournament_tokens=0"
-	for _, invalidFee := range []string{"-1", "abc", "100001", "1.000,00", "12,345"} {
-		s.check(t, "Eintritt "+invalidFee+" → Feldfehler", "1|0", has(orga.postHTMX(t, "/management/events",
-			curlForm(t, "name=Zahlfehler&"+baseForm+"&entry_fee="+url.QueryEscape(invalidFee))).Body,
-			"Bitte einen Eintritt von 0 bis 1000 €")+"|"+s.queryText(t, "SELECT count(*) FROM events WHERE name='Zahlfehler'"))
+	for _, invalidFee := range []string{"-1", "abc", "100001", "1.000,00", "12,345", "", "0", "0,00"} {
+		answer := orga.postHTMX(t, "/management/events", curlForm(t, "name=Zahlfehler&"+baseForm+"&has_entry_fee=1&entry_fee="+url.QueryEscape(invalidFee)))
+		s.check(t, "Kostet Eintritt mit Betrag „"+invalidFee+"“ → Feldfehler, Auswahl bleibt", "200|1|1|0", answer.code()+"|"+
+			has(answer.Body, entryFeeMessage)+"|"+has(answer.Body, `name="has_entry_fee" value="1" checked`)+"|"+
+			s.queryText(t, "SELECT count(*) FROM events WHERE name='Zahlfehler'"))
 	}
+	for _, unknownChoice := range []string{"", "&has_entry_fee=", "&has_entry_fee=2"} {
+		answer := orga.postHTMX(t, "/management/events", curlForm(t, "name=Zahlfehler&"+baseForm+"&entry_fee=25"+unknownChoice))
+		s.check(t, "Auswahl zum Eintritt fehlt oder ist unbekannt („"+unknownChoice+"“) → Feldfehler, nie frei", "1|1|0",
+			has(answer.Body, entryFeeMessage)+"|"+has(answer.Body, `name="has_entry_fee" value="1" checked`)+"|"+
+				s.queryText(t, "SELECT count(*) FROM events WHERE name='Zahlfehler'"))
+	}
+	newForm := orga.get(t, "/management/events/new").Body
+	s.check(t, "Neues Event: steht auf „Kostet Eintritt“, der Betrag ist leer, keine Warnung", "1|0|1|0", has(newForm, `name="has_entry_fee" value="1" checked`)+"|"+
+		has(newForm, `name="has_entry_fee" value="0" checked`)+"|"+has(newForm, `placeholder="25,00" value=""`)+"|"+has(newForm, "Das Event ist bisher frei"))
 	paidEventID := s.createEvent(t, "Zahlparty 2030", "max_participants=10&min_age=0&max_tournament_tokens=0&entry_fee=12,5")
 	requireID(t, "zahlparty", paidEventID)
 	s.check(t, "Eintritt 12,5 → 1250 Cent", "1250", s.queryText(t, "SELECT entry_fee_cents FROM events WHERE id=$1", paidEventID))
-	s.check(t, "Bearbeiten zeigt 12,50", "1", has(orga.get(t, "/management/events/"+paidEventID+"/edit").Body, `placeholder="0,00" value="12,50"`))
+	s.check(t, "Bearbeiten zeigt 12,50", "1", has(orga.get(t, "/management/events/"+paidEventID+"/edit").Body, `placeholder="25,00" value="12,50"`))
 	s.check(t, "Admin-Seite zeigt den Eintritt", "1", has(orga.get(t, "/management/events/"+paidEventID).Body, "<dt>Eintritt</dt><dd>12,50\u00a0€</dd>"))
 	orga.saveEvent(t, paidEventID, curlForm(t, "name=Zahlparty 2030&"+baseForm+"&entry_fee=25 €"))
 	s.check(t, "Bearbeiten: 25 € → 2500 Cent", "2500", s.queryText(t, "SELECT entry_fee_cents FROM events WHERE id=$1", paidEventID))
 	smallEventID := s.createEvent(t, "Zahlmini 2030", "max_participants=1&min_age=0&max_tournament_tokens=0&entry_fee=10")
-	freeEventID := s.createEvent(t, "Zahlfrei 2030", "max_participants=10&min_age=0&max_tournament_tokens=0&entry_fee=")
+	freeEventID := s.createEvent(t, "Zahlfrei 2030", "max_participants=10&min_age=0&max_tournament_tokens=0&has_entry_fee=0&entry_fee=25")
 	requireID(t, "zahlmini", smallEventID)
 	requireID(t, "zahlfrei", freeEventID)
-	s.check(t, "Leerer Eintritt → frei", "0", s.queryText(t, "SELECT entry_fee_cents FROM events WHERE id=$1", freeEventID))
+	s.check(t, "Eintritt frei → 0 Cent, der Betrag daneben wird verworfen", "0", s.queryText(t, "SELECT entry_fee_cents FROM events WHERE id=$1", freeEventID))
 	s.check(t, "Karte: Eintritt bzw. frei", "1|1", has(anonymous.get(t, "/events/"+paidEventID).Body, "Eintritt "+paymentFeeLabel)+"|"+
 		has(anonymous.get(t, "/events/"+freeEventID).Body, "Eintritt frei"))
 
@@ -433,7 +446,7 @@ func (s *suite) testPayments(t *testing.T) {
 	s.check(t, "Abbruch mit kaputter Event-ID: 404", "404", anonymous.get(t, "/events/abc/payment/cancel").code())
 
 	// Vorbei: kein Knopf, 409
-	orga.postHTMX(t, "/management/events", curlForm(t, "name=Zahlende 2020&starts_at=2020-09-10T18:00&ends_at=2020-09-12T14:00&max_participants=10&min_age=0&max_tournament_tokens=0&entry_fee=5"))
+	orga.postHTMX(t, "/management/events", withEntryFee(curlForm(t, "name=Zahlende 2020&starts_at=2020-09-10T18:00&ends_at=2020-09-12T14:00&max_participants=10&min_age=0&max_tournament_tokens=0&entry_fee=5")))
 	endedEventID := s.queryText(t, "SELECT id FROM events WHERE name='Zahlende 2020'")
 	requireID(t, "zahlende", endedEventID)
 	s.addAttendee(t, endedEventID, notRegistered.userID, "registered")

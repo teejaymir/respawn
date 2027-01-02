@@ -1,4 +1,4 @@
-// Command check-docs-anchors checks the anchors of the links in README.md, CLAUDE.md, the rules and
+// Command check-docs-anchors checks the anchors of the links in README.md, CLAUDE.md, SECURITY.md, the rules and
 // agents for Claude Code (.claude/rules, .claude/agents) and the wiki (docs/**/*.md): for
 // [text](#section) and [text](page.md#section) the target page must have a heading whose anchor is
 // "section". scripts/check-docs-links.sh calls it after checking that
@@ -91,11 +91,11 @@ func main() {
 	fmt.Println("all anchors ok")
 }
 
-// listMarkdownFiles returns README.md, CLAUDE.md and every Markdown file below the folders of
+// listMarkdownFiles returns README.md, CLAUDE.md, SECURITY.md and every Markdown file below the folders of
 // the wiki and of the rules for Claude Code, sorted per folder – the same files as
 // check-docs-links.sh.
 func listMarkdownFiles() ([]string, error) {
-	markdownFiles := []string{"README.md", "CLAUDE.md"}
+	markdownFiles := []string{"README.md", "CLAUDE.md", "SECURITY.md"}
 	for _, folder := range []string{".claude/rules", ".claude/agents", "docs"} {
 		err := filepath.WalkDir(folder, func(path string, entry fs.DirEntry, err error) error {
 			if err != nil {

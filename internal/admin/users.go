@@ -168,6 +168,8 @@ type userFormData struct {
 	// InternalNote is the card of the orga's note (nil = new user, or not loaded for the form
 	// fragment, which does not show it).
 	InternalNote *internalNoteView
+	// SecondFactor is the card of the one-time code (nil like InternalNote, and for whoever may not remove the code).
+	SecondFactor *secondFactorView
 	// FormVersion is the state of the account the form was loaded with (web.FormatFormVersion); "" when IsNew.
 	FormVersion string
 }
@@ -222,13 +224,16 @@ func (h *Handler) newUserFormData(currentUser *auth.CurrentUser, target *auth.Us
 }
 
 // addPageCards loads what the page of an existing account shows beside the form: the internal
-// note of the orga and the Discord link. The form fragment alone does not need them.
+// note of the orga, the one-time code and the Discord link. The form fragment alone does not need them.
 func (h *Handler) addPageCards(ctx context.Context, currentUser *auth.CurrentUser, data *userFormData) error {
 	note, err := h.service.GetInternalNote(ctx, data.User.ID)
 	if err != nil {
 		return err
 	}
 	data.InternalNote = newInternalNoteView(currentUser, data.User, note)
+	if err := h.addSecondFactor(ctx, currentUser, data); err != nil {
+		return err
+	}
 	return h.addDiscordLink(ctx, currentUser, data)
 }
 

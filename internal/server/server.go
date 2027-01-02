@@ -16,11 +16,13 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"respawn/internal/account"
 	"respawn/internal/activity"
 	"respawn/internal/auth"
 	"respawn/internal/config"
 	"respawn/internal/eventaccess"
 	"respawn/internal/messages"
+	"respawn/internal/secondfactor"
 	"respawn/web"
 )
 
@@ -70,9 +72,12 @@ func New(dependencies Dependencies) (handler http.Handler, routePatterns []strin
 	return handler, mux.patterns
 }
 
-// newGuard builds the guard that protects the routes by permission; its two answers are error pages.
-func newGuard(renderer *web.Renderer) auth.Guard {
+// newGuard builds the guard that protects the routes by permission and the two areas by a second factor, if requirement asks for one. Without
+// a permission the answer is an error page, without a second factor the way to set one up.
+func newGuard(renderer *web.Renderer, requirement *secondfactor.Requirement) auth.Guard {
 	return auth.Guard{
+		IsSecondFactorRequired: requirement.IsRequired,
+		SecondFactorMissing:    account.AskForSecondFactor,
 		Forbidden: func(w http.ResponseWriter, r *http.Request) {
 			renderer.Error(w, r, http.StatusForbidden, messages.Text("server.forbidden"))
 		},

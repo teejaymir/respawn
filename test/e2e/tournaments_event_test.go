@@ -11,6 +11,7 @@ import (
 	"respawn/internal/attendance"
 	"respawn/internal/auth"
 	"respawn/internal/events"
+	"respawn/internal/seats"
 	"respawn/internal/tournaments"
 )
 
@@ -36,9 +37,9 @@ func (s *suite) testTournamentsInEvent(t *testing.T) {
 	s.check(t, "Event-Formular: Tokens vorbelegt", "1",
 		has(orga.get(t, "/management/events/new").Body, `name="max_tournament_tokens" type="number" min="0" max="1000" required value="10"`))
 	s.check(t, "Event-Formular: Tokens zu viele", "1",
-		has(orga.postHTMX(t, "/management/events", curlForm(t, "name=X&starts_at=2030-08-10T18:00&ends_at=2030-08-12T14:00&max_participants=10&min_age=0&max_tournament_tokens=1001")).Body, "0 bis 1000 Tokens"))
+		has(orga.postHTMX(t, "/management/events", withEntryFee(curlForm(t, "name=X&starts_at=2030-08-10T18:00&ends_at=2030-08-12T14:00&max_participants=10&min_age=0&max_tournament_tokens=1001"))).Body, "0 bis 1000 Tokens"))
 	s.check(t, "Event-Formular: Tokens fehlen", "1",
-		has(orga.postHTMX(t, "/management/events", curlForm(t, "name=X&starts_at=2030-08-10T18:00&ends_at=2030-08-12T14:00&max_participants=10&min_age=0")).Body, "0 bis 1000 Tokens"))
+		has(orga.postHTMX(t, "/management/events", withEntryFee(curlForm(t, "name=X&starts_at=2030-08-10T18:00&ends_at=2030-08-12T14:00&max_participants=10&min_age=0"))).Body, "0 bis 1000 Tokens"))
 	state.eventID = s.createEvent(t, "Turnierparty", "max_participants=50&min_age=0&max_tournament_tokens=7&can_orga_join_tournaments=1")
 	requireID(t, "TEV", state.eventID)
 	eventID := state.eventID
@@ -151,7 +152,7 @@ func (s *suite) testTournamentEntriesOnStatusChange(t *testing.T) {
 	s.check(t, "Orga-Erlaubnis aus → Orga-Einträge weg", "f|0",
 		s.queryText(t, "SELECT can_orga_join_tournaments FROM events WHERE id=$1", eventID)+"|"+
 			s.queryText(t, "SELECT count(*) FROM tournament_entries WHERE tournament_id=$1 AND user_id=$2", pairsID, lisaID))
-	s.check(t, "… Flash nennt es", "1", has(orga.get(t, "/management/events/"+eventID).Body, "Orga aus Turnieren in der Anmeldephase entfernt"))
+	s.check(t, "… Flash nennt es", "1", has(orga.get(t, "/management/events/"+eventID).Body, "1 Turnier-Eintrag entfernt (Tokens erstattet)."))
 	s.testTournamentEntriesAfterAbort(t)
 }
 
@@ -161,7 +162,7 @@ func (s *suite) testTournamentEntriesOnStatusChange(t *testing.T) {
 func (s *suite) ownEventService(t *testing.T) *events.Service {
 	t.Helper()
 	return events.NewService(events.Dependencies{DB: s.db, Accounts: auth.NewStore(s.db), Payments: s.ownPaymentService(t, s.appLogger),
-		Tournaments: tournaments.NewService(s.db, s.appLogger), TimeZone: s.appConfig.Location, Log: s.appLogger})
+		Tournaments: tournaments.NewService(s.db, s.appLogger), Seats: seats.NewService(s.db, s.appLogger), TimeZone: s.appConfig.Location, Log: s.appLogger})
 }
 
 // actorOf liefert ein Konto als handelndes Konto für den direkten Aufruf eines Dienstes, ohne Übernahme.

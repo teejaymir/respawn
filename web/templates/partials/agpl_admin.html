@@ -11,8 +11,9 @@
   <fieldset class="form__section"{{if not .CanChangeSettings}} disabled{{end}}>
   <div class="field{{if .Errors.label}} has-error{{end}}">
     <label for="agpl-label">Name des Links</label>
-    <input id="agpl-label" name="label" type="text" maxlength="60" value="{{.Values.Label}}" placeholder="{{.Default.Label}}" autocomplete="off">
-    <p class="field__hint">Leer: „{{.Default.Label}}“.</p>
+    <input id="agpl-label" name="label" type="text" maxlength="60" value="{{.Values.Label}}" autocomplete="off">
+    {{/* No placeholder: which default applies depends on the address being entered below */}}
+    <p class="field__hint">Leer: „{{.Default.Label}}“, bei einer eigenen Adresse „{{.OtherAddressLabel}}“.</p>
     {{with .Errors.label}}<p class="field__error">{{.}}</p>{{end}}
   </div>
 

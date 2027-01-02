@@ -89,7 +89,7 @@ Branches, Pull Requests und Releases folgen dem Branching-Konzept (abgespeckter 
 - **Abschluss eines Features:** Wenn alle Prüfungen (unten) grün sind, Branch pushen, den Pull Request
   nach `develop` selbst in Gitea öffnen und dem User nur den Link nennen. Der Titel ist ein Conventional
   Commit, weil er beim Squash-Merge zur Commit-Nachricht auf `develop` wird; die Beschreibung nennt
-  was, warum und die Prüfergebnisse. Geöffnet wird über die Gitea-API
+  was, warum und die Prüfergebnisse. Schließt er mehrere Issues, steht `Closes` vor jeder Nummer. Grund: Gitea schloss bei #305 nur das erste. Geöffnet wird über die Gitea-API
   (`POST /api/v1/repos/teeja/Respawn/pulls`, Zugang aus `git credential fill`, Body als JSON-Datei im
   Scratchpad – Token nie ausgeben oder loggen). **Mergen tut nur der User in Gitea** (Squash) –
   Claude Code mergt nie selbst nach `develop` oder `main`, auch nicht über die API.
@@ -97,16 +97,16 @@ Branches, Pull Requests und Releases folgen dem Branching-Konzept (abgespeckter 
   und ohne Pull Request in Gitea (siehe „Größere Features in Teilen“).
   Nach dem Merge lokal aufräumen: `git switch develop && git pull --prune` und
   `git branch -D feature/<name>` (`-D`, weil Git squash-gemergte Branches für ungemergt hält).
-- **Release** nur auf Ansage des Users: Freeze auf `develop`, CHANGELOG per Pull Request in `develop`,
+- **Release** nur auf Ansage des Users: Freeze auf `develop`, ein Pull Request in `develop` mit CHANGELOG, `make pins` und der neuen `RESPAWN_VERSION` in `deploy/.env.example`,
   Pull Request `develop` → `main` mit Merge-Commit, danach auf `main` `scripts/check-private-data.sh HEAD` und der annotierte Tag `vX.Y.Z`
-  (`git tag -a v0.7.0 -m "Release 0.7.0"`, `git push origin v0.7.0`). **Der Tag veröffentlicht unwiderruflich** (Image auf Docker Hub,
-  Quellcode auf GitHub). Zum Schluss Rück-Merge per Pull
+  (`git tag -a v0.7.0 -m "Release 0.7.0"`, dann `scripts/check-release-tag.sh refs/tags/v0.7.0`, erst danach `git push origin v0.7.0`). **Der Tag veröffentlicht unwiderruflich** (Image auf Docker Hub,
+  Quellcode auf GitHub). Sind beide Läufe grün, vergleicht `scripts/check-published.sh 0.7.0` das Image mit dem Quellcode. Zum Schluss Rück-Merge per Pull
   Request `main` → `develop` mit Merge-Commit (ändert keine Dateien, holt aber den Release-Merge-Commit nach
   `develop` – sonst meldet Gitea beim nächsten Release „enthält nicht die neusten Commits“). Bis zur ersten
   echten Lanparty bleibt die Version bei `0.x`. Veröffentlichte Tags nie verschieben oder löschen.
   Alle drei Pull Requests öffnet Claude Code, der User mergt sie; den Tag setzt Claude Code nach dem
   Merge nach `main`.
-- **Hotfix:** `hotfix/<name>` von `main`, Pull Request nach `main` (Merge-Commit), Patch-Tag (veröffentlicht ebenfalls), danach
+- **Hotfix:** `hotfix/<name>` von `main`, Pull Request nach `main` (Merge-Commit, ebenfalls mit `make pins` und neuer `RESPAWN_VERSION`), Patch-Tag (veröffentlicht ebenfalls), danach
   Pull Request `main` → `develop` – auch während eines Freeze.
 - **Nichts Privates in Dateien:** Jede Datei wird mit dem nächsten Release öffentlich. Host und Domain der eigenen Gitea, private E-Mail-Adressen und
   echte Daten aus dem Vorführsystem stehen in keiner Datei. `scripts/check-private-data.sh` hält sonst den Build an
@@ -123,7 +123,7 @@ Branches, Pull Requests und Releases folgen dem Branching-Konzept (abgespeckter 
   Wegwerf-Instanz starten und danach entfernen:
   ```sh
   podman run -d --rm --name respawn-e2e -e POSTGRES_USER=respawn -e POSTGRES_PASSWORD=respawn \
-    -e POSTGRES_DB=respawn -p 25432:5432 docker.io/library/postgres:18-alpine
+    -e POSTGRES_DB=respawn -p 127.0.0.1:25432:5432 docker.io/library/postgres:18-alpine
   ```
   Auch Volumes, Images und Container aus Tests wieder aufräumen.
 - **Den Dev-Stack des Users nie anfassen.** Live-Tests mit `compose.dev.yaml` laufen immer unter einem
@@ -188,8 +188,9 @@ Das `/tmp` der Sandbox ist für den Host unsichtbar – gemeinsam genutzte Datei
 | `make db` + `make run` | nur Postgres im Container, App lokal mit `go run` (Bilder in `./data/media`) |
 | `make psql` | psql-Shell in der Dev-DB |
 | `make test` / `make vet` / `make fmt` | Tests, Vet, Formatierung |
-| `make lint` | staticcheck, deadcode (fest versioniert), `scripts/unused-css.sh` (ungenutzte CSS-Klassen), `scripts/check-docs-links.sh` (Links und Anker in Wiki, README und Regeln), `scripts/check-docs-names` (Funktions- und Typnamen in Wiki und Regeln), `scripts/check-language` (deutscher Text außerhalb von `web/templates/`), `scripts/check-architecture` (Schichten, Datei- und Funktionslängen) und `scripts/check-licenses` (Lizenztexte aller eingebauten Bestandteile) |
+| `make lint` | staticcheck, deadcode (fest versioniert), `scripts/unused-css.sh` (ungenutzte CSS-Klassen), `scripts/check-docs-links.sh` (Links und Anker in Wiki, README und Regeln), `scripts/check-docs-names` (Funktions- und Typnamen in Wiki und Regeln), `scripts/check-language` (deutscher Text außerhalb von `web/templates/`), `scripts/check-architecture` (Schichten, Datei- und Funktionslängen), `scripts/check-licenses` (Lizenztexte aller eingebauten Bestandteile) und `scripts/check-pins` (Prüfsummen von Basis-Images und Actions) |
 | `make licenses` | `THIRD_PARTY_LICENSES.txt` neu schreiben, nach jeder Änderung an Abhängigkeiten |
+| `make pins` | aktuelle Digests der Basis-Images ins `Dockerfile` schreiben, vor jedem Release und Hotfix (braucht Internet) |
 | `make vulncheck` | govulncheck über alle Pakete: bekannte Schwachstellen in Abhängigkeiten und Standardbibliothek, die unser Code erreicht (braucht Internet, deshalb nicht in `make lint`) |
 | `make e2e` | Integrationstests (`test/e2e`, Build-Tag `e2e`): eigene Wegwerf-Postgres `respawn-e2e-go` auf 25433, App im Prozess über `internal/app`, Container wird danach immer gestoppt |
 | `make image` | Produktions-Image lokal bauen (`localhost/respawn:dev`); Betrieb über `deploy/compose.example.yaml` + Image von Docker Hub |

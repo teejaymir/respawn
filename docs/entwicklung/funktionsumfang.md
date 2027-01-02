@@ -24,20 +24,29 @@ Planen, Vorhandenes zu finden. Die Bedienung steht in den Orga- und Teilnehmer-S
 - **Interne Notiz** je Konto: Klartext, höchstens 2000 Zeichen, nur für die Orga (Admin → Nutzer und Personen-Panel der
   Kasse), nie in `auth.User`/`CurrentUser`; `auth/store_internal_note.go`.
 - **Rollen & Rechte.**
+- **Bekannte Geräte:** Wer sich in einem Browser schon einmal angemeldet hat, kommt dort trotz einer Sperre durch andere hinein (Cookie `respawn_known_devices`, eigene 5 Fehlversuche je Konto und 15 Versuche ohne freien Platz fürs Hashen; `account/known_devices.go`).
 - **Login über Keycloak transparent** (Paket `internal/credentials`): Ein Keycloak-Konto haben nur Team-Mitglieder – Rolle mit
   „Team“, nie der erste Administrator –, alle anderen bleiben lokal. Konten aus Keycloak vervollständigen ihr Profil. Die
   Nutzerverwaltung zeigt den Zugang/die Quelle je Konto, filtert danach und legt Nutzer, Passwörter und E-Mail-Adressen
   über `credentials` an.
+- **Code aus Keycloak:** Wer dort einen Einmal-Code eingerichtet hat, tippt ihn bei der Anmeldung (Feld nach jeder gescheiterten, für alle gleich) und unter „Mein Konto“ mit ein. Respawn reicht ihn weiter und merkt sich an der Sitzung, ob Keycloak ihn
+  geprüft hat (Claim `amr`, und dort ist einer eingerichtet; `credentials/one_time_code.go`, `sessions.second_factor`).
+- **Zwei-Faktor-Anmeldung, eigene Codes** (`internal/secondfactor`, `/account/second-factor`): Wer Admin oder Verwaltung öffnen darf, richtet eine Authenticator-App ein und bekommt zehn Ersatzcodes. Neue
+  Ersatzcodes und Entfernen mit Passwort und Code. Danach verlangt jede Anmeldung nach dem Passwort auf einer eigenen Seite den Code oder einen Ersatzcode (`account/login_step.go`), außer Keycloak hat schon einen geprüft (`credentials/one_time_code.go`). Die Orga entfernt ihn für andere (`users.manage`). Mail beim Einrichten und Entfernen, zehn falsche Codes je Stunde (Admin → Sicherheit). Braucht `APP_SECRET_KEY`.
+- **Pflicht zum zweiten Faktor** (`internal/secondfactor`, `/admin/settings/second-factor`, nur Administratoren): je ein Schalter für Admin und Verwaltung, geprüft in `auth.Guard`. Wer sich ohne Code angemeldet hat, landet auf der
+  Seite zum Einrichten, mit Grund und Weg zurück. Zahl der Konten ohne Code mit Abfrage bei Keycloak ([Handbuch](../orga/zwei-faktor-pflicht.md)).
 - **Mein Konto** (`internal/account`): Profil, E-Mail (mit aktuellem Passwort, Mail an die alte Adresse), Passwort. Fünf falsche
-  Passwörter sperren die Abfrage für 10 Minuten.
+  Passwörter oder Codes sperren die Abfrage für 10 Minuten.
 - **Nutzer und Rollen verwalten** (`internal/admin`): Ein veralteter Stand wird abgelehnt (409).
 - **Nutzer übernehmen** (Recht `users.impersonate`).
-- **Bestätigung von E-Mail-Adressen:** Double-Opt-in für Mails, auf Wunsch Pflicht bei der Registrierung, „Als bestätigt
+- **Bestätigung von E-Mail-Adressen:** Double-Opt-in für Mails, auf Wunsch Pflicht (Admin → E-Mail): Nach der Registrierung geht das Anmelden erst mit
+  bestätigter Adresse, und eine neue Adresse unter „Mein Konto“ ist bis zum Klick nur vorgemerkt, mit „erneut senden“ und „verwerfen“. „Als bestätigt
   markieren“ unter Admin → Nutzer; Paket `internal/emailconfirm`.
 - **Passwort vergessen:** Link per Mail, 1 h gültig, Grenzen je Adresse und IP, gleiche Antwort für jede Adresse, beendet
   alle Sitzungen. Offene Links enden, sobald das Konto auf irgendeinem Weg ein neues Passwort bekommt; Paket `internal/passwordreset`, gemeinsame Link-Tokens in `internal/linktoken`.
 - **Schutz der Registrierung gegen Bots:** Honeypot, signierter Formular-Stempel mit Mindestzeit und Höchstalter, höchstens
-  10 neue Konten je Client-Netz und Stunde, eigene Grenze für „Bestätigungsmail erneut anfordern“; unbestätigte Konten
+  10 neue Konten je Client-Netz und Stunde, höchstens 30 Antworten, ob es zu einer Adresse ein Konto gibt (mit „E-Mail ändern“
+  zusammen), eigene Grenze für „Bestätigungsmail erneut anfordern“; unbestätigte Konten
   verschwinden nach 7 Tagen; Pakete `internal/account`, `internal/ratelimit`, `internal/userdeletion`.
 - **Feste Grenzen je Konto:** Support-Tickets und Antworten, Anmeldemail je Event, offene Highscore-Einträge je Team, geänderte Ergebnismeldungen je Spiel, Team-Änderungen bei Turnieren.
 
@@ -66,7 +75,8 @@ Planen, Vorhandenes zu finden. Die Bedienung steht in den Orga- und Teilnehmer-S
 - **Seitentitel, Seitenbanner und Favicon** unter Admin → Darstellung, ebenso die öffentliche Adresse für Links in Mails und
   Discord.
 - **Link zum Quellcode** in der Fußzeile (§ 13 der AGPL), Name und Adresse unter Admin → AGPL: ansehen mit `site.manage`,
-  ändern nur Administratoren; Paket `internal/site` (`source_link.go`), Standard `buildinfo.SourceURL`, Layout-Block `source_link`.
+  ändern nur Administratoren; Paket `internal/site` (`source_link.go`), Standard `buildinfo.SourceURL` mit dem Namen
+  „GitHub“, bei einer anderen Adresse ohne Namen „Quellcode“; Layout-Block `source_link`.
 - **Farbschema** in Violett und Grün, hell und dunkel (folgt dem Gerät; Banner in beiden Modi dunkel; Schrift Archivo, im
   Binary).
 - **Farbschema je Konto:** Mein Konto → Hell/Dunkel/System, Spalte `users.color_mode`. Eine `theme.css` des aktiven Themes ohne
@@ -88,9 +98,12 @@ Planen, Vorhandenes zu finden. Die Bedienung steht in den Orga- und Teilnehmer-S
 
 ## Events
 
-- **Events:** Name + Zeitraum, Teilnehmerlimit, Mindestalter, Anmeldebeginn, Eintritt, Status angemeldet/bezahlt/Orga,
+- **Events:** Name + Zeitraum, Teilnehmerlimit, Mindestalter, Anmeldebeginn, mit Eintritt oder frei, Status angemeldet/bezahlt/Orga,
   An-/Abmelden für angemeldete Nutzer, Teilnehmerliste und Anmelden durch die Orga unter Verwaltung → Events. Events verweisen
   optional auf Location und Sitzplan (Adresse öffentlich auf der Event-Karte).
+- **Eintritt frei:** „angemeldet“ genügt dann für Platzwahl und Turniere und belegt einen der Plätze; ein volles freies Event nimmt keine eigenen
+  Anmeldungen mehr an. Die Regeln je Status stehen in `attendance.Rules`. Kostet ein freies Event später Eintritt, verlieren Angemeldete ohne Zahlung
+  Sitzplatz und Turniere in der Anmeldephase, mit Warnung im Formular und Nachricht.
 - **Nur für bestimmte Rollen sichtbar** (auf Wunsch; Paket `internal/eventaccess`): Dann sehen es nur Inhaber einer gewählten
   Rolle, `events.manage`, `events.check_in` und Angemeldete. Für alle anderen steht es in keiner Liste, jede Adresse unter
   `/events/{id}` antwortet 404, und es gibt keinen Discord-Kanal-Post. `events.is_restricted` bleibt auch ohne Rollen.
@@ -98,9 +111,10 @@ Planen, Vorhandenes zu finden. Die Bedienung steht in den Orga- und Teilnehmer-S
   **Sitzplan-Editor:** Raster mit Feldtypen wie Wand, Tisch, Platz; Wände verbinden sich automatisch; Platzgruppen mit Nummern
   (A-01).
 - **Platzwahl** (Paket `internal/seats`, Tabelle `event_seats`): Plätze aus dem Sitzplan des Events.
-  - Bezahlte wählen selbst zwischen „Platzwahl ab“ und „Platzwahl bis“, leer = aus; ein Platz je Person.
+  - Bezahlte, ohne Eintritt alle Angemeldeten, wählen selbst zwischen „Platzwahl ab“ und „Platzwahl bis“, leer = aus; ein Platz je Person,
+    mit Rückfrage vor Wählen, Wechseln und Freigeben.
   - Wer wo sitzt und warum ein Platz gesperrt ist, sehen auf der Event-Seite nur Eingeloggte.
-  - Freigabe bei Abmelden, Entfernen, Erstattung und Status „angemeldet“; reservierte Plätze sperren Planwechsel und Editor.
+  - Freigabe bei Abmelden, Entfernen, mit Eintritt auch bei Erstattung und Status „angemeldet“; reservierte Plätze sperren Planwechsel und Editor.
   - Der Sitzplan-Editor kann Plätze mit Grund sperren (Zellfelder `blocked`/`blockNote`). Das gilt live in allen laufenden und
     kommenden Events. Die Orga vergibt gesperrte Plätze trotzdem und hebt die Sperre damit nur für dieses Event auf (Tabelle
     `event_lifted_plan_blocks`, die eine Regel in `internal/seats/occupancy.go`).
@@ -192,7 +206,10 @@ Paket `internal/tournaments`, die reine Turnierlogik ohne Datenbank und HTTP im 
   zwischengespeichert.
 - **Sicherheitsübersicht** (Admin → Sicherheit, Recht `security.manage`, keiner Rolle zugewiesen; Paket `internal/security`): aktive
   Sperren aller Zähler dieser Instanz mit „Entsperren“ und Vorfälle – Sperren, abgewiesene Bots, CSP-Verstöße, aufgehobene Sperren –
-  mit Filter, 90 Tage.
+  mit Filter, 90 Tage. Administratoren sehen dort und auf der Karte „Sicherheit“ außerdem, ob veröffentlichte Zugangsdaten in Betrieb sind: aktive Testkonten,
+  Client-Secret des Beispiel-Realms, Passwort der Datenbank aus der Vorlage. Mit dem veröffentlichten `APP_SECRET_KEY` startet der Betrieb nicht.
+  Kommen fast alle zuletzt angemeldeten Konten von derselben Adresse, nennt die Seite sie und den nächsten Schritt. Kommen mehrere von Adressen aus `APP_TRUSTED_PROXIES`, warnen
+  Seite und Karte in Rot: Dann lassen sich Adressen wahrscheinlich vortäuschen.
 
 ## Geplant
 

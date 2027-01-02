@@ -72,7 +72,7 @@ func (h *Handler) renderRegister(w http.ResponseWriter, r *http.Request, status 
 // register (POST /register) creates an account (Service.Register) and logs it in directly. If its address has
 // to be confirmed first, the page "Bitte bestätige deine E-Mail-Adresse" follows instead (it offers to send the
 // mail again). Without any account it goes to the initial setup. Refused as automated: the form again with 422
-// and a new stamp, without saying which trap fired; too many accounts from one network: 429.
+// and a new stamp, without saying which trap fired; too many accounts or address lookups from one network: 429.
 func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 	if h.redirectIfSetupPending(w, r) {
 		return
@@ -97,6 +97,10 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 		data.Notice = messages.Text("account.register_rate_limited")
 		h.renderRegister(w, r, http.StatusTooManyRequests, data)
 		return
+	case errors.Is(err, errTooManyAddressLookups):
+		data.Notice = messages.Text("account.address_lookups_limited")
+		h.renderRegister(w, r, http.StatusTooManyRequests, data)
+		return
 	case errors.As(err, &invalidFields):
 		data.Errors = invalidFields
 		h.renderRegister(w, r, http.StatusUnprocessableEntity, data)
@@ -112,10 +116,11 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 			emailconfirm.PendingPageData{Email: created.Pending.Email, Error: created.Pending.Error})
 		return
 	}
-	if err := h.sessions.Login(w, r, created.UserID, auth.WaivedPasswordProof()); err != nil {
+	if err := h.sessions.Login(w, r, created.UserID, auth.WaivedPasswordProof(), auth.SecondFactorProof{}); err != nil {
 		h.render.Fail(w, r, web.TranslateStoreError(err, web.ErrAccountNotFound))
 		return
 	}
+	h.rememberDevice(w, r, input.Email)
 	web.SetFlash(w, web.KindSuccess, messages.TextWith("account.registered", input.Nickname))
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }

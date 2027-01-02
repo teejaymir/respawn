@@ -14,7 +14,7 @@ und wie Screenshots und Links geprüft und erneuert werden.
 
 | Ort | Inhalt | Zielgruppe |
 |---|---|---|
-| `README.md` | Kurzbeschreibung, Schnellstart, Wegweiser, Abhängigkeiten | alle |
+| `README.md` | Kurzbeschreibung, Screenshots, Schnellstart, Wegweiser, Abhängigkeiten | alle |
 | `docs/README.md` | Startseite des Wikis mit allen Seiten | alle |
 | `docs/teilnehmer/` | Konto, Events, Turniere, Teamplanung aus Sicht der Teilnehmer | Teilnehmer |
 | `docs/orga/` | Admin-Bereich und alle Verwaltungsseiten | Orga, Admins |
@@ -24,6 +24,7 @@ und wie Screenshots und Links geprüft und erneuert werden.
 | `docs/bilder/` | Screenshots (PNG), erzeugt per Skript | – |
 | `CLAUDE.md` | Arbeitsanweisungen für Claude Code (gilt auch für Menschen) | Entwickler |
 | `.claude/rules/`, `.claude/agents/` | Regeln je Thema und Subagenten für Claude Code | Entwickler |
+| `SECURITY.md` | Welche Version Sicherheits-Updates bekommt und wie man eine Lücke meldet; englisch mit deutscher Kurzfassung, GitHub zeigt sie unter „Security“ | alle |
 | `CHANGELOG.md` | Änderungen je Version, gepflegt beim Release ([Branching und Releases](branching.md#release-erstellen)) | alle |
 
 Das Wiki ist reines Markdown und lässt sich direkt in Gitea und auf GitHub lesen. Seiten verlinken sich
@@ -42,7 +43,8 @@ relativ (`../orga/events.md`); jede Seite endet mit „Zurück zur Übersicht“
 - **Getestet vs. ungetestet:** Beispiele, die nicht echt durchgespielt wurden (z. B. Docker, Reverse
   Proxy), werden im Text nicht als „getestet“ ausgegeben.
 - **Screenshots** als PNG mit 1100 px Breite (Desktop) bzw. 390 px (Smartphone, nur wo es etwas zeigt),
-  per Skript erzeugt und komprimiert, nicht von Hand; Ablage `docs/bilder/`.
+  per Skript erzeugt und komprimiert, nicht von Hand; Ablage `docs/bilder/`. Die README zeigt eine Auswahl daraus,
+  keine eigenen Bilder.
 - Wer ein Feature ändert, pflegt die passende Seite mit (siehe [Neues Feature](neues-feature.md)).
 
 ## Screenshots neu erzeugen
@@ -93,7 +95,7 @@ Fehlt agent-browser, bricht das Skript gleich am Anfang mit diesem Hinweis ab.
 bash scripts/check-docs-links.sh
 ```
 
-Das Skript prüft in `README.md`, `CLAUDE.md`, `.claude/rules/`, `.claude/agents/` und allen `docs/**/*.md` jeden relativen
+Das Skript prüft in `README.md`, `CLAUDE.md`, `SECURITY.md`, `.claude/rules/`, `.claude/agents/` und allen `docs/**/*.md` jeden relativen
 Markdown-Link und jedes Bild:
 Die Zieldatei muss existieren. Links auf `http(s)://` und `mailto:` sowie alles in Code-Blöcken und
 Inline-Code wird übersprungen. Danach prüft `scripts/check-docs-anchors` (Go, vom Skript aufgerufen) die

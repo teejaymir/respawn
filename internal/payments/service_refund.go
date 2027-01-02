@@ -30,7 +30,7 @@ type RefundResult struct {
 // Refund refunds the newest completed share of a registration in full at PayPal and records
 // it: the share becomes "refunded" (refund ID, time, actor) and its payment too, when no
 // other share of it holds money any more; a registration with status "paid" goes back to
-// "registered" and loses its seat (seats.ReleaseIfIneligible). After the commit PaymentChanged
+// "registered" and, if the event costs an entry fee, loses its seat (seats.ReleaseIfIneligible). After the commit PaymentChanged
 // fires with ChangeRefunded. During an impersonation actor is the account taken over: it is stored with the
 // share, the log names the real user as well.
 //
@@ -195,13 +195,14 @@ func (s *Service) checkUnassignedMoney(request refundRequest, shares []Share) er
 	return nil
 }
 
-// refundInTx locks the payment (two clicks never refund twice) and the registration (the orga does
-// not change the status meanwhile), sends the money back at PayPal and records it. PayPal is called
+// refundInTx locks the payment (two clicks never refund twice), the event (its entry fee decides whether the person
+// keeps the seat, see seats.ReleaseIfIneligible) and the registration (the orga does not change the status
+// meanwhile), sends the money back at PayPal and records it. PayPal is called
 // inside the transaction, like the capture; the PayPal-Request-Id comes from the share's
 // refund_request_key, so a repeated request after a lost answer returns the same refund instead of a
 // second one. What PayPal did goes into attempt, which stays valid when the transaction fails.
 func (s *Service) refundInTx(ctx context.Context, tx pgx.Tx, client *paypal.Client, request refundRequest, attempt *refundAttempt) (RefundResult, error) {
-	// 1. Lock the payment, then the registration (the same order as a completion), and read the
+	// 1. Lock the payment, then event and registration (the same order as a completion), and read the
 	//    shares again: a click that waited sees the other one's outcome
 	payment, err := lockPayment(ctx, tx, request.Share.PaymentID)
 	if err != nil {
@@ -212,6 +213,9 @@ func (s *Service) refundInTx(ctx context.Context, tx pgx.Tx, client *paypal.Clie
 	}
 	attendeeStatus := ""
 	if request.AttendeeUserID != 0 {
+		if err := lockEventForPayment(ctx, tx, request.Share.EventID); err != nil {
+			return RefundResult{}, err
+		}
 		if attendeeStatus, err = lockAttendeeStatus(ctx, tx, request.Share.EventID, request.AttendeeUserID); err != nil {
 			return RefundResult{}, err
 		}

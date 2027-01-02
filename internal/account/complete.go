@@ -20,8 +20,7 @@ const completeProfilePath = "/account/complete"
 
 // RequireCompleteProfile sends logged-in users with an incomplete profile to the
 // completion page, whatever they open – events and tournaments need the birth date, the
-// orga needs the address. HTMX requests get HX-Redirect and 401 (like redirectToLogin),
-// so the whole page changes. Exempt are the completion page itself, logout, ending an
+// orga needs the address (sendAway). Exempt are the completion page itself, logout, ending an
 // impersonation, the page behind a confirmation link and the technical routes (static files, favicon, health check, CSP
 // reports, media), which have to work without a complete profile. It sits inside the session
 // middleware (the user comes from the request context).
@@ -32,12 +31,7 @@ func RequireCompleteProfile(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if web.IsHTMX(r) {
-			w.Header().Set("HX-Redirect", completeProfilePath)
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
-		http.Redirect(w, r, completeProfilePath, http.StatusSeeOther)
+		sendAway(w, r, completeProfilePath)
 	})
 }
 

@@ -68,7 +68,7 @@ func (h *Handler) newPageData(r *http.Request) pageData {
 			IsEnabled: settings.IsEnabled, Host: settings.Host, Port: strconv.Itoa(settings.Port),
 			Encryption: settings.Encryption, Username: settings.Username, FromAddress: settings.FromAddress,
 			FromName: settings.FromName, ReplyToAddress: settings.ReplyToAddress,
-			RequiresRegistrationConfirmation: settings.RequiresRegistrationConfirmation,
+			RequiresConfirmedAddresses: settings.RequiresConfirmedAddresses,
 		},
 		HasPassword:        settings.HasPassword(),
 		HasSecretKey:       h.service.HasSecretKey(),
@@ -101,17 +101,17 @@ func (h *Handler) renderPage(w http.ResponseWriter, r *http.Request, status int,
 func (h *Handler) saveSettings(w http.ResponseWriter, r *http.Request) {
 	// 1. Read the form
 	input := SettingsInput{
-		IsEnabled:                        r.PostFormValue("is_enabled") != "",
-		Host:                             r.PostFormValue("host"),
-		Port:                             r.PostFormValue("port"),
-		Encryption:                       r.PostFormValue("encryption"),
-		Username:                         r.PostFormValue("username"),
-		Password:                         r.PostFormValue("password"),
-		ShouldRemovePassword:             r.PostFormValue("should_remove_password") != "",
-		FromAddress:                      r.PostFormValue("from_address"),
-		FromName:                         r.PostFormValue("from_name"),
-		ReplyToAddress:                   r.PostFormValue("reply_to_address"),
-		RequiresRegistrationConfirmation: r.PostFormValue("requires_registration_confirmation") != "",
+		IsEnabled:                  r.PostFormValue("is_enabled") != "",
+		Host:                       r.PostFormValue("host"),
+		Port:                       r.PostFormValue("port"),
+		Encryption:                 r.PostFormValue("encryption"),
+		Username:                   r.PostFormValue("username"),
+		Password:                   r.PostFormValue("password"),
+		ShouldRemovePassword:       r.PostFormValue("should_remove_password") != "",
+		FromAddress:                r.PostFormValue("from_address"),
+		FromName:                   r.PostFormValue("from_name"),
+		ReplyToAddress:             r.PostFormValue("reply_to_address"),
+		RequiresConfirmedAddresses: r.PostFormValue("requires_confirmed_addresses") != "",
 	}
 
 	// 2. Save

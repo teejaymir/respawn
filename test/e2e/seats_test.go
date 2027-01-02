@@ -97,7 +97,7 @@ func (s *suite) testSeats(t *testing.T) {
 	page := orga.get(t, "/management/events/"+eventID+"/edit").Body
 	s.check(t, "Formular: Felder Platzwahl", "1|1", has(page, `name="seat_reservation_opens_at"`)+"|"+has(page, `name="seat_reservation_closes_at"`))
 	s.check(t, "Formular: Platzwahl ohne Sitzplan → 422", "422|1", func() string {
-		withoutPlan := orga.post(t, "/management/events/"+eventID, eventForm("", "2020-01-01T10:00", ""))
+		withoutPlan := orga.post(t, "/management/events/"+eventID, withEntryFee(eventForm("", "2020-01-01T10:00", "")))
 		return withoutPlan.code() + "|" + has(withoutPlan.Body, "Die Platzwahl braucht einen Sitzplan")
 	}())
 	s.check(t, "Formular: Ende vor Beginn (HTMX 200)", "200|1", func() string {
@@ -133,6 +133,10 @@ func (s *suite) testSeats(t *testing.T) {
 	s.check(t, "Offen: Knöpfe, Liste, Legende, Wand-Linie, Tür", "1|1|1|1|1", has(page, `name="seat" value="A-01"`)+"|"+
 		has(page, `<option value="A-04">A-04</option>`)+"|"+has(page, "seat-map-legend")+"|"+
 		has(page, `<path d="M6 6H12"`)+"|"+has(page, "seating-cell__door"))
+	s.check(t, "Offen: Karte und Liste fragen vorher, der Dialog dafür steht einmal auf der Seite", "1|1|1", has(page, `hx-post="`+seatURL+`"
+            hx-confirm="Platz A-01 nehmen?"`)+"|"+has(page, `hx-confirm="Den gewählten Platz nehmen?"`)+"|"+countText(page, "<dialog class=\"confirm-dialog\" data-confirm-dialog"))
+	s.check(t, "Offen: Karte ersetzt selbst den Abschnitt (auch in einem Theme mit eigenem event_seats)", "1",
+		has(page[strings.Index(page, "seat-map__grid"):][:200], `hx-target="#event-seats" hx-swap="outerHTML"`))
 	s.check(t, "Offen: Karte behält Scroll-Position über Swaps (id + data-keep-scroll)", "1", has(page, `<div id="seat-map" data-keep-scroll class="seat-map">`))
 	s.check(t, "Offen: Platz ohne Gruppe nicht wählbar", "1", has(page, "Platz ohne Nummer"))
 	s.check(t, "Ohne Login → Login", "1", has(anonymous.post(t, seatURL, formValues("seat", "A-01")).redirectURL(), "/login"))
@@ -170,6 +174,8 @@ func (s *suite) testSeats(t *testing.T) {
 	page = first.get(t, eventURL).Body
 	s.check(t, "Seite: eigener Platz in Karte und Abschnitt", "1|1|1", has(page, `Platz <strong class="event-card__seat-label">A-02</strong></span>`)+"|"+
 		has(page, "Dein Platz: <strong>A-02</strong>")+"|"+has(page, "seat-map__seat--own"))
+	s.check(t, "Seite: Beim Wechseln nennt die Frage beide Plätze", "1|1", has(page, `hx-confirm="Von Platz A-02 auf A-01 wechseln? A-02 wird dann frei."`)+"|"+
+		has(page, `hx-confirm="Den gewählten Platz nehmen? A-02 wird dann frei."`))
 
 	// ---------- Wer sitzt wo: nur Nickname, nur angemeldet, escaped ----------
 	s.check(t, "Sitzer5 wählt A-04", "303", choose(htmlPlayer, "A-04").code())
@@ -254,8 +260,8 @@ func (s *suite) testSeats(t *testing.T) {
 	s.check(t, "Editor: reservierten Platz umnummerieren → 409", "409", savePlan(renumbered).code())
 	s.check(t, "Editor: Plätze behalten, Tisch dazu → 200", "200", savePlan(strings.Replace(seatHallCells, "]", `,{"x":2,"y":3,"type":"table"}]`, 1)).code())
 	// Vergangene Events halten den Plan nicht: Reservierung eines alten Events auf A-04
-	pastEventID := s.queryText(t, `INSERT INTO events (name, starts_at, ends_at, max_participants, min_age, location_id, seating_plan_id)
-		VALUES ('Altparty 2020', '2020-05-01 18:00+02', '2020-05-03 14:00+02', 10, 0, $1, $2) RETURNING id`, locationID, planID)
+	pastEventID := s.queryText(t, `INSERT INTO events (name, starts_at, ends_at, max_participants, min_age, entry_fee_cents, location_id, seating_plan_id)
+		VALUES ('Altparty 2020', '2020-05-01 18:00+02', '2020-05-03 14:00+02', 10, 0, 2500, $1, $2) RETURNING id`, locationID, planID)
 	s.addAttendee(t, pastEventID, playerIDs[1], "paid")
 	s.exec(t, `INSERT INTO event_seats (event_id, seating_plan_id, seat_group, seat_number, user_id) VALUES ($1, $2, 'A', 4, $3)`,
 		pastEventID, planID, playerIDs[1])
@@ -333,6 +339,8 @@ func (s *suite) testSeats(t *testing.T) {
 	s.check(t, "Wählseite Zuweisen: Titel, Hinweis, freie Plätze als Knöpfe, Feld „Grund“, genau eine Karte", "1|1|1|1|1|1", has(assignPage, "<h1 class=\"page-title\">Platz für Sitzer4 wählen</h1>")+"|"+
 		has(assignPage, "Noch kein Platz")+"|"+has(assignPage, `name="seat" value="A-02"`)+"|"+has(assignPage, `name="user_id" value="`+playerIDs[3]+`"`)+"|"+
 		has(assignPage, `name="reason"`)+"|"+boolText(strings.Count(assignPage, `id="seat-map"`) == 1))
+	s.check(t, "Wählseite Zuweisen: ein Klick genügt der Orga, ohne Frage", "0|0|0", has(assignPage, "hx-confirm")+"|"+has(assignPage, "hx-post")+"|"+
+		has(assignPage, `hx-target="#event-seats"`))
 	s.check(t, "Wählseite Zuweisen: nur der Plan – keine Personenliste, keine Sperren, kein „Alle freigeben“", "0|0|0|0", has(assignPage, "seat-holders")+"|"+
 		has(assignPage, "Gesperrte Plätze")+"|"+has(assignPage, "Alle freigeben")+"|"+has(assignPage, `name="note"`))
 	s.check(t, "Wählseite Zuweisen: belegter Platz ist kein Knopf, steht aber mit Nickname im Titel", "0|1", has(assignPage, `name="seat" value="A-01"`)+"|"+
@@ -498,8 +506,8 @@ func (s *suite) checkSeatChangedHook(t *testing.T, locationID, planID, paidUserI
 	ctx := context.Background()
 
 	// 1. Event mit offener Platzwahl und ein Service, der die Meldungen nur sammelt
-	eventText := s.queryText(t, `INSERT INTO events (name, starts_at, ends_at, max_participants, min_age, location_id, seating_plan_id, seat_reservation_opens_at)
-		VALUES ('Meldeparty 2030', '2030-05-01 18:00+02', '2030-05-03 14:00+02', 10, 0, $1, $2, '2020-01-01 10:00+01') RETURNING id`, locationID, planID)
+	eventText := s.queryText(t, `INSERT INTO events (name, starts_at, ends_at, max_participants, min_age, entry_fee_cents, location_id, seating_plan_id, seat_reservation_opens_at)
+		VALUES ('Meldeparty 2030', '2030-05-01 18:00+02', '2030-05-03 14:00+02', 10, 0, 2500, $1, $2, '2020-01-01 10:00+01') RETURNING id`, locationID, planID)
 	s.addAttendee(t, eventText, paidUserID, "paid")
 	s.addAttendee(t, eventText, orgaUserID, "orga")
 	eventID, eventErr := strconv.ParseInt(eventText, 10, 64)

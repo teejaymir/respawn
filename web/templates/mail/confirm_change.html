@@ -1,0 +1,9 @@
+{{/* A new address that somebody entered for an account (internal/emailconfirm), HTML part. It may go to a stranger, so it does not
+   say whose account it is. Data: emailconfirm.mailData (ConfirmURL, Email, ValidHours). */}}
+{{define "content"}}
+<p style="{{template "mail_style_paragraph_compact"}}">Hallo,</p>
+<p style="{{template "mail_style_paragraph"}}"><strong>{{.Data.Email}}</strong> soll die neue E-Mail-Adresse für ein Konto bei {{.SiteTitle}} werden. Bestätige bitte, dass sie dir gehört. Danach meldest du dich mit dieser Adresse an.</p>
+<p style="{{template "mail_style_paragraph"}}"><a class="mail-button" href="{{.Data.ConfirmURL}}" style="{{template "mail_style_button"}}">Neue Adresse bestätigen</a></p>
+<p class="mail-muted" style="{{template "mail_style_paragraph_compact"}}{{template "mail_style_muted"}}">Falls der Knopf nicht funktioniert, kopiere diesen Link in deinen Browser:<br><a class="mail-link" href="{{.Data.ConfirmURL}}" style="{{template "mail_style_link"}}{{template "mail_style_long_url"}}">{{.Data.ConfirmURL}}</a></p>
+<p class="mail-muted" style="{{template "mail_style_paragraph_last"}}{{template "mail_style_muted"}}">Der Link ist {{.Data.ValidHours}} Stunden gültig. Wenn du das nicht angefordert hast, bestätige nichts und ignoriere diese Mail einfach. Ohne Bestätigung ändert sich nichts.</p>
+{{end}}

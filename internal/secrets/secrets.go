@@ -151,3 +151,14 @@ func DeriveKey(appSecretKey []byte, purpose string) []byte {
 	}
 	return derivedKey
 }
+
+// KeyOrRandom returns key, a derived one, or a random key if there is none because APP_SECRET_KEY is not configured. For what a browser brings
+// back soon: a random key is lost with the next start, and then a form shown before has to be filled in once more.
+func KeyOrRandom(key []byte) []byte {
+	if len(key) > 0 {
+		return key
+	}
+	randomKey := make([]byte, keyLengthBytes)
+	rand.Read(randomKey) // never fails, see crypto/rand
+	return randomKey
+}

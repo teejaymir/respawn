@@ -39,7 +39,7 @@ func TestAuthenticateSuccess(t *testing.T) {
 	id := fake.AddUser(keycloaktest.User{Email: "Anna@Example.org", Password: "geheim123", FirstName: "Anna",
 		LastName: "Beispiel", IsEnabled: true, IsEmailVerified: true})
 
-	identity, err := client.Authenticate(context.Background(), "anna@example.org", "geheim123")
+	identity, err := client.Authenticate(context.Background(), "anna@example.org", "geheim123", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestAuthenticateFailures(t *testing.T) {
 		{"required action", "todo@example.org", "geheim123", ErrAccountNotReady},
 	}
 	for _, testCase := range cases {
-		if _, err := client.Authenticate(context.Background(), testCase.email, testCase.password); !errors.Is(err, testCase.want) {
+		if _, err := client.Authenticate(context.Background(), testCase.email, testCase.password, ""); !errors.Is(err, testCase.want) {
 			t.Errorf("%s: err = %v, want %v", testCase.name, err, testCase.want)
 		}
 	}
@@ -81,7 +81,7 @@ func TestAuthenticateWrongClientSecret(t *testing.T) {
 	fake.AddUser(keycloaktest.User{Email: "ok@example.org", Password: "geheim123", IsEnabled: true})
 	fake.SetClient("respawn", "another-secret")
 
-	if _, err := client.Authenticate(context.Background(), "ok@example.org", "geheim123"); !errors.Is(err, ErrUnavailable) {
+	if _, err := client.Authenticate(context.Background(), "ok@example.org", "geheim123", ""); !errors.Is(err, ErrUnavailable) {
 		t.Errorf("err = %v, want ErrUnavailable", err)
 	}
 }
@@ -118,7 +118,7 @@ func TestInternalURLRewriting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := client.Authenticate(context.Background(), "ok@example.org", "geheim123"); err != nil {
+	if _, err := client.Authenticate(context.Background(), "ok@example.org", "geheim123", ""); err != nil {
 		t.Errorf("Authenticate via internal URL: %v", err)
 	}
 	if count, err := client.CountUsers(context.Background()); err != nil || count != 1 {
@@ -132,7 +132,7 @@ func TestForeignSignatureRejected(t *testing.T) {
 	fake.AddUser(keycloaktest.User{Email: "ok@example.org", Password: "geheim123", IsEnabled: true})
 	fake.SetSignsWithForeignKey(true)
 
-	if _, err := client.Authenticate(context.Background(), "ok@example.org", "geheim123"); !errors.Is(err, ErrUnavailable) {
+	if _, err := client.Authenticate(context.Background(), "ok@example.org", "geheim123", ""); !errors.Is(err, ErrUnavailable) {
 		t.Errorf("err = %v, want ErrUnavailable", err)
 	}
 }
@@ -187,8 +187,8 @@ func TestAdminUsers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if hasPassword, err := client.HasPassword(ctx, passwordlessSubject); err != nil || hasPassword {
-		t.Errorf("HasPassword(passwordless) = %v, %v", hasPassword, err)
+	if methods, err := client.LoginMethods(ctx, passwordlessSubject); err != nil || methods != (LoginMethods{}) {
+		t.Errorf("LoginMethods(passwordless) = %+v, %v", methods, err)
 	}
 }
 
@@ -272,7 +272,7 @@ func TestStoredEmail(t *testing.T) {
 	}
 }
 
-// TestAdminPasswordAndEmail checks HasPassword, SetPassword and UpdateEmail.
+// TestAdminPasswordAndEmail checks LoginMethods, SetPassword and UpdateEmail.
 func TestAdminPasswordAndEmail(t *testing.T) {
 	client, fake := newTestClient(t)
 	ctx := context.Background()
@@ -280,17 +280,17 @@ func TestAdminPasswordAndEmail(t *testing.T) {
 	subject := fake.AddUser(keycloaktest.User{Email: "a@example.org", Password: "geheim123", IsEnabled: true})
 	otherSubject := fake.AddUser(keycloaktest.User{Email: "b@example.org", IsEnabled: true})
 
-	if hasPassword, err := client.HasPassword(ctx, subject); err != nil || !hasPassword {
-		t.Errorf("HasPassword = %v, %v", hasPassword, err)
+	if methods, err := client.LoginMethods(ctx, subject); err != nil || methods != (LoginMethods{HasPassword: true}) {
+		t.Errorf("LoginMethods = %+v, %v", methods, err)
 	}
-	if hasPassword, err := client.HasPassword(ctx, otherSubject); err != nil || hasPassword {
-		t.Errorf("HasPassword(none) = %v, %v", hasPassword, err)
+	if methods, err := client.LoginMethods(ctx, otherSubject); err != nil || methods != (LoginMethods{}) {
+		t.Errorf("LoginMethods(none) = %+v, %v", methods, err)
 	}
 
 	if err := client.SetPassword(ctx, otherSubject, "neuespasswort"); err != nil {
 		t.Fatal(err)
 	}
-	if hasPassword, _ := client.HasPassword(ctx, otherSubject); !hasPassword {
+	if methods, _ := client.LoginMethods(ctx, otherSubject); !methods.HasPassword {
 		t.Error("password should be set")
 	}
 	var policyError *PasswordPolicyError
@@ -313,7 +313,7 @@ func TestAdminPasswordAndEmail(t *testing.T) {
 func TestUnavailable(t *testing.T) {
 	client, fake := newTestClient(t)
 	fake.SetUnavailable(true)
-	if _, err := client.Authenticate(context.Background(), "a@example.org", "x"); !errors.Is(err, ErrUnavailable) {
+	if _, err := client.Authenticate(context.Background(), "a@example.org", "x", ""); !errors.Is(err, ErrUnavailable) {
 		t.Errorf("Authenticate err = %v, want ErrUnavailable", err)
 	}
 	if _, err := client.CountUsers(context.Background()); !errors.Is(err, ErrUnavailable) {
@@ -408,7 +408,7 @@ func TestAuthenticateOwnTimeout(t *testing.T) {
 	}
 	fake.AnswerTokenRequests(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
 	client.httpClient = &http.Client{Timeout: 50 * time.Millisecond}
-	if _, err := client.Authenticate(context.Background(), "a@example.org", "passwort123"); !errors.Is(err, ErrUnavailable) || errors.Is(err, ErrRequestRefused) {
+	if _, err := client.Authenticate(context.Background(), "a@example.org", "passwort123", ""); !errors.Is(err, ErrUnavailable) || errors.Is(err, ErrRequestRefused) {
 		t.Errorf("err = %v, want ErrUnavailable", err)
 	}
 }
@@ -923,7 +923,7 @@ func adminCalls(ctx context.Context, client *Client, userID, groupID string) map
 		"GetUser":             func() error { _, err := client.GetUser(ctx, userID); return err },
 		"UpdateAccount":       func() error { return client.UpdateAccount(ctx, userID, AccountChanges{FirstName: &name}) },
 		"SetPassword":         func() error { return client.SetPassword(ctx, userID, "passwort123") },
-		"HasPassword":         func() error { _, err := client.HasPassword(ctx, userID); return err },
+		"LoginMethods":        func() error { _, err := client.LoginMethods(ctx, userID); return err },
 		"FindUserByEmail":     func() error { _, err := client.FindUserByEmail(ctx, "new@example.org"); return err },
 		"ListUsers":           func() error { _, err := client.ListUsers(ctx, 0, 10); return err },
 		"CreateUser":          func() error { _, err := client.CreateUser(ctx, NewUser{Email: "new@example.org"}); return err },
@@ -946,7 +946,7 @@ func TestNotFoundOfProxyIsOutage(t *testing.T) {
 	ctx, client, fake := newGroupTestClient(t)
 	userID := fake.AddUser(keycloaktest.User{Email: "a@example.org", IsEnabled: true})
 	groupID := fake.AddGroup("", "Respawn")
-	readOnlyCalls := []string{"GetUser", "HasPassword", "FindUserByEmail", "ListUsers", "FindTopLevelGroup",
+	readOnlyCalls := []string{"GetUser", "LoginMethods", "FindUserByEmail", "ListUsers", "FindTopLevelGroup",
 		"ListChildGroups", "ListGroupMembers", "CountUsers"}
 
 	fake.HideAdminAPI(http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete)
@@ -970,7 +970,7 @@ func TestNotFoundOfProxyIsOutage(t *testing.T) {
 
 	// A proxy that fails for a moment: only the object is hidden, the user count answers
 	for hiddenPath, names := range map[string][]string{
-		"/users/" + userID:   {"GetUser", "UpdateAccount", "SetPassword", "HasPassword", "AddUserToGroup", "RemoveUserFromGroup"},
+		"/users/" + userID:   {"GetUser", "UpdateAccount", "SetPassword", "LoginMethods", "AddUserToGroup", "RemoveUserFromGroup"},
 		"/groups/" + groupID: {"CreateChildGroup", "ListChildGroups", "ListGroupMembers", "RenameGroup", "DeleteGroup"},
 	} {
 		fake.HideAdminPath(hiddenPath)

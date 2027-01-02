@@ -206,7 +206,7 @@ func (s *Settings) SetSourceLink(ctx context.Context, link SourceLink) (SourceLi
 		return SourceLink{}, err
 	}
 	err = s.save(ctx, []setting{
-		{keySourceLabel, storedUnlessDefault(link.Label, defaultSourceLink.Label)},
+		{keySourceLabel, storedUnlessDefault(link.Label, defaultSourceLabel(link.URL))},
 		{keySourceURL, storedUnlessDefault(link.URL, defaultSourceLink.URL)},
 	}, nil, func(values *settingValues) { values.sourceLink = link })
 	if err != nil {

@@ -2,7 +2,8 @@
 //
 //   - event_seat_selection_opened: the scan of every run (RunOnce) finds seat selections that are
 //     open now and not announced yet (notification_seat_selection_announcements, keyed by event
-//     and opening time) and mails every paid participant without a seat. The baseline records the
+//     and opening time) and mails everybody without a seat who may choose one
+//     (attendance.Rules: who has paid, in a free event everybody registered). The baseline records the
 //     windows that are open when a channel is switched on, like the tournament starts.
 //   - event_seat_changed: internal/seats reports a seat the orga assigned, moved or released
 //     (QueueEventSeatChange, added to its hook SeatChanged in internal/app). An assignment or
@@ -10,7 +11,7 @@
 //     push show it as "Grund".
 //
 // The mails are built when sending from the current state (buildSeatEmail): the opening mail is
-// outdated once the window is closed, the recipient is no longer paid or has a seat; the seat
+// outdated once the window is closed, the recipient may no longer choose or has a seat; the seat
 // mail is outdated when a newer one for the same event and recipient waits in the queue (only
 // the last change is told) or the recipient is no longer registered.
 
@@ -25,7 +26,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"respawn/internal/attendance"
 	"respawn/internal/events"
 	"respawn/internal/seats"
 	"respawn/web"
@@ -58,7 +58,7 @@ func (s *Service) QueueEventSeatChange(ctx context.Context, change seats.SeatCha
 }
 
 // queueSeatSelectionOpenings announces every seat selection that is open now and not announced
-// yet: one mail per paid participant without a seat and channel that delivers the kind. Returns
+// yet: one mail per person who may choose a seat and has none, and channel that delivers the kind. Returns
 // the number of queued mails. Each opening is announced in its own transaction; the INSERT …
 // ON CONFLICT DO NOTHING decides, so two runs never queue the same opening twice.
 func (s *Service) queueSeatSelectionOpenings(ctx context.Context, activeDeliverers []deliverer, now time.Time) (int, error) {
@@ -166,7 +166,7 @@ func (s *Service) buildSeatEmail(ctx context.Context, message queuedMessage, pub
 	// 2. Still current?
 	switch message.Kind {
 	case kindEventSeatSelectionOpened:
-		if !seatEvent.Window.IsOpen(now) || event.ViewerStatus != attendance.StatusPaid || seat != nil {
+		if !seatEvent.Window.IsOpen(now) || !event.Rules().CanChooseOwnSeat(event.ViewerStatus) || seat != nil {
 			return emailContent{}, false, nil
 		}
 	case kindEventSeatChanged:

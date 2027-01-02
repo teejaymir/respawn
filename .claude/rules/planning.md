@@ -83,10 +83,38 @@ nach der Freigabe dazu und widerlegte zwei Aussagen, auf denen sie beruhte.
   Entwurf in #243 hätte jemanden ausgesperrt, dem das Keycloak-Konto inzwischen gehörte.
   **Nennt eine Meldung oder Seite einen nächsten Schritt, ist sie auch eine Anleitung.** Sie wird genauso durchgespielt, auch für den Fall, dass vorher jemand etwas falsch eingetragen hat.
   Grund: In #250 hätten zwei Hinweise in der Oberfläche dann zu einer Überweisung zu viel geführt.
+  **Behebt sie einen Fehler, wird sie für jeden genannten Fall einmal am nachgestellten Fehler durchgespielt.** Grund: In #276 nannte der erste Entwurf für jede fehlende Zeile in `.env` dieselbe Lösung,
+  bei `POSTGRES_DB` reichte sie nicht.
+  **Setzt sie eine neue Funktion voraus,** sagt sie auch, was mit der letzten veröffentlichten Version gilt und woran man diese erkennt. Grund: In #281 hätte die Fehlersuche bei Version `0.7.1` immer wieder zu
+  einem Neustart geraten, der dort nichts bringt.
+  **Vor dem Schreiben klärt sie, was jeder Schritt sofort auslöst,** auch in anderen Systemen, und ordnet die Schritte danach. Grund: In #284 hätte die erste Reihenfolge fünf Testkonten mit bekanntem
+  Passwort im eigenen Keycloak angelegt.
+  **Nennt sie einen Knopf oder Haken,** wird er in genau dem Zustand angesehen, in dem man ihn braucht. Grund: In #284 war der Haken zum Entfernen eines nicht mehr lesbaren Secrets genau dann ausgeblendet.
+  **Ein Rat, der einen Zugang schließen soll,** wird aus Sicht der Person geprüft, die ihn schon hat. Grund: In #287 war „Passwort ändern beendet die Sitzungen“ falsch, weil die eigene, womöglich
+  mitgelesene Sitzung gültig bleibt.
+  **Ein Schritt, den Betreiber immer wieder ausführen,** wird im Versuch auch mehrmals ausgeführt. Grund: In #296 startete Respawn mit unserem Wiki-Beispiel erst nach dem siebten Neuerzeugen der
+  Container nicht mehr.
+  **Hilft sie jemandem mit seinem Konto,** wird sie für jeden Zustand des Kontos durchgespielt: gesperrt, Adresse nicht bestätigt, nur in Keycloak, mit Keycloak verknüpft, erster Administrator. Dazu kommen zwei Fälle: Keycloak ist ausgefallen, und der Code vom zweiten
+  Faktor fehlt. Grund: In #286 half das neue Passwort niemandem, dessen Adresse noch nicht bestätigt war. In #306 half der Rat „mit dem richtigen Passwort hinein“ in diesen beiden Fällen nicht.
+  **Eine Probe am Ende zeigt auch, ob sie überhaupt etwas geprüft hat.** Grund: In #285 hätte die Probe mit `curl` Entwarnung gegeben, obwohl die Anfrage nie bei Respawn ankam.
+  **Ein Prüfskript nennt am Ende auch, was es nicht geprüft hat, und unterscheidet „nicht erreichbar“ von „weicht ab“.** Grund: In #288 meldete die erste Fassung von `check-published.sh` Erfolg, obwohl sie `:latest` übersprungen hatte.
+  **Eine Anleitung für den Betrieb wird mit Podman und mit Docker durchgespielt,** oder sie sagt, womit nicht. Grund: In #300 stimmten Befehle und Vorgaben zu den Container-Logs nur mit einem von beiden.
 - **Erst messen, dann bauen:** Hängt der Entwurf davon ab, wie sich ein fremdes System verhält, und steht das in keiner Quelle, kommt ein Versuch am echten System vor den ersten Commit. Grund: In
   #250 hat erst der Versuch in der Sandbox gezeigt, was PayPal nach einer Erstattung von Hand meldet.
+  **Vor der ersten Übertragung an ein fremdes System wird dessen echter Zustand abgefragt,** ein lokaler Nachbau genügt nicht. Grund: Die Generalprobe für `0.7.0` lief gegen ein lokales Repository. Dass
+  das Repository auf GitHub mit SHA-256 angelegt war und deshalb keinen Push von uns annahm, zeigte erst der Tag.
+- **Zählt, begrenzt oder ordnet etwas nach IP-Adresse,** rechnet der Plan jeden Aufbau durch: IPv4, IPv6 mit `/64` und mit `/56`, das LAN, in dem sich ein einziges Gerät viele Adressen geben kann, und alle Besucher hinter einer Adresse. Grund: In #286 rechnete der Plan mit
+  vielen Adressen nur aus dem Internet, im LAN genügte ein Gerät.
+- **Empfiehlt ein Text eine Schutzeinstellung,** zählt der Plan vorher auf, welche Wege sie nicht abdeckt und wo sie schadet. Grund: In #282 versprach der Hinweis am Haken zu viel, und an
+  die LAN ohne Internet hatte niemand gedacht.
+- **Stützt sich eine Begründung auf eine Grenze,** zählt der Plan auf, welche Ausgänge nicht mitzählen (Abbruch, 503, Ausfall). Grund: Der erste Entwurf zu #301 wollte die Lücke mit „rund 300 Adressen je Stunde“ offen lassen.
+  Abgebrochene Anmeldungen zählten aber nicht, möglich waren rund 12.000.
 - **Alle Wege aufzählen:** Holt eine Änderung etwas nach oder prüft etwas, zählt der Plan alle Wege auf, die dort ankommen, und jeder bekommt einen Test. Grund: In #245 holte zuerst nur einer von zwei
   Login-Wegen die Bestätigung nach.
+- **Steht im Issue oder Plan, etwas sei von einem Fehler oder einer Lücke nicht betroffen,** belegt das ein Test. Grund: In #306 hieß es, „Passwort ändern“ sei nicht betroffen, der Test zeigte das Gegenteil.
+- **Schützt eine Änderung einen Bereich,** zählt der Plan auch auf, was von dort hinausgeht: Mails, Push, Discord-Rollen. Grund: In #283 stand im Plan „nur Lesen“. Dass Nachrichten zu Tickets und die Rollen in Discord ohne zweiten Faktor weiterlaufen, fehlte.
+- **Hängt ein Ergebnis von zwei Dingen ab** (etwa Kontoart und Antwort von Keycloak), steht im Plan eine Tabelle mit allen Kombinationen. Grund: In #301 waren beide Listen vollständig, aber die Kombination
+  „Team-Konto mit lokaler Kopie, Keycloak ausgefallen, Abbruch ohne freien Platz“ fehlte.
 
 ## Nach dem Merge
 

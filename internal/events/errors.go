@@ -32,6 +32,10 @@ var ErrHasPaidAttendees = errors.New("event has paid attendees")
 // completed payment) – deleting would lose the record of it; refund first.
 var ErrHasPayments = errors.New("event has payments that were not refunded")
 
+// ErrEventFull: the event is free and all its places are taken, so nobody can register themselves. With an entry fee
+// a full event still takes registrations, and the orga may exceed the limit in both.
+var ErrEventFull = errors.New("free event is full")
+
 // ErrSeatsReserved: the seating plan of the event cannot change while seats of it are reserved or
 // blocked (internal/seats) – the orga releases them in the seat assignment first.
 var ErrSeatsReserved = errors.New("seats of the event are reserved")
@@ -107,6 +111,8 @@ var (
 var (
 	// errEventEnded: someone wants to register or withdraw after the end.
 	errEventEnded = &web.UserError{Status: http.StatusConflict, Message: messages.Text("events.ended")}
+	// errEventFull is the answer to ErrEventFull.
+	errEventFull = &web.UserError{Status: http.StatusConflict, Message: messages.Text("events.full")}
 	// errUnknownAttendeeStatus: the status is none of the package attendance (or not allowed at the desk).
 	errUnknownAttendeeStatus = &web.UserError{Message: messages.Text("events.unknown_status")}
 	errAttendeeNotFound      = &web.UserError{Status: http.StatusNotFound, Message: messages.Text("events.attendee_not_found")}

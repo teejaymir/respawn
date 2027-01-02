@@ -1,7 +1,7 @@
 # AGPL und Link zum Quellcode
 
 Respawn ist freie Software unter der **GNU Affero General Public License, Version 3 oder später** (AGPL). In der Fußzeile
-steht nach dem Seitentitel deshalb ein Link zum Quellcode: `© 2026 Teeja · Respawn · Quellcode`. Unter
+steht nach dem Seitentitel deshalb ein Link zum Quellcode: `© 2026 Teeja · Respawn · GitHub`. Unter
 **Admin → AGPL** stellst du ein, wie er heißt und wohin er führt.
 
 ![Admin → AGPL](../bilder/admin-agpl.png)
@@ -39,7 +39,8 @@ nachgemachte Anmeldung führen. Für alle anderen ist das Formular gesperrt. Jed
    - Lass `LICENSE` und die übrigen Lizenzdateien darin und schreib dazu, dass und seit wann du Respawn geändert hast (§ 5).
 2. Öffne **Admin → AGPL** und trage bei **Adresse des Quellcodes** die Adresse ein, mit `http://` oder `https://`, höchstens
    500 Zeichen. Anmeldedaten in der Adresse (`https://name:token@…`) lehnt Respawn ab, weil sie jeder lesen könnte.
-3. Bei **Name des Links** kannst du einen anderen Text angeben, höchstens 60 Zeichen.
+3. Bei **Name des Links** kannst du einen eigenen Text angeben, höchstens 60 Zeichen. Bleibt das Feld leer, heißt der Link bei einer
+   eigenen Adresse „Quellcode“. „GitHub“ heißt er von selbst nur, solange er zum Quellcode von Respawn führt.
 4. Klicke auf **Speichern**. Die Fußzeile zeigt den neuen Link sofort. Erscheint stattdessen unten rechts
    „Fehler 403“, hat eine Firewall vor Respawn die Adresse abgelehnt, siehe [BunkerWeb](../betrieb/bunkerweb.md#fehlersuche).
 5. Öffne den Link in einem privaten Fenster. Kommt dort eine Anmeldung oder „nicht gefunden“, erreichen ihn auch deine Gäste
@@ -47,8 +48,9 @@ nachgemachte Anmeldung führen. Für alle anderen ist das Formular gesperrt. Jed
 
 Nach jedem Update deiner Fassung gehört auch der veröffentlichte Quellcode auf den neuen Stand.
 
-**Zurück zum Standard:** Sobald bei dir wieder das unveränderte Respawn läuft, das Feld leeren und speichern. Das geht für Name
-und Adresse getrennt. Ganz abschalten lässt sich der Link nicht.
+**Zurück zum Standard:** Sobald bei dir wieder das unveränderte Respawn läuft, beide Felder leeren und speichern. Der Link heißt dann
+wieder „GitHub“ und führt zum Quellcode von Respawn. Leerst du nur die Adresse, bleibt ein eigener Name stehen. Ganz abschalten lässt
+sich der Link nicht.
 
 ## Wo der Link steht
 

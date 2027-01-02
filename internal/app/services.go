@@ -44,6 +44,7 @@ import (
 	"respawn/internal/ratelimit"
 	"respawn/internal/revisions"
 	"respawn/internal/seats"
+	"respawn/internal/secondfactor"
 	"respawn/internal/secrets"
 	"respawn/internal/security"
 	"respawn/internal/server"
@@ -87,8 +88,14 @@ func buildServices(ctx context.Context, parts serviceParts) (server.Services, er
 	if err := loadConnections(ctx, parts, &services); err != nil {
 		return server.Services{}, err
 	}
-	buildAccountServices(parts, &services)
-	buildAreaServices(parts, &services)
+	if err := buildAccountServices(ctx, parts, &services); err != nil {
+		return server.Services{}, err
+	}
+	knownDeviceKey, err := auth.NewStore(parts.db).LoadKnownDeviceKey(ctx)
+	if err != nil {
+		return server.Services{}, err
+	}
+	buildAreaServices(parts, knownDeviceKey, &services)
 	wireServices(&services, parts.log)
 	return services, nil
 }
@@ -141,25 +148,32 @@ func loadConnections(ctx context.Context, parts serviceParts, services *server.S
 	return err
 }
 
-// buildAccountServices builds what changes accounts here and in the connected systems at once.
-func buildAccountServices(parts serviceParts, services *server.Services) {
+// buildAccountServices builds what changes accounts here and in the connected systems at once, and loads which areas ask for a second factor.
+func buildAccountServices(ctx context.Context, parts serviceParts, services *server.Services) (err error) {
 	accounts := auth.NewStore(parts.db)
 	services.KeycloakSync = keycloaksync.NewService(accounts, services.Keycloak, parts.log)
 	services.DiscordSync = discordsync.NewService(accounts, services.Discord, parts.log)
-	services.Credentials = credentials.NewService(accounts, services.Keycloak, services.KeycloakSync, services.DiscordSync, parts.log)
+	services.SecondFactor = secondfactor.NewService(accounts, parts.secretBox, services.Mail, services.Site.SiteTitle, parts.log)
+	if services.RequiredSecondFactor, err = secondfactor.LoadRequirement(ctx, parts.db, services.SecondFactor, parts.log); err != nil {
+		return err
+	}
+	services.Credentials = credentials.NewService(accounts, services.SecondFactor, services.Keycloak, services.KeycloakSync,
+		services.DiscordSync, parts.log)
 	services.EmailConfirmation = emailconfirm.NewService(parts.db, accounts, services.Mail, parts.log)
 	services.PasswordReset = passwordreset.NewService(parts.db, accounts, services.Credentials, services.EmailConfirmation,
 		services.Mail, parts.log)
 	services.UserDeletion = userdeletion.NewService(parts.db, accounts, services.KeycloakSync, services.DiscordSync, services.Discord, parts.log)
 	services.Admin = admin.NewService(admin.Dependencies{Accounts: accounts, Credentials: services.Credentials,
 		KeycloakSync: services.KeycloakSync, DiscordSync: services.DiscordSync, Discord: services.Discord,
-		Confirmation: services.EmailConfirmation, UserDeletion: services.UserDeletion, Log: parts.log})
+		Confirmation: services.EmailConfirmation, SecondFactor: services.SecondFactor, UserDeletion: services.UserDeletion, Log: parts.log})
+	return nil
 }
 
 // buildAreaServices builds the services of the feature areas. The notification core comes after the
 // areas it reports on. The news ask it when a post was announced and the circular mails go out through
 // it, so both reach it by a second way: the news when they ask, the circular mails through UseQueue.
-func buildAreaServices(parts serviceParts, services *server.Services) {
+// knownDeviceKey is for the login (internal/account).
+func buildAreaServices(parts serviceParts, knownDeviceKey []byte, services *server.Services) {
 	accounts := auth.NewStore(parts.db)
 	services.Media = media.NewLibrary(media.NewStore(parts.db), parts.mediaFiles)
 	services.Gallery = gallery.NewService(parts.db)
@@ -175,7 +189,7 @@ func buildAreaServices(parts serviceParts, services *server.Services) {
 	services.Payments = payments.NewService(parts.db, accounts, services.PayPal, services.Site.PublicURL,
 		services.Site.SiteTitle, parts.log)
 	services.Events = events.NewService(events.Dependencies{DB: parts.db, Accounts: accounts,
-		Credentials: services.Credentials, Locations: services.Locations,
+		Credentials: services.Credentials, Locations: services.Locations, Seats: services.Seats,
 		Teamplan: services.Teamplan, Payments: services.Payments, Tournaments: services.Tournaments,
 		TimeZone: parts.appConfig.Location, Log: parts.log})
 	services.Dashboard = dashboard.NewService(dashboard.Dependencies{Events: services.Events, Tournaments: services.Tournaments,
@@ -194,13 +208,14 @@ func buildAreaServices(parts serviceParts, services *server.Services) {
 	services.Circulars.UseQueue(services.Notifications)
 	services.Security = security.NewService(parts.db, ratelimit.NewRegistry(), parts.log)
 	// "Mein Konto" shows the switches of the notifications, so it comes after them
-	services.Account = account.NewService(account.Dependencies{Users: accounts, Credentials: services.Credentials,
+	services.Account = account.NewService(account.Dependencies{Users: accounts, Credentials: services.Credentials, SecondFactor: services.SecondFactor,
 		KeycloakSync: services.KeycloakSync, DiscordSync: services.DiscordSync, Discord: services.Discord,
 		Notifications: services.Notifications, Push: services.Push, Confirmation: services.EmailConfirmation,
 		Registration: account.RegistrationOptions{IsOpen: parts.appConfig.IsRegistrationOpen,
 			MinimumFillTimeOverride: parts.appConfig.RegistrationFillTimeOverride,
 			StampKey:                secrets.DeriveKey(parts.appConfig.SecretKey, "registration form stamp")},
-		Log: parts.log})
+		LoginStepKey:   secrets.DeriveKey(parts.appConfig.SecretKey, "login code step"),
+		KnownDeviceKey: knownDeviceKey, LoginAnswerStepOverride: parts.appConfig.LoginAnswerStepOverride, Log: parts.log})
 	services.Overview = overview.NewService(overview.Dependencies{Log: parts.log, Location: parts.appConfig.Location,
 		Security: services.Security, Activity: parts.activityTracker, Notifications: services.Notifications,
 		Discord: services.Discord, Push: services.Push, Mail: services.Mail, PayPal: services.PayPal,
@@ -251,9 +266,12 @@ func wireServices(services *server.Services, log *slog.Logger) {
 		return nil
 	})
 
-	// 3. A new password ends the open links "Passwort vergessen?"
+	// 3. A new password ends the open links "Passwort vergessen?" and drops a noted new address
 	services.Credentials.PasswordChanged.Add(services.PasswordReset.InvalidateLinks)
-	// and an address replaced by its owner is told so (emailconfirm does not import credentials)
+	services.Credentials.PasswordChanged.Add(func(ctx context.Context, change credentials.PasswordChange) error {
+		return services.EmailConfirmation.EndAddressChange(ctx, change.UserID, change.KeycloakSubject)
+	})
+	// and an address replaced by its owner is told so
 	services.Credentials.EmailChanged.Add(func(ctx context.Context, change credentials.EmailChange) error {
 		services.EmailConfirmation.NotifyAddressChanged(ctx, change.UserID, change.OldEmail)
 		return nil
@@ -267,11 +285,13 @@ func wireServices(services *server.Services, log *slog.Logger) {
 	})
 
 	// 5. No hooks, because the answer counts: switching a channel on first moves the baseline of the
-	//    core and fails with it, and a confirmed address enables the linked Keycloak account
+	//    core and fails with it, a confirmed address enables the linked Keycloak account, and a confirmed new address
+	//    replaces the old one there and here
 	services.Discord.SetNotificationsSwitchedOnListener(services.Notifications.MoveBaseline)
 	services.Mail.SetSwitchedOnListener(services.Notifications.MoveBaseline)
 	services.Push.SetSwitchedOnListener(services.Notifications.MoveBaseline)
 	services.EmailConfirmation.SetConfirmedListener(services.Credentials.ConfirmEmailInKeycloak)
+	services.EmailConfirmation.SetAddressChanger(services.Credentials.ReplaceWithConfirmedEmail)
 }
 
 // wireDiscordSync adds the synchronisation to the hooks of the Discord service:

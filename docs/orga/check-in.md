@@ -3,7 +3,8 @@
 Unter **Verwaltung → Check-in** hält die Orga am Eingang fest, wer da ist, und erledigt dort auch Zahlungen,
 Anmeldungen vor Ort und falsche Angaben. Dafür brauchst du das Recht **Check-in-Kasse bedienen**
 (`events.check_in`), das die Orga standardmäßig hat. Das Recht „Events verwalten“ ist nicht nötig – Helfer
-am Einlass brauchen nur „Verwaltung öffnen“ und dieses Recht.
+am Einlass brauchen nur „Verwaltung öffnen“ und dieses Recht. Verlangt die Verwaltung [einen zweiten Faktor](zwei-faktor-pflicht.md), brauchen auch sie
+einen Code. Lass ihn vor der LAN einrichten und auf jedem Gerät der Kasse einmal anmelden.
 
 ## Inhalt
 
@@ -65,9 +66,10 @@ mit aus.
 ![Check-in-Kasse mit geöffneter Person und dem Knopf für den nächsten Schritt](../bilder/check-in-person.png)
 
 Sind alle Plätze bezahlt, steht vor **Anmelden** und **Bezahlt** der Hinweis „Achtung: Alle Plätze sind
-bezahlt (20 / 20).“ über dem Knopf, und die Rückfrage zu **Bezahlt** beginnt mit demselben Satz. Gesperrt wird
+bezahlt (20 / 20).“ über dem Knopf, und die Rückfrage zu **Bezahlt** beginnt mit demselben Satz. Bei einem Event ohne
+Eintritt belegt jede Anmeldung einen Platz, dort steht vor **Anmelden** „… sind belegt (20 / 20).“ Gesperrt wird
 nichts: Du kannst trotzdem anmelden und kassieren. Vergibt eine andere Kasse den letzten Platz, während du die
-Person schon offen hast, meldet es erst der Hinweis nach **Bezahlt**.
+Person schon offen hast, meldet es erst der Hinweis nach **Bezahlt**, bei einem Event ohne Eintritt nach **Anmelden**.
 
 Kassiere den Eintritt, bevor du **Bezahlt** bestätigst. Steht **PayPal prüft noch** dabei, ist der Knopf
 gesperrt – die Person hat schon gezahlt, kassiere nicht noch einmal. Ausnahmen:
@@ -97,7 +99,8 @@ Kommt jemand, der noch nicht angemeldet ist:
 
 Die Person bekommt die übliche Anmeldebestätigung. Teilnehmerlimit und Mindestalter halten dich nicht auf,
 Respawn warnt aber: beim Limit schon, wenn alle Plätze bezahlt sind (in der geöffneten Person und im Hinweis
-nach dem Anmelden), und nach jedem Schritt, sobald mehr Personen bezahlt haben als Plätze da sind. Beim Alter
+nach dem Anmelden), und nach jedem Schritt, sobald mehr Personen bezahlt haben als Plätze da sind. Bei einem Event
+ohne Eintritt zählen dafür alle Angemeldeten. Beim Alter
 steht ein Zeichen wie **unter 18**. Ein neues Konto legt die Kasse nicht an – dafür muss sich die Person selbst
 registrieren oder die Nutzerverwaltung helfen.
 
@@ -125,9 +128,8 @@ Liste der Kasse zeigt die Notiz nicht, und die Person selbst sieht sie nie.
 
 ## Gut zu wissen
 
-- **Events ohne Eintritt:** Der Status bleibt beim Einchecken „angemeldet“. Turniere und Platzwahl verlangen
-  aber „bezahlt“ – soll die Person mitspielen oder einen Platz wählen, setze den Status in der
-  [Teilnehmerliste](events.md#status-angemeldet-bezahlt-orga).
+- **Events ohne Eintritt:** Der Status bleibt beim Einchecken „angemeldet“, und das genügt auch für Platzwahl und
+  Turniere ([Mit oder ohne Eintritt](events.md#mit-oder-ohne-eintritt)).
 - **Teilnehmer sehen den Check-in nicht** und bekommen dazu keine Nachricht.
 - **Abmelden entfernt den Check-in** mit der Anmeldung. Ein anderer Status ändert ihn nicht.
 - **Die Kasse schließt mit dem Event.** Ist das Ende erreicht, lädt sich eine offene Kasse binnen 30 Sekunden neu und

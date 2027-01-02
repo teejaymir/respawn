@@ -7,6 +7,7 @@ package tournaments
 import (
 	"time"
 
+	"respawn/internal/attendance"
 	"respawn/internal/messages"
 	"respawn/internal/tournaments/competition"
 )
@@ -223,7 +224,7 @@ type EventInfo struct {
 	Name                string
 	StartsAt, EndsAt    time.Time
 	MaxTournamentTokens int
-	CanOrgaJoin         bool
+	Rules               attendance.Rules // who may take part
 }
 
 // Message returns the sentence of the log entry, built from Action and Details

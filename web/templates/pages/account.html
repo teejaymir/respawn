@@ -40,6 +40,8 @@
     {{template "account_email_form" .Email}}
     {{template "account_password_form" .Password}}
     {{end}}
+    {{/* The one-time code: only for accounts that have one or can set one up. The card itself knows about impersonations. */}}
+    {{with .SecondFactor}}{{template "account_second_factor" .}}{{end}}
     {{/* Support tickets: the list lives under /support (also in the user menu) */}}
     <section class="card">
       <h2 class="card__title">Support</h2>

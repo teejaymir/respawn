@@ -59,6 +59,7 @@ func TestRegression(t *testing.T) {
 		{"Discord-Banner", s.testDiscordServerCard},
 		{"E-Mail", s.testMail},
 		{"E-Mail-Bestätigung", s.testEmailConfirmation},
+		{"Geänderte E-Mail-Adresse", s.testEmailChange},
 		{"Unbestätigte Konten aufräumen", s.testUnconfirmedCleanup},
 		{"E-Mail-Benachrichtigungen", s.testEmailNotifications},
 		{"Rundmails", s.testCirculars},
@@ -81,9 +82,15 @@ func TestRegression(t *testing.T) {
 		// Weit hinten, damit die Konten und Events der Kasse keine Zählungen früherer Bereiche ändern
 		{"Check-in-Kasse", s.testCheckIn},
 		{"Interne Notiz", s.testInternalNote},
+		{"Events ohne Eintritt", s.testFreeEvents},
 		{"Menübereiche", s.testManagement},
 		{"Sicherheit", s.testSecurity},
+		{"Grenze für Adress-Abfragen", s.testAddressLookupLimit},
 		{"Sperren und Vorfälle", s.testSecurityOverview},
+		{"Bekannte Geräte", s.testKnownDevices},
+		{"Zwei-Faktor-Anmeldung", s.testSecondFactor},
+		{"Pflicht zum zweiten Faktor", s.testRequiredSecondFactor},
+		{"Reihen der Passwortprüfung", s.testPasswordCheckLines},
 		{"Tabellen: Zeilen-Knopf", s.testRowActionButtons},
 		{"Admin-Übersicht", s.testAdminOverview},
 		// Hinter allen Bereichen mit Bildern, prüft deren Verwendungen in der Mediathek

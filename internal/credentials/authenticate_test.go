@@ -20,40 +20,47 @@ func newKeycloakTestService(t *testing.T) (*Service, *keycloaktest.Server) {
 	t.Cleanup(fake.Close)
 	log := slog.New(slog.DiscardHandler)
 	settings := keycloak.Settings{IsEnabled: true, IssuerURL: fake.IssuerURL(), ClientID: "respawn", ClientSecret: "respawn-secret"}
-	return NewService(nil, keycloak.New(nil, nil, settings, log), nil, nil, log), fake
+	return NewService(nil, nil, keycloak.New(nil, nil, settings, log), nil, nil, log), fake
 }
 
-// logInUnknown logs in with an address no account has.
+// logInUnknown logs in with an address no account has, without looking it up in the database.
 func logInUnknown(ctx context.Context, service *Service) error {
-	_, err := service.authenticateUnknownEmail(ctx, "nobody@example.org", "passwort123", service.keycloak.Current(), true)
-	return err
+	const password = "passwort123"
+	_, err := service.authenticateUnknownEmail(ctx, &LoginAttempt{Email: "nobody@example.org", Password: password}, service.keycloak.Current(), true)
+	return finishRefusal(ctx, password, err)
 }
 
-// TestCancelledLoginIsNoOutage checks that a visitor who gives up while Keycloak is being asked does not look like an
-// outage: the login would remember it for everybody (account.loginGuard).
-func TestCancelledLoginIsNoOutage(t *testing.T) {
-	// The answer to a password never comes. Several times, because hashing afterwards may or may not notice the end
-	service, fake := newKeycloakTestService(t)
-	for range 10 {
+// TestCancelledLoginIsAnswered checks that a visitor who gives up while Keycloak is being asked gets the same result as one who waits:
+// neither does the attempt go uncounted, nor does it look like an outage, which the login would remember for everybody (account.loginGuard).
+func TestCancelledLoginIsAnswered(t *testing.T) {
+	for _, testCase := range []struct {
+		name   string
+		answer http.HandlerFunc
+		want   error
+	}{
+		{"wrong password", answerWith(http.StatusBadRequest, `{"error":"invalid_grant"}`), ErrInvalidCredentials},
+		{"password too long", answerWith(http.StatusRequestEntityTooLarge, ""), ErrInvalidCredentials},
+		{"outage", answerWith(http.StatusBadGateway, ""), ErrUnknownDuringOutage},
+	} {
+		// 1. The visitor leaves while the password is being checked
+		service, fake := newKeycloakTestService(t)
 		ctx, cancel := context.WithCancel(context.Background())
-		fake.AnswerTokenRequests(func(_ http.ResponseWriter, r *http.Request) {
+		fake.AnswerTokenRequests(func(w http.ResponseWriter, r *http.Request) {
 			cancel()
-			<-r.Context().Done()
+			testCase.answer(w, r)
 		})
-		if err := logInUnknown(ctx, service); err != ErrBusy {
-			t.Errorf("cancelled while the password was checked: %v, want ErrBusy", err)
+		if err := logInUnknown(ctx, service); err != testCase.want {
+			t.Errorf("%s, cancelled while the password was checked: %v, want %v", testCase.name, err, testCase.want)
 		}
-	}
 
-	// Already over before the connection to Keycloak is set up. The next visitor must not suffer from it
-	service, _ = newKeycloakTestService(t)
-	cancelled, cancel := context.WithCancel(context.Background())
-	cancel()
-	if err := logInUnknown(cancelled, service); err != ErrBusy {
-		t.Errorf("cancelled during the discovery: %v, want ErrBusy", err)
-	}
-	if err := logInUnknown(context.Background(), service); err != ErrInvalidCredentials {
-		t.Errorf("next login: %v, want ErrInvalidCredentials", err)
+		// 2. The visitor is gone before the connection to Keycloak is set up. The next one must not suffer from it
+		service, fake = newKeycloakTestService(t)
+		fake.AnswerTokenRequests(testCase.answer)
+		for _, name := range []string{"cancelled before the discovery", "cancelled, with a connection"} {
+			if err := logInUnknown(ctx, service); err != testCase.want {
+				t.Errorf("%s, %s: %v, want %v", testCase.name, name, err, testCase.want)
+			}
+		}
 	}
 }
 
@@ -67,7 +74,7 @@ func answerWith(status int, body string) http.HandlerFunc {
 }
 
 // TestAuthenticateUnknownEmailAnswers checks which answers of Keycloak are an outage for an unknown address and which
-// are about what was typed. authenticateThroughKeycloak itself reports both as ErrUnavailable; its callers tell them apart.
+// are about what was typed, and that authenticateThroughKeycloak tells its callers the same.
 func TestAuthenticateUnknownEmailAnswers(t *testing.T) {
 	service, fake := newKeycloakTestService(t)
 	for _, testCase := range []struct {
@@ -81,6 +88,7 @@ func TestAuthenticateUnknownEmailAnswers(t *testing.T) {
 		{"wrong client secret", answerWith(http.StatusUnauthorized, `{"error":"invalid_client"}`), ErrUnknownDuringOutage},
 		{"direct grants off", answerWith(http.StatusBadRequest, `{"error":"unauthorized_client"}`), ErrUnknownDuringOutage},
 		{"scope missing", answerWith(http.StatusBadRequest, `{"error":"invalid_scope"}`), ErrUnknownDuringOutage},
+		{"wrong password", answerWith(http.StatusBadRequest, `{"error":"invalid_grant"}`), ErrInvalidCredentials},
 		{"401 of a proxy", answerWith(http.StatusUnauthorized, ""), ErrUnknownDuringOutage},
 		{"403 of a proxy", answerWith(http.StatusForbidden, ""), ErrUnknownDuringOutage},
 		{"realm gone", answerWith(http.StatusNotFound, ""), ErrUnknownDuringOutage},
@@ -91,19 +99,24 @@ func TestAuthenticateUnknownEmailAnswers(t *testing.T) {
 		if err := logInUnknown(context.Background(), service); err != testCase.want {
 			t.Errorf("%s, unknown address: %v, want %v", testCase.name, err, testCase.want)
 		}
-		_, err := service.authenticateThroughKeycloak(context.Background(), "team@example.org", "passwort123", service.keycloak.Current())
-		if !errors.Is(err, ErrUnavailable) {
-			t.Errorf("%s, team member: %v, want ErrUnavailable", testCase.name, err)
+		_, err := service.authenticateThroughKeycloak(context.Background(), nil, &LoginAttempt{Email: "team@example.org", Password: "passwort123"}, service.keycloak.Current())
+		wantFromKeycloak := errNoAnswer
+		if testCase.want == ErrInvalidCredentials {
+			wantFromKeycloak = errRefusedUnhashed
+		}
+		if err != wantFromKeycloak {
+			t.Errorf("%s, team member: %v, want %v", testCase.name, err, wantFromKeycloak)
 		}
 	}
 }
 
 // TestRefusedInputLooksLikeWrongPassword checks team members whose password only Keycloak knows: input Keycloak
 // refuses must get the same answer as at an unknown address, or an endless password would tell who is in the team. A real
-// outage stays one. That the time is the same as well is checked in test/e2e (testRefusedLoginInput).
+// outage stays one. That it takes a place for hashing as well is checked in test/e2e (testRefusedLoginInput).
 func TestRefusedInputLooksLikeWrongPassword(t *testing.T) {
 	service, fake := newKeycloakTestService(t)
 	ctx, settings := context.Background(), service.keycloak.Current()
+	attempt := &LoginAttempt{Email: "team@example.org", Password: "passwort123"}
 	teamRoles := []auth.Role{{ID: 1, Name: "Team", IsTeam: true}}
 	linked, unlinked := auth.User{ID: 1, KeycloakSubject: "subject", IsActive: true}, auth.User{ID: 2, IsActive: true}
 	linked.Roles, unlinked.Roles = teamRoles, teamRoles
@@ -120,10 +133,10 @@ func TestRefusedInputLooksLikeWrongPassword(t *testing.T) {
 		{"bad gateway", answerWith(http.StatusBadGateway, ""), ErrUnavailable},
 	} {
 		fake.AnswerTokenRequests(testCase.answer)
-		if _, err := service.authenticateLinked(ctx, linked, "team@example.org", "passwort123", settings); !errors.Is(err, testCase.want) {
+		if _, err := service.authenticateLinked(ctx, linked, attempt, settings); !errors.Is(err, testCase.want) {
 			t.Errorf("%s, linked account without copy: %v, want %v", testCase.name, err, testCase.want)
 		}
-		if _, err := service.authenticateLocalAccount(ctx, unlinked, "team@example.org", "passwort123", settings); !errors.Is(err, testCase.want) {
+		if _, err := service.authenticateLocalAccount(ctx, unlinked, attempt, settings); !errors.Is(err, testCase.want) {
 			t.Errorf("%s, unlinked team member: %v, want %v", testCase.name, err, testCase.want)
 		}
 	}

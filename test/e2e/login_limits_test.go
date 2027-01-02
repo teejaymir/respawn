@@ -69,6 +69,8 @@ func (s *suite) testLoginFloodDuringOutage(t *testing.T, localEmail string) {
 	login := func(address, email, password string) string {
 		return s.anonymous.postWithHeader(t, "/login", formValues("email", email, "password", password), "X-Forwarded-For", address).code()
 	}
+	knownDevice := s.newClient(t)
+	knownDevice.loginFrom(t, otherAddress, localEmail, "respawn123")
 	const workerCount, loginsPerWorker = 10, 30
 	var checkedCount atomic.Int64
 	var logins sync.WaitGroup
@@ -86,6 +88,7 @@ func (s *suite) testLoginFloodDuringOutage(t *testing.T, localEmail string) {
 	s.check(t, "… danach keine mehr, auch kein bekanntes Konto; ein anderer Anschluss schon", "429|429|303",
 		login(floodAddress, "kc-flut-mehr@example.org", "falsch1234")+"|"+login(floodAddress, localEmail, "respawn123")+"|"+
 			login(otherAddress, localEmail, "respawn123"))
+	s.check(t, "… auf einem bekannten Gerät schon", "303|0", knownDevice.loginFrom(t, floodAddress, localEmail, "respawn123"))
 	s.check(t, "… als Sperre des Netzes sichtbar, ein Vorfall", "1|1|login_per_network",
 		s.hasBlock(t, s.adminClient, floodAddress, "Anmeldung je Netz", "300 Fehlversuche")+"|"+s.incidentCount(t, "login_blocked", floodAddress)+"|"+
 			s.queryText(t, "SELECT string_agg(detail, ' ') FROM security_incidents WHERE client_network = $1", floodAddress))

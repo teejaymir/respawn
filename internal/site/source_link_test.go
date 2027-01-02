@@ -11,9 +11,10 @@ import (
 	"respawn/web"
 )
 
-// TestNormalizeSourceLink checks the link to the source code: an empty field gets its default, spaces are
-// removed, and the limits count characters and still allow the longest value.
+// TestNormalizeSourceLink checks the link to the source code: an empty field gets its default (the name the one that
+// fits the address), spaces are removed, and the limits count characters and still allow the longest value.
 func TestNormalizeSourceLink(t *testing.T) {
+	otherAddressLabel := messages.Text("site.source_label_other_address")
 	longestURL := "https://example.org/" + strings.Repeat("ü", web.MaxWebsiteURLLength-len("https://example.org/"))
 	cases := []struct {
 		name        string
@@ -22,7 +23,10 @@ func TestNormalizeSourceLink(t *testing.T) {
 		{"both empty", SourceLink{}, defaultSourceLink},
 		{"only spaces", SourceLink{" \t ", "  "}, defaultSourceLink},
 		{"only the name", SourceLink{"  Source \t code ", ""}, SourceLink{"Source code", defaultSourceLink.URL}},
-		{"only the address", SourceLink{"", " https://git.example.org/fork "}, SourceLink{defaultSourceLink.Label, "https://git.example.org/fork"}},
+		{"only the address", SourceLink{"", " https://git.example.org/fork "}, SourceLink{otherAddressLabel, "https://git.example.org/fork"}},
+		{"only the default address", SourceLink{"", " " + defaultSourceLink.URL + " "}, defaultSourceLink},
+		{"name of the default for another address", SourceLink{defaultSourceLink.Label, "https://git.example.org/fork"}, SourceLink{defaultSourceLink.Label, "https://git.example.org/fork"}},
+		{"name of another address for the default", SourceLink{otherAddressLabel, ""}, SourceLink{otherAddressLabel, defaultSourceLink.URL}},
 		{"http with port, path and query", SourceLink{"Fork", "http://192.168.1.10:3000/a?ref=main#readme"}, SourceLink{"Fork", "http://192.168.1.10:3000/a?ref=main#readme"}},
 		{"@ in the path is no credential", SourceLink{"Fork", "https://git.example.org/@name/fork"}, SourceLink{"Fork", "https://git.example.org/@name/fork"}},
 		{"upper-case scheme, umlauts and emoji", SourceLink{"Quälcode 👩‍💻", "HTTPS://Git.Example.org/x"}, SourceLink{"Quälcode 👩‍💻", "HTTPS://Git.Example.org/x"}},
@@ -71,18 +75,23 @@ func TestNormalizeSourceLinkRefuses(t *testing.T) {
 	}
 }
 
-// TestReadStoredSourceLink checks that a broken stored value falls back to its default without touching the other.
+// TestReadStoredSourceLink checks that a missing or broken stored value falls back to its default without touching
+// the other, and that the default name fits the address that applies in the end.
 func TestReadStoredSourceLink(t *testing.T) {
+	otherAddressLabel := messages.Text("site.source_label_other_address")
 	cases := []struct {
 		name       string
 		label, url string
 		want       SourceLink
 	}{
+		{"nothing stored", "", "", defaultSourceLink},
 		{"both stored", "Fork", "https://git.example.org/fork", SourceLink{"Fork", "https://git.example.org/fork"}},
 		{"only the name", "Fork", "", SourceLink{"Fork", defaultSourceLink.URL}},
+		{"only the address", "", "https://git.example.org/fork", SourceLink{otherAddressLabel, "https://git.example.org/fork"}},
+		{"broken address without a name", "", "javascript:alert(1)", defaultSourceLink},
 		{"broken address", "Fork", "javascript:alert(1)", SourceLink{"Fork", defaultSourceLink.URL}},
 		{"address with a token", "Fork", "https://name:token@git.example.org/fork", SourceLink{"Fork", defaultSourceLink.URL}},
-		{"broken name", strings.Repeat("x", maxSourceLabelLength+1), "https://git.example.org/fork", SourceLink{defaultSourceLink.Label, "https://git.example.org/fork"}},
+		{"broken name", strings.Repeat("x", maxSourceLabelLength+1), "https://git.example.org/fork", SourceLink{otherAddressLabel, "https://git.example.org/fork"}},
 	}
 	for _, testCase := range cases {
 		if got := readStoredSourceLink(map[string]string{keySourceLabel: testCase.label, keySourceURL: testCase.url}); got != testCase.want {

@@ -36,8 +36,8 @@ func TestMessageKeys(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		// Skip this package: its tests call Text with keys that do not exist on purpose.
-		if entry.IsDir() && (entry.Name() == ".git" || path == filepath.Join(repositoryRoot, "internal", "messages")) {
+		// Skip this package: its tests call Text with keys that do not exist on purpose. And .claude, which holds the worktrees of agents.
+		if entry.IsDir() && (entry.Name() == ".git" || entry.Name() == ".claude" || path == filepath.Join(repositoryRoot, "internal", "messages")) {
 			return filepath.SkipDir
 		}
 		if entry.IsDir() || !strings.HasSuffix(path, ".go") {

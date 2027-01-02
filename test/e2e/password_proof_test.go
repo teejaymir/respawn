@@ -6,11 +6,13 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 
+	"respawn/internal/auth"
 	"respawn/internal/keycloak/keycloaktest"
 )
 
@@ -75,7 +77,7 @@ func (accounts *passwordProofAccounts) login(t *testing.T, clientAddress, passwo
 }
 
 const (
-	loginRefusedMessage         = "E-Mail-Adresse oder Passwort ist falsch."
+	loginRefusedMessage         = wrongLoginText
 	currentPasswordWrongMessage = "Das aktuelle Passwort ist falsch."
 )
 
@@ -169,7 +171,7 @@ func (s *suite) testReplacedKeycloakPassword(t *testing.T, fake *keycloaktest.Se
 			func() { fake.SetPassword(subject, "neuespw123") }, lockSide{"Eigene Adresse ändern", func(context.Context) string {
 				answer = member.post(t, "/account/email", formValues("current_password", password, "email", newEmail, "email_confirm", newEmail))
 				return answer.code()
-			}})+"|"+has(answer.Body, currentPasswordWrongMessage)+"|"+s.queryText(t, "SELECT email FROM users WHERE id = $1", accounts.id)+"|"+inKeycloak())
+			}})+"|"+has(answer.Body, wrongPasswordOrCodeText)+"|"+s.queryText(t, "SELECT email FROM users WHERE id = $1", accounts.id)+"|"+inKeycloak())
 
 	// ---------- Umzug nach Keycloak (mehr dazu in keycloak_move_test.go) ----------
 	s.saveKeycloakSettings(t, fake, true, false)
@@ -232,4 +234,95 @@ func (s *suite) testAbortedKeycloakPasswordChange(t *testing.T, fake *keycloakte
 	s.check(t, "Browser bricht beim Passwortwechsel ab: neu in Keycloak, Kopie neu, nur die eigene Sitzung bleibt", "neuespw123|1|true",
 		keycloakUser.Password+"|"+s.queryText(t, `SELECT (SELECT count(*) FROM sessions WHERE user_id = $1) || '|' || (password_hash <> $2)::text
 			FROM users WHERE id = $1`, userID, hashBefore))
+}
+
+// testAbortedOwnPassword bricht „Mein Konto“ ab, während Respawn Keycloak nach dem aktuellen Passwort fragt. Ein Abbruch ist kein Ausfall:
+// Sonst entschiede die lokale Kopie, und die kennt nach einem Wechsel direkt in Keycloak noch das alte Passwort. Den Status liest niemand
+// mehr, deshalb zählen hier die Fragen an Keycloak, der Stand danach auf beiden Seiten und die Fehlversuche.
+func (s *suite) testAbortedOwnPassword(t *testing.T, fake *keycloaktest.Server, teamRoleID string) {
+	const email, otherEmail, oldPassword, newPassword = "kc-aufgelegt@example.org", "kc-aufgelegt-neu@example.org", "passwort123", "neues12345"
+	interruption, end := s.interruptKeycloak(t, fake, true)
+	defer end()
+	s.check(t, "Vorbereitung: "+email, "303", s.adminClient.post(t, "/admin/users",
+		withValues(profileForm("KcAufgelegt", email), "password", oldPassword, "is_active", "on", "roles", teamRoleID)).code())
+	defer s.exec(t, "DELETE FROM users WHERE nickname = 'KcAufgelegt'")
+	member := s.loginPlayer(t, email)
+	subject := s.queryText(t, "SELECT keycloak_subject FROM users WHERE email = $1 AND password_hash IS NOT NULL", email)
+	fake.SetPassword(subject, newPassword)
+	stored := func() string {
+		user, _ := fake.User(subject)
+		return user.Password + "|" + user.Email + "|" + s.queryText(t, "SELECT email || '|' || password_hash FROM users WHERE nickname = 'KcAufgelegt'")
+	}
+	before := stored()
+
+	forms := map[string]func(password string) url.Values{
+		"/account/password": func(password string) url.Values {
+			return formValues("current_password", password, "password", "ganzanders1", "password_confirm", "ganzanders1")
+		},
+		"/account/email": func(password string) url.Values {
+			return formValues("current_password", password, "email", otherEmail, "email_confirm", otherEmail)
+		},
+	}
+	// abortAt schickt das Formular wie der Browser mit HTMX an die App von on und legt auf, sobald Keycloak die Anfrage …pathSuffix bekommt. Liefert, wie oft Keycloak
+	// ein Passwort geprüft hat: „|1“
+	abortAt := func(on *suite, method, pathSuffix, path, password string, isWithoutPlace bool) string {
+		release := func() {}
+		defer func() { release() }()
+		return interruption.checksDuring(func() string {
+			on.abortRequestFrom(member, nextRegistrationAddress(), path, forms[path](password), func(abort func()) {
+				interruption.set(method, pathSuffix, false, func() {
+					if isWithoutPlace {
+						release = auth.HoldPasswordChecks()
+					}
+					abort()
+				})
+			}, "HX-Request", "true")
+			return ""
+		})
+	}
+	startFreshApp := func() *suite {
+		onFreshApp, _ := s.startSecondApp(t, s.appConfig)
+		return onFreshApp(member).suite
+	}
+	// countFailures versucht es normal weiter: Von fünf erlaubten Fehlversuchen sind schon used verbraucht
+	countFailures := func(on *suite, used int) {
+		t.Helper()
+		var codes, want []string
+		for number := used; number <= allowedFailures; number++ {
+			codes = append(codes, (&client{suite: on, httpClient: member.httpClient}).post(t, "/account/password", forms["/account/password"]("falsch1234")).code())
+			want = append(want, map[bool]string{true: "422", false: "429"}[number < allowedFailures])
+		}
+		s.check(t, "… Fehlversuche bisher: "+strconv.Itoa(used), strings.Join(want, " "), strings.Join(codes, " "))
+	}
+
+	// ---------- Das alte Passwort, das die Kopie noch kennt: nichts ändert sich ----------
+	for path := range forms {
+		s.check(t, "Aufgelegt mit altem Passwort, "+path+": Keycloak antwortet trotzdem", "|1", abortAt(s, "POST", "/token", path, oldPassword, false))
+		// Nach dem Start baut erst die erste Frage die Verbindung zu Keycloak auf
+		s.check(t, "… ebenso schon beim Verbinden mit Keycloak", "|1",
+			abortAt(startFreshApp(), "GET", "/.well-known/openid-configuration", path, oldPassword, false))
+	}
+	s.check(t, "… auf beiden Seiten nichts geändert", before, stored())
+
+	// ---------- Das richtige: Wer auflegt und noch einmal absendet, soll nicht „falsch“ lesen ----------
+	for path := range forms {
+		s.check(t, "Aufgelegt mit richtigem Passwort, "+path, "|1", abortAt(s, "POST", "/token", path, newPassword, false))
+	}
+	s.check(t, "… auf beiden Seiten nichts geändert", before, stored())
+
+	// ---------- Ein falsches Passwort zählt, auch ohne freien Platz fürs Hashen ----------
+	for path := range forms {
+		s.check(t, "Aufgelegt mit falschem Passwort, "+path, "|1", abortAt(s, "POST", "/token", path, "falsch1234", false))
+		s.check(t, "… ebenso ohne freien Platz", "|1", abortAt(s, "POST", "/token", path, "falsch1234", true))
+	}
+	countFailures(s, 4)
+
+	// Ist Keycloak wirklich ausgefallen, entscheidet die Kopie, und auch dann zählt es
+	fake.AnswerTokenRequests(func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "proxy", http.StatusBadGateway) })
+	defer fake.AnswerTokenRequests(nil)
+	duringOutage := startFreshApp()
+	s.check(t, "Aufgelegt bei einem Ausfall, falsches Passwort ohne freien Platz", "|1",
+		abortAt(duringOutage, "POST", "/token", "/account/password", "falsch1234", true))
+	countFailures(duringOutage, 1)
+	s.check(t, "… auf beiden Seiten nichts geändert", before, stored())
 }

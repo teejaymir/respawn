@@ -16,9 +16,10 @@
 # teilnehmer01…teilnehmer20, password respawn123 – plus a news post that explains them
 # (APP_SAMPLE_DATA, internal/sampledata). To start over: make dev-reset.
 
-# Only the app is reachable from other devices (to try it on a phone). Database, Keycloak, Mailpit and
-# Adminer listen on 127.0.0.1: their passwords stand in this file, and Mailpit shows every mail with its
-# links to anybody - none of that belongs in the network the computer happens to be in.
+# Everything listens on 127.0.0.1, so only this computer reaches it: the passwords are published in this file and
+# in the sample data, also the one of the administrator, and Mailpit shows every mail with its links to anybody.
+# None of that belongs in the network the computer happens to be in. To try the app on a phone, in a network you
+# trust: make dev DEV_ADDRESS=0.0.0.0 - the other services stay local.
 
 name: respawn-dev
 
@@ -30,7 +31,7 @@ services:
     environment:
       APP_ENV: development
       APP_SAMPLE_DATA: "true"
-      # Development key only (encrypts the Keycloak client secret in the dev database) - never use it in production
+      # Development key only (encrypts the Keycloak client secret in the dev database) - production does not start with it
       APP_SECRET_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
       APP_ADDR: ":8080"
       APP_TIMEZONE: Europe/Berlin
@@ -41,7 +42,7 @@ services:
       APP_SAMPLE_KEYCLOAK_ISSUER_URL: http://localhost:8180/realms/respawn
       APP_SAMPLE_KEYCLOAK_INTERNAL_URL: http://keycloak:8080/realms/respawn
     ports:
-      - "8080:8080"
+      - "${DEV_ADDRESS:-127.0.0.1}:8080:8080"
     volumes:
       - .:/src:z
       - go-mod:/go/pkg/mod

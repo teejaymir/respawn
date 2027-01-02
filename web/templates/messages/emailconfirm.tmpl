@@ -11,6 +11,13 @@
 {{define "emailconfirm.token_used"}}Dieser Bestätigungslink wurde schon benutzt.{{end}}
 {{define "emailconfirm.token_expired"}}Dieser Bestätigungslink ist abgelaufen. Fordere einfach eine neue Mail an.{{end}}
 {{define "emailconfirm.address_changed"}}Die E-Mail-Adresse des Kontos wurde inzwischen geändert – dieser Link gilt nicht mehr.{{end}}
+{{/* The next six only for the link that replaces the address of the account */}}
+{{define "emailconfirm.change_token_used"}}Dieser Bestätigungslink wurde schon benutzt oder gilt nicht mehr.{{end}}
+{{define "emailconfirm.change_token_expired"}}Dieser Bestätigungslink ist abgelaufen. Trag die neue Adresse noch einmal unter „Mein Konto“ ein.{{end}}
+{{define "emailconfirm.account_locked"}}Dieses Konto ist gesperrt, seine E-Mail-Adresse kann nicht geändert werden. Wende dich an die Orga.{{end}}
+{{define "emailconfirm.address_taken"}}Diese E-Mail-Adresse gehört inzwischen zu einem anderen Konto.{{end}}
+{{define "emailconfirm.address_refused"}}Diese E-Mail-Adresse wird nicht angenommen. Bitte wende dich an die Orga.{{end}}
+{{define "emailconfirm.change_unavailable"}}Die Adresse kann gerade nicht geändert werden. Bitte öffne den Link aus der Mail in ein paar Minuten noch einmal.{{end}}
 {{define "emailconfirm.locked_during_impersonation"}}Während einer Übernahme kann keine E-Mail-Adresse bestätigt werden.{{end}}
 
 {{/* ---------- Sending ---------- */}}
@@ -22,6 +29,7 @@
 {{define "emailconfirm.mail_unavailable"}}Es können gerade keine E-Mails versendet werden. Wende dich an die Orga.{{end}}
 {{define "emailconfirm.public_url_missing"}}Die Bestätigungsmail kann nicht gesendet werden: Die öffentliche Adresse fehlt (Admin → Darstellung).{{end}}
 {{define "emailconfirm.already_confirmed"}}Diese E-Mail-Adresse ist bereits bestätigt.{{end}}
+{{define "emailconfirm.no_address_change"}}Es ist keine neue E-Mail-Adresse mehr vorgemerkt. Lade die Seite neu.{{end}}
 {{define "emailconfirm.too_soon"}}Die letzte Bestätigungsmail ist noch keine 5 Minuten alt. Bitte warte kurz und schau auch im Spam-Ordner nach.{{end}}
 {{define "emailconfirm.daily_limit"}}Heute wurden schon zu viele Bestätigungsmails verschickt. Bitte versuche es morgen noch einmal.{{end}}
 {{define "emailconfirm.send_failed"}}Die Bestätigungsmail konnte nicht gesendet werden. Bitte versuche es später noch einmal.{{end}}

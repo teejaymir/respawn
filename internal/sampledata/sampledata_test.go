@@ -418,6 +418,7 @@ func TestSampleTournaments(t *testing.T) {
 	for _, attendance := range sampleEventAttendees() {
 		statusByEmail[attendance.Email] = attendance.Status
 	}
+	testPartyRules := attendance.Rules{CanOrgaJoinTournaments: true}
 	tokensByEmail := map[string]int{}
 	for _, sample := range setup.Tournaments {
 		startsAt, maxTeams, tokenCost := sample.StartsAt, sample.MaxTeams, sample.TokenCost
@@ -455,7 +456,7 @@ func TestSampleTournaments(t *testing.T) {
 				}
 			}
 			for _, email := range team.Members {
-				if !attendance.IsEligibleForTournament(statusByEmail[email], true) {
+				if !testPartyRules.CanPlay(statusByEmail[email]) {
 					t.Errorf("tournament %s: %s is not eligible (status %q)", sample.Name, email, statusByEmail[email])
 				}
 				if entered[email] {
@@ -655,7 +656,7 @@ func TestSampleSeats(t *testing.T) {
 			t.Errorf("%s / %s used twice", label, sample.Email)
 		}
 		isSeatTaken[label], isPersonSeated[sample.Email] = true, true
-		if !attendance.CanHoldSeat(statusByEmail[sample.Email]) {
+		if !(attendance.Rules{}).CanHoldSeat(statusByEmail[sample.Email]) {
 			t.Errorf("%s may not hold a seat (status %q)", sample.Email, statusByEmail[sample.Email])
 		}
 	}

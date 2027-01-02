@@ -21,7 +21,9 @@ import (
 // data the viewer may see (handlers filter before rendering), so they cannot reveal anything. What
 // they could do is put buttons and forms into a page – and whoever uses the page acts with their own
 // permissions; on an admin page that could make an administrator change roles or delete accounts
-// without noticing. The rules below therefore keep theme templates to presentation:
+// without noticing. The rules below therefore keep theme templates to presentation. They have known gaps
+// (data-sort-url, data-upload-url and hx-get are not checked for their address), accepted because only
+// people with access to the server install themes; see the accepted risks in docs/entwicklung/sicherheit.md:
 //
 //  1. The admin and management area is locked: its pages and fragments cannot be replaced, theme
 //     templates cannot call them, and its pages are rendered with the built-in templates plus only the

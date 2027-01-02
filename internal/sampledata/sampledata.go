@@ -50,8 +50,14 @@ const samplePublicURL = "http://localhost:8080"
 // SamplePassword is the password of all test accounts.
 const SamplePassword = "respawn123"
 
-// emailDomain: .test is reserved for tests – mails there go nowhere.
-const emailDomain = "respawn.test"
+// PublishedDatabasePasswords returns the database passwords everybody can read: the one deploy/.env.example contained up to version
+// 0.7.1 and the one of the development system (compose.dev.yaml, Makefile).
+func PublishedDatabasePasswords() []string {
+	return []string{"bitte-aendern", "respawn"}
+}
+
+// EmailDomain is the domain of the addresses of all test accounts; .test is reserved for tests – mails there go nowhere.
+const EmailDomain = "respawn.test"
 
 // Roles from migration 0001_accounts to which the test accounts are assigned.
 const (
@@ -140,7 +146,7 @@ var minorBirthDates = []time.Time{
 // sampleEmail returns the email address of a test account, e.g. "orga01" →
 // "orga01@respawn.test".
 func sampleEmail(mailbox string) string {
-	return mailbox + "@" + emailDomain
+	return mailbox + "@" + EmailDomain
 }
 
 // newSampleAccount builds the test account with the running number accountNumber

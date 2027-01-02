@@ -20,7 +20,8 @@
 #   DOCKERHUB_USERNAME  login for it, required when a release is pushed
 #   DOCKERHUB_TOKEN     token for it, required when a release is pushed
 #
-# Docker Hub only gets a tag that check-release-tag.sh allows (on main, with a LICENSE), like GitHub.
+# Docker Hub only gets a tag that check-release-tag.sh allows, like GitHub. There a published version
+# cannot be overwritten (setting "immutable tags"): repeating its run ends with a refused push, before :latest.
 # Before a push, check-private-data.sh searches the files for the registry's host and the mail
 # addresses from the commits: the image and the source become public with a release.
 #
@@ -62,16 +63,14 @@ fi
 # ---------- 2. Ref → tags and version ----------
 # develop gets a label from the branch and short SHA, so that one can see the exact
 # state. A version tag vX.Y.Z is pushed as :X.Y.Z and at the same time as :latest
-# – one image, so the same digest and label version=X.Y.Z.
+# – one image, so the same digest and label version=X.Y.Z. :latest stays on the highest
+# version: repeating the run of an older one does not set it back.
 #
 # main deliberately builds no image: every merge to main is a release and is
 # tagged right after. An own main build would occupy :latest until the tag with
 # a state without version (main-<sha>) and could, if it finished after the
 # tag build, overwrite :latest again.
-#
-# Assumption: tags are created only on main and only in ascending order (release, hotfix –
-# see docs/entwicklung/branching.md). Whoever rebuilds an older tag by hand
-# sets :latest back to that older version.
+
 short_sha="${GIT_SHA:0:7}"
 ref_name="${GIT_REF##*/}"
 image_version="${ref_name}-${short_sha}"
@@ -81,7 +80,13 @@ if [[ "$GIT_REF" == "refs/heads/develop" ]]; then
   ref_tags=(develop)
 elif [[ "$GIT_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   image_version="${GIT_REF#refs/tags/v}"
-  ref_tags=("$image_version" latest)
+  ref_tags=("$image_version")
+  newer_release="$(bash "$script_dir/newer-release.sh" "v${image_version}")"
+  if [[ -n "$newer_release" ]]; then
+    echo "${newer_release} is newer, :latest stays there"
+  else
+    ref_tags+=(latest)
+  fi
   is_release=true
 fi
 

@@ -4,15 +4,6 @@ package attendance
 
 import "testing"
 
-// TestIsEligibleForTournament checks the tournament eligibility per registration status.
-func TestIsEligibleForTournament(t *testing.T) {
-	if !IsEligibleForTournament(StatusPaid, false) || IsEligibleForTournament(StatusOrga, false) ||
-		!IsEligibleForTournament(StatusOrga, true) || IsEligibleForTournament(StatusRegistered, true) ||
-		IsEligibleForTournament("", true) {
-		t.Error("IsEligibleForTournament wrong")
-	}
-}
-
 // TestIsKnownStatus checks valid and invalid values.
 func TestIsKnownStatus(t *testing.T) {
 	for _, status := range Statuses {
@@ -32,23 +23,33 @@ func TestStatusLabel(t *testing.T) {
 	}
 }
 
-// TestSeatRules checks who may hold a seat and who picks it themselves.
-func TestSeatRules(t *testing.T) {
-	for _, status := range Statuses {
-		isHolding := CanHoldSeat(status)
-		if isHolding != (status == StatusPaid || status == StatusOrga) {
-			t.Errorf("CanHoldSeat(%q) = %v", status, isHolding)
-		}
-		if CanChooseOwnSeat(status) != (status == StatusPaid) {
-			t.Errorf("CanChooseOwnSeat(%q) wrong", status)
+// TestRules checks every status in every kind of event, also somebody who is not registered ("").
+func TestRules(t *testing.T) {
+	type allowed struct{ takesPlace, canPlay, canChooseOwnSeat, canHoldSeat bool }
+	everything := allowed{true, true, true, true}
+	tests := []struct {
+		name     string
+		rules    Rules
+		byStatus map[string]allowed
+	}{
+		{"with entry fee", Rules{}, map[string]allowed{
+			"": {}, "unknown": {}, StatusRegistered: {}, StatusPaid: everything, StatusOrga: {canHoldSeat: true}}},
+		{"with entry fee, orga plays", Rules{CanOrgaJoinTournaments: true}, map[string]allowed{
+			"": {}, "unknown": {}, StatusRegistered: {}, StatusPaid: everything, StatusOrga: {canPlay: true, canHoldSeat: true}}},
+		{"free", Rules{IsFree: true}, map[string]allowed{
+			"": {}, "unknown": {}, StatusRegistered: everything, StatusPaid: everything, StatusOrga: {canHoldSeat: true}}},
+		{"free, orga plays", Rules{IsFree: true, CanOrgaJoinTournaments: true}, map[string]allowed{
+			"": {}, "unknown": {}, StatusRegistered: everything, StatusPaid: everything, StatusOrga: {canPlay: true, canHoldSeat: true}}},
+	}
+	for _, test := range tests {
+		for status, want := range test.byStatus {
+			got := allowed{test.rules.TakesPlace(status), test.rules.CanPlay(status), test.rules.CanChooseOwnSeat(status), test.rules.CanHoldSeat(status)}
+			if got != want {
+				t.Errorf("%s, status %q: got %+v, want %+v", test.name, status, got, want)
+			}
 		}
 	}
-	for _, status := range SeatHoldingStatuses {
-		if !CanHoldSeat(status) {
-			t.Errorf("%q in SeatHoldingStatuses, but CanHoldSeat false", status)
-		}
-	}
-	if CanHoldSeat("") || CanChooseOwnSeat("") {
-		t.Error("empty status may hold a seat")
+	if !IsFree(0) || IsFree(1) || IsFree(2500) {
+		t.Error("IsFree wrong")
 	}
 }

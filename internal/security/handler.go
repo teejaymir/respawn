@@ -1,4 +1,4 @@
-// The page Admin → Sicherheit: active blocks with "Entsperren" and the list of the incidents.
+// The page Admin → Sicherheit: warnings of published credentials and of an address that all visitors share, active blocks with "Entsperren" and the list of the incidents.
 
 package security
 
@@ -52,7 +52,9 @@ type incidentListData struct {
 
 // pageData feeds the page admin_security.
 type pageData struct {
-	Blocks []blockRow
+	KnownCredentials KnownCredentials // empty unless the viewer is an administrator
+	SharedAddress    SharedAddress
+	Blocks           []blockRow
 	// HiddenBlockCount is how many blocks did not fit into the list.
 	HiddenBlockCount int
 	Kinds            []Kind // selection of the filter
@@ -63,7 +65,8 @@ type pageData struct {
 // ---------- Page ----------
 
 // showPage (GET /admin/security, parameters kind and page) shows the active blocks of this
-// instance and the incidents. HTMX requests of filter and paging get only the incidents.
+// instance, the incidents and whether nearly everybody comes from the same address, administrators also which published credentials are
+// in use. HTMX requests of filter and paging get only the incidents.
 func (h *Handler) showPage(w http.ResponseWriter, r *http.Request) {
 	kind := knownFilterKind(r.URL.Query().Get("kind"))
 	blocks := h.service.activeBlocks()
@@ -82,8 +85,19 @@ func (h *Handler) showPage(w http.ResponseWriter, r *http.Request) {
 		h.render.Fail(w, r, err)
 		return
 	}
+	knownCredentials, err := h.service.KnownCredentials(r.Context(), auth.CurrentUserFrom(r.Context()))
+	if err != nil {
+		h.render.Fail(w, r, err)
+		return
+	}
+	sharedAddress, err := h.service.SharedAddress(r.Context())
+	if err != nil {
+		h.render.Fail(w, r, err)
+		return
+	}
 	h.render.AdminPage(w, r, http.StatusOK, "admin_security", messages.Text("security.title"), "security", pageData{
-		Blocks: blockRows, HiddenBlockCount: len(blocks) - len(listedBlocks), Kinds: filterKinds, Kind: kind, Incidents: incidents})
+		KnownCredentials: knownCredentials, SharedAddress: sharedAddress, Blocks: blockRows, HiddenBlockCount: len(blocks) - len(listedBlocks),
+		Kinds: filterKinds, Kind: kind, Incidents: incidents})
 }
 
 // knownFilterKind returns the requested kind if the page can filter by it, otherwise "" (all), so

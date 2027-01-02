@@ -4,7 +4,6 @@ package account
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"net/http"
 	"time"
@@ -14,6 +13,7 @@ import (
 	"respawn/internal/emailconfirm"
 	"respawn/internal/messages"
 	"respawn/internal/ratelimit"
+	"respawn/internal/secrets"
 	"respawn/web"
 )
 
@@ -80,21 +80,12 @@ type registrationProtection struct {
 
 // newRegistrationProtection builds the protection from the options.
 func newRegistrationProtection(options RegistrationOptions) registrationProtection {
-	stampKey := options.StampKey
-	if len(stampKey) == 0 {
-		// Without APP_SECRET_KEY a random key still makes stamps unforgeable; it is lost on
-		// restart, which only means a form shown before the restart is asked for once more.
-		stampKey = make([]byte, 32)
-		if _, err := rand.Read(stampKey); err != nil {
-			panic("account: no randomness available: " + err.Error())
-		}
-	}
 	minimumFillTime := registrationMinimumFillTime
 	if options.MinimumFillTimeOverride != nil {
 		minimumFillTime = *options.MinimumFillTimeOverride
 	}
 	return registrationProtection{
-		stampKey:           stampKey,
+		stampKey:           secrets.KeyOrRandom(options.StampKey), // a random one makes stamps unforgeable as well
 		minimumFillTime:    minimumFillTime,
 		accountsPerNetwork: ratelimit.NewWindow(maxRegistrationsPerClientNetwork, registrationWindow),
 	}
@@ -148,8 +139,9 @@ type pendingConfirmation struct {
 // Register creates an account with the default roles (e.g. participant). When Admin → E-Mail requires a
 // confirmation, the login of the account is locked instead and the confirmation mail goes out right away; the
 // account exists also when sending failed. Before that the submission must pass the traps
-// (errAutomatedRegistration) and the limit per client network (errTooManyRegistrations). Only created accounts
-// use up the limit (see createAccount). Other errors: web.FieldErrors and web.UserError.
+// (errAutomatedRegistration) and the limits per client network for new accounts (errTooManyRegistrations) and for
+// answers about addresses (errTooManyAddressLookups, see createAccount). Other errors: web.FieldErrors and
+// web.UserError.
 func (s *Service) Register(ctx context.Context, submission registrationSubmission) (registeredAccount, error) {
 	// 1. Traps: honeypot and form stamp
 	clientNetwork := ratelimit.ClientNetworkKey(submission.ClientIP)
@@ -161,7 +153,7 @@ func (s *Service) Register(ctx context.Context, submission registrationSubmissio
 
 	// 2. Without a public address no confirmation link could be built: refuse before an account exists
 	input := submission.Input
-	input.RequiresEmailConfirmation = s.confirmation.IsRegistrationConfirmationRequired()
+	input.RequiresEmailConfirmation = s.confirmation.RequiresConfirmedAddresses()
 	if input.RequiresEmailConfirmation && !s.confirmation.HasPublicURL() {
 		return registeredAccount{}, emailconfirm.UserErrorFor(emailconfirm.ErrNoPublicURL)
 	}
@@ -181,19 +173,30 @@ func (s *Service) Register(ctx context.Context, submission registrationSubmissio
 	return created, err
 }
 
-// createAccount creates the account within the limit of its client network. The slot in the limit is taken
+// createAccount creates the account within the limits of its client network. The slot in the limit is taken
 // BEFORE creating (check and count are one step): creating an account hashes the password and takes tens of
 // milliseconds, so a burst of parallel requests would all pass a plain "check now, count afterwards" before
 // the first one is counted. An attempt that creates nothing (field errors from the database, unavailable
 // Keycloak) gives its slot back, so a taken nickname cannot use up the quota of a whole LAN behind one address.
+//
+// What such an attempt tells about the address counts apart (attemptAddressLookup). A created account does not count
+// there: it says that the address was free, but it has used up a slot of the smaller limit.
 func (s *Service) createAccount(ctx context.Context, input auth.UserInput, clientNetwork string) (int64, error) {
 	if !s.registration.accountsPerNetwork.Allow(clientNetwork) {
 		s.log.Info("registration refused", "reason", "rate_limited")
 		return 0, errTooManyRegistrations
 	}
-	userID, err := s.credentials.Register(ctx, input)
+	ctx = auth.WithPasswordCheckAccount(ctx, input.Email, false)
+	var userID int64
+	err := attemptAddressLookup(s.addressLookups, clientNetwork, func() (isAnswered bool, err error) {
+		userID, err = s.credentials.Register(ctx, input)
+		return tellsAboutAddress(ctx, err), err
+	})
 	if err != nil {
 		s.registration.accountsPerNetwork.Release(clientNetwork)
+		if errors.Is(err, errTooManyAddressLookups) {
+			s.log.Info("registration refused", "reason", "address_lookups")
+		}
 		return 0, translateRegistrationError(err)
 	}
 	return userID, nil

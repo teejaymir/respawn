@@ -1,7 +1,7 @@
 // Database access: creating and changing accounts.
 //
 // users.updated_at is the version of the form in the user administration. Only what that form shows moves it:
-// UpdateUser, UpdateProfile, UpdateEmail, ChangeOwnEmail and UpdateIdentityDetails. Password hash, Keycloak link, confirmation,
+// UpdateUser, UpdateProfile, UpdateEmail, ChangeOwnEmail, SetConfirmedEmail and UpdateIdentityDetails. Password hash, Keycloak link, confirmation,
 // colour mode, note and login change beside it and leave it alone, or they would outdate a form somebody has open.
 
 package auth
@@ -264,6 +264,43 @@ func (s *Store) ChangeOwnEmail(ctx context.Context, user User, email string, pro
 		return deleteUserSessions(ctx, tx, user.ID, keepSession)
 	})
 	return oldEmail, err
+}
+
+// SetConfirmedEmail gives the account user, as loaded, an address that was proven with a link: it counts as confirmed right away, and
+// all sessions except keepSession end in the same transaction. Nothing changes if the account is not the one that was loaded any
+// more: ErrEmailChanged (it has another address), ErrLinkChanged (another Keycloak link, the address may belong there too),
+// ErrUserInactive (locked), ErrNotFound (gone). ErrEmailTaken if another account has the address.
+func (s *Store) SetConfirmedEmail(ctx context.Context, user User, email, keepSession string) error {
+	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		err := requireRow(tx.Exec(ctx, `
+			UPDATE users SET email = $2, email_confirmed_at = now(), requires_email_confirmation = false, updated_at = now()
+			WHERE id = $1 AND is_active AND email = $3 AND keycloak_subject IS NOT DISTINCT FROM NULLIF($4, '')`,
+			user.ID, email, user.Email, user.KeycloakSubject))
+		if errors.Is(err, ErrNotFound) {
+			return explainKeptEmail(ctx, tx, user)
+		}
+		if err != nil {
+			return err
+		}
+		return deleteUserSessions(ctx, tx, user.ID, keepSession)
+	})
+}
+
+// explainKeptEmail tells why SetConfirmedEmail found no row for user.
+func explainKeptEmail(ctx context.Context, db database.Querier, user User) error {
+	var hasSameEmail, isActive bool
+	err := db.QueryRow(ctx, `SELECT email = $2, is_active FROM users WHERE id = $1`, user.ID, user.Email).Scan(&hasSameEmail, &isActive)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return ErrNotFound
+	case err != nil:
+		return err
+	case !hasSameEmail:
+		return ErrEmailChanged
+	case !isActive:
+		return ErrUserInactive
+	}
+	return ErrLinkChanged
 }
 
 // MarkEmailConfirmed marks the address of the account as confirmed – but only if email is

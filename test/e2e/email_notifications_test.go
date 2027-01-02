@@ -46,7 +46,7 @@ func (s *suite) testEmailNotifications(t *testing.T) {
 			form.Set("is_enabled", "on")
 		}
 		if requiresConfirmation {
-			form.Set("requires_registration_confirmation", "on")
+			form.Set("requires_confirmed_addresses", "on")
 		}
 		return form
 	}
@@ -262,6 +262,38 @@ func (s *suite) testEmailNotifications(t *testing.T) {
 		messagesPage := admin.get(t, "/admin/settings/mail/messages").Body
 		return has(messagesPage, "Platzwahl geöffnet") + "|" + has(messagesPage, "Platz geändert") + "|" + has(messagesPage, "Nahe am Eingang")
 	}())
+
+	// ---------- Platzwahl bei einem Event ohne Eintritt, danach kostet es doch etwas ----------
+	// Niemand hat bezahlt. Mail bekommen trotzdem alle Angemeldeten ohne Platz
+	freeForm := func(hasEntryFee, entryFee string) url.Values {
+		return formValues("name", "EnbFreiLAN", "starts_at", "2030-08-10T18:00", "ends_at", "2030-08-12T14:00", "max_participants", "50",
+			"min_age", "0", "max_tournament_tokens", "20", "location_id", seatLocationID, "seating_plan_id", seatPlanID,
+			"seat_reservation_opens_at", "2020-01-01T10:00", "has_entry_fee", hasEntryFee, "entry_fee", entryFee)
+	}
+	orga.postHTMX(t, "/management/events", freeForm("0", ""))
+	freeEventID := s.queryText(t, "SELECT id FROM events WHERE name='EnbFreiLAN'")
+	requireID(t, "EnbFreiLAN", freeEventID)
+	freeSeatRows := func(kind, userID string) string {
+		return s.queryText(t, `SELECT string_agg(CASE WHEN sent_at IS NOT NULL THEN 'sent' WHEN dropped_reason<>'' THEN dropped_reason ELSE 'waiting' END, ',' ORDER BY id)
+			FROM notification_messages WHERE channel='email' AND kind=$1 AND recipient_user_id=$2 AND event_id=$3`, kind, userID, freeEventID)
+	}
+	for _, member := range []account{player, opponent} {
+		member.client.postHTMX(t, "/events/"+freeEventID+"/attendance", nil)
+	}
+	opponent.client.postHTMX(t, "/events/"+freeEventID+"/seat", formValues("seat", "A-02"))
+	run()
+	freeSeatLink := "/events/" + freeEventID + "#event-seats"
+	s.check(t, "Freies Event, Platzwahl geöffnet: Mail an Angemeldete ohne Platz, nicht an den mit Platz", "sent|", freeSeatRows("event_seat_selection_opened", player.userID)+"|"+
+		freeSeatRows("event_seat_selection_opened", opponent.userID))
+	checkMail("Freies Event: Platzwahl geöffnet", lastMail(player.email), "Platzwahl ge", "jetzt die Platzwahl", freeSeatLink)
+	playerMailCount := mailCount(player.email)
+	s.check(t, "Eintritt eingeführt: gespeichert", "/management/events/"+freeEventID, orga.saveEvent(t, freeEventID, freeForm("1", "25")).header("HX-Redirect"))
+	run()
+	s.check(t, "… Mail nur an die Person, die ihren Platz verliert", "|sent|0", freeSeatRows("event_seat_changed", player.userID)+"|"+
+		freeSeatRows("event_seat_changed", opponent.userID)+"|"+strconv.Itoa(mailCount(player.email)-playerMailCount))
+	checkMail("Eintritt eingeführt: Platz freigegeben", lastMail(opponent.email), "Platz freigegeben", "deinen Platz beim Event", freeSeatLink)
+	s.check(t, "… mit dem Grund", "1", has(lastMail(opponent.email).Text(), "Grund: Das Event kostet jetzt Eintritt. Einen Platz gibt es mit dem Status „bezahlt“."))
+	s.exec(t, "DELETE FROM events WHERE id=$1", freeEventID)
 
 	// ---------- Turniere: Standard aus, eingeschaltet kommt Start und nächstes Spiel ----------
 	setPreferences(player, "is_enabled_tournaments_email", "is_enabled_support_email", "is_enabled_events_email")

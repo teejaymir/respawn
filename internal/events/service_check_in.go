@@ -67,7 +67,7 @@ func (s *Service) LoadDeskEvent(ctx context.Context, eventID int64) (Event, erro
 // CountCheckIns counts who is in and who is expected at the event. Without an entry fee everybody registered is
 // expected, otherwise only who has paid and the orga.
 func (s *Service) CountCheckIns(ctx context.Context, event Event) (CheckInCounts, error) {
-	return s.store.CountCheckIns(ctx, event.ID, event.EntryFeeCents == 0)
+	return s.store.CountCheckIns(ctx, event.ID, event.IsFree())
 }
 
 // ---------- The list ----------
@@ -195,7 +195,7 @@ func (s *Service) CheckIn(ctx context.Context, actor *auth.CurrentUser, eventID,
 	if err != nil {
 		return CheckInResult{}, err
 	}
-	earlierCheckInAt, err := s.store.CheckIn(ctx, person.Event.ID, userID, actor.ID, person.Event.EntryFeeCents == 0)
+	earlierCheckInAt, err := s.store.CheckIn(ctx, person.Event.ID, userID, actor.ID, person.Event.IsFree())
 	if err != nil {
 		return CheckInResult{}, err
 	}

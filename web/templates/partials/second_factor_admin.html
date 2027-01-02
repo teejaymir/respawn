@@ -1,0 +1,75 @@
+{{/* Fragments of Admin → Zwei-Faktor-Anmeldung (pages/admin_second_factor.html, package internal/secondfactor): the two switches and how many have a code. */}}
+
+{{/* ---------- Switches ---------- */}}
+
+{{/* The form with the two switches (secondfactor.requirementPageData). Disabled for whoever has no second factor in this session: the server refuses the save
+   with 403. */}}
+{{define "second_factor_requirement_form"}}
+<form id="second-factor-requirement" class="card form" action="/admin/settings/second-factor" method="post" autocomplete="off"
+      hx-post="/admin/settings/second-factor" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+  {{template "form_version" .FormVersion}}
+  <h2 class="form__title">Pflicht</h2>
+  {{with .Error}}<p class="alert alert--error" role="alert">{{.}}</p>{{end}}
+  {{if .IsImpersonating}}
+  <p class="alert alert--info">Während einer Übernahme kannst du das nicht ändern. Beende sie zuerst.</p>
+  {{else if not .CanSave}}
+  <p class="alert alert--info">Ändern kannst du das erst mit einem eigenen zweiten Faktor. Sonst sperrst du dich womöglich selbst aus, und wer dein Passwort kennt, könnte die
+    Pflicht abschalten. <a href="/account/second-factor">Richte zuerst deinen Code ein</a>. Hast du schon einen, melde dich ab und mit Code wieder an.</p>
+  {{end}}
+  <div class="alert alert--warning">
+    <p>Lass zuerst alle ihren Code einrichten und schalte die Pflicht danach ein. Wer dann noch keinen hat, bleibt angemeldet, kommt in den Bereich aber erst nach dem Einrichten wieder
+      hinein. Was die Person dort gerade in ein Formular tippt, ist verloren.</p>
+  </div>
+  <fieldset class="form__section"{{if not .CanSave}} disabled{{end}}>
+    <legend>Zweiten Faktor verlangen</legend>
+    <label class="checkbox">
+      <input type="checkbox" name="is_required_for_admin"{{if .IsRequiredForAdmin}} checked{{end}}>
+      <span>Für den Admin-Bereich</span>
+    </label>
+    <label class="checkbox">
+      <input type="checkbox" name="is_required_for_management" aria-describedby="is-required-for-management-hint"{{if .IsRequiredForManagement}} checked{{end}}>
+      <span>Für die Verwaltung</span>
+    </label>
+    <p class="field__hint" id="is-required-for-management-hint">Dort liegt auch die Check-in-Kasse: Wer nur an der Kasse hilft, braucht dann ebenfalls einen Code. Schalte das nicht während einer LAN ein.</p>
+  </fieldset>
+  {{if .CanSave}}<div class="form__actions"><button class="btn btn--primary" type="submit">Speichern</button></div>{{end}}
+</form>
+{{end}}
+
+{{/* ---------- Accounts ---------- */}}
+
+{{/* How many have a code (secondfactor.accountReport): one line per area, and what to do about the uncertain ones. No names: those are on the page of each
+   account. The wrapper keeps its id because the page loads it separately.
+   Checking Keycloak comes before logging in again: whoever has codes on both sides gets in nowhere if Keycloak does not name its own. */}}
+{{define "second_factor_accounts"}}
+<div id="second-factor-accounts" class="stack">
+  <ul>
+    {{range .Summaries}}<li>{{template "second_factor_area_summary" .}}</li>
+    {{end}}
+  </ul>
+  {{if .IsTruncated}}<p class="alert alert--warning">Es gibt {{.TotalCount}} Konten mit Zugang. Gezählt sind nur die ersten {{.CountedCount}}.</p>{{end}}
+  {{if .HasUnproven}}
+  <p><strong>Unsicher, weil ein Code noch nicht gezählt hat:</strong> Er liegt in der gemeinsamen Anmeldung (Keycloak). Entweder nennt sie ihn Respawn nicht, oder die Person hat sich seitdem nicht
+    damit angemeldet. Lass zuerst die Proben machen, die im Wiki unter „Keycloak“ stehen. Erst wenn sie klappen, melden sich alle, die dort einen Code haben, ab und mit ihm wieder an. Sonst kommt womöglich nicht
+    mehr in sein Konto, wer auch in Respawn einen hat.</p>
+  {{end}}
+  {{if .HasUnknown}}
+  <p><strong>Unsicher, weil Keycloak keine Auskunft gab:</strong> Respawn weiß nicht, ob dort ein Code eingerichtet ist. Lade die Seite später noch einmal. Bleibt es dabei, steht der Grund im Log der App.</p>
+  {{end}}
+</div>
+{{end}}
+
+{{/* One line per area (secondfactor.areaSummary), counting accounts that are not locked. */}}
+{{define "second_factor_area_summary"}}
+<strong>{{if eq .Area "admin"}}Admin-Bereich{{else}}Verwaltung{{end}}:</strong>
+{{if .WithoutCodeCount}}
+  {{- .WithoutCodeCount}} von {{.AccountCount}} {{if eq .AccountCount 1}}Konto{{else}}Konten{{end}}
+  {{- if .IsRequired}} {{if eq .WithoutCodeCount 1}}kommt{{else}}kommen{{end}} gerade nicht hinein.
+  {{- else}} {{if eq .WithoutCodeCount 1}}käme{{else}}kämen{{end}} nach dem Einschalten nicht mehr hinein.{{end}}
+  {{- if .UncertainCount}} Bei {{if eq .UncertainCount 1}}einem{{else}}{{.UncertainCount}}{{end}} weiteren ist es unsicher.{{end}}
+{{- else if .UncertainCount}}
+  {{- if eq .AccountCount 1}}Bei dem einen Konto ist es unsicher.{{else}}Bei {{.UncertainCount}} von {{.AccountCount}} Konten ist unsicher, ob {{if eq .UncertainCount 1}}es {{if .IsRequired}}hineinkommt{{else}}nach dem Einschalten noch hineinkäme{{end}}{{else}}sie {{if .IsRequired}}hineinkommen{{else}}nach dem Einschalten noch hineinkämen{{end}}{{end}}.{{end}}
+{{- else}}
+  {{- if eq .AccountCount 1}}Das eine Konto hat einen Code.{{else}}Alle {{.AccountCount}} Konten haben einen Code.{{end}}
+{{- end}}
+{{end}}

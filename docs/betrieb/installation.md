@@ -49,11 +49,15 @@ Datenbank-Migrationen stecken im Programm selbst – es gibt keine weiteren Date
   Ubuntu oder Fedora.
 - **Ressourcen:** mindestens 1 CPU-Kern und 1 GB RAM, besser 2 GB (große Fotos werden beim Hochladen
   verkleinert, das braucht kurz Speicher). Festplatte: rund 1 GB für Images und Datenbank, dazu Platz
-  für die Bilder – jedes Bild wird in drei Größen gespeichert.
+  für die Bilder – jedes Bild wird in drei Größen gespeichert. Das [Log](fehlersuche.md#wie-groß-das-log-wird) belegt mit Podman meist höchstens 10 % der Platte, ein Befehl
+  dort zeigt, ob das für dich gilt. Mit Docker schaltest du die Grenze selbst ein ([Schritt 3](#installation-mit-docker)).
+- **Anmeldungen zugleich:** Ein Passwort zu prüfen kostet absichtlich viel Rechenzeit. Ein CPU-Kern schafft etwa 4 Anmeldungen je Sekunde, also rund 60 in 15 Sekunden. So lange wartet jemand höchstens, danach bittet Respawn, es noch einmal zu
+  versuchen. Für einen Einlass mit mehreren hundert Leuten sind 4 Kerne besser: Mit eingeschaltetem Keycloak sperrt Respawn eine E-Mail-Adresse nach 15 solchen Antworten in 10 Minuten, und das erreicht jemand, der es ohne Pause versucht, sobald der Ansturm fast vier Minuten dauert (rund 900 Leute je Kern; Version `0.7.1` sperrt dabei nicht). Wer schon angemeldet ist, arbeitet normal weiter, nur Passwort und E-Mail-Adresse ändern wartet mit. Schickt jemand absichtlich sehr viele Anmeldungen ab, bekommt jeder Anschluss reihum gleich viel, eine ganze Halle hinter
+  einer Adresse dann also nur so viel wie dieser eine ([was dann hilft](fehlersuche.md#gerade-melden-sich-sehr-viele-personen-gleichzeitig-an)).
 - **Container-Laufzeit**, eine von beiden:
   - **Podman 5** mit **podman-compose** (damit funktioniert der Befehl `podman compose`; getestet mit
     Podman 5.4 und podman-compose 1.3 – ältere Versionen können gehen, sind aber nicht geprüft), oder
-  - **Docker** mit **Compose v2** (Befehl `docker compose`, nicht das alte `docker-compose`).
+  - **Docker** mit **Compose v2** oder neuer (Befehl `docker compose`, nicht das alte `docker-compose`).
 - **Internet beim ersten Start:** Die beiden Beispiel-Dateien kommen von GitHub, die Images von Docker Hub. Beides ist
   öffentlich, eine Anmeldung ist nicht nötig. Für den Betrieb vor
   Ort ohne Internet siehe [LAN-Betrieb](lan-betrieb.md).
@@ -68,18 +72,18 @@ Das Image `docker.io/teejaymir/respawn` entsteht automatisch mit jedem Release u
 
 | Tag | Inhalt | Geeignet für |
 |---|---|---|
-| `latest` | neuestes Release – dasselbe Image wie die höchste Version `X.Y.Z` | Server, die immer das Neueste zeigen sollen |
-| `X.Y.Z`, z. B. `0.7.0` | eine bestimmte Version (Versions-Tag `vX.Y.Z`, ohne `v`) | Lanpartys |
+| `X.Y.Z`, z. B. `0.8.0` | eine bestimmte Version (Versions-Tag `vX.Y.Z`, ohne `v`) | **alle, besonders Lanpartys** |
+| `latest` | neuestes Release – dasselbe Image wie die höchste Version `X.Y.Z` | Testserver, die immer das Neueste zeigen sollen |
 
-Den Tag trägst du in `.env` ein:
+Der Tag steht in `.env`. Die Vorlage nennt schon die Version, mit der sie erschienen ist (nur die Vorlagen bis `v0.7.1` nennen `latest`):
 
 ```sh
-RESPAWN_VERSION=latest
+RESPAWN_VERSION=0.8.0
 ```
 
-Mit `latest` holt jedes `podman compose pull` unbemerkt die neueste Version; mit einer festen Version
-wechselst du nur, wenn du eine neue einträgst. Welche Versionen es gibt und was sich jeweils geändert
-hat, steht in [CHANGELOG.md](../../CHANGELOG.md).
+Mit einer festen Version wechselst du nur, wenn du eine neue einträgst. Mit `latest` holt jedes `podman compose pull` unbemerkt die neueste,
+auch wenn sie vorher etwas von dir verlangt. **Sicherheitslücken werden nur in neuen Versionen behoben.** Sieh deshalb regelmäßig nach, ob es eine gibt:
+[so erfährst du davon](backup-und-updates.md#von-neuen-versionen-erfahren). Was sich jeweils geändert hat, steht in [CHANGELOG.md](../../CHANGELOG.md).
 
 > Die erste Version auf Docker Hub ist `0.7.0`. Ältere Versionen wurden nicht veröffentlicht. Einen Tag für den
 > Entwicklungsstand (`develop`) gibt es nur in einer eigenen Registry, nicht auf Docker Hub.
@@ -140,7 +144,7 @@ curl -fL -o compose.yaml https://raw.githubusercontent.com/teejaymir/respawn/mai
 curl -fL -o .env https://raw.githubusercontent.com/teejaymir/respawn/main/deploy/.env.example
 ```
 
-`main` ist immer das neueste Release. Für eine bestimmte Version steht dort stattdessen ihr Tag, z. B. `v0.7.1`. Mit der Vorlage von
+`main` ist immer das neueste Release. Für eine bestimmte Version steht dort stattdessen ihr Tag, z. B. `v0.8.0`. Mit der Vorlage von
 `v0.7.0` startet die App unter podman-compose 1.3 nicht, siehe
 [Fehlersuche](fehlersuche.md#platzhalter-statt-einstellung).
 
@@ -152,7 +156,7 @@ Erzeuge ein zufälliges Datenbank-Passwort:
 openssl rand -hex 24
 ```
 
-Öffne `.env` mit einem Editor (z. B. `nano .env`) und trage es bei `POSTGRES_PASSWORD` ein:
+Öffne `.env` mit einem Editor (z. B. `nano .env`) und trage es bei `POSTGRES_PASSWORD` ein. Ohne eigenes Passwort startet Compose nicht:
 
 ```sh
 POSTGRES_PASSWORD=<dein-zufaelliges-passwort>
@@ -163,7 +167,7 @@ POSTGRES_PASSWORD=<dein-zufaelliges-passwort>
 > Adresse; URL-kodieren (`%2F`) hilft nicht, weil die Datenbank das Passwort dann wörtlich mit `%2F`
 > bekäme und die Anmeldung scheitert. `openssl rand -hex 24` liefert ein passendes Passwort.
 
-Bei `RESPAWN_VERSION` wählst du die Version (siehe [Welches Image?](#welches-image)). Die übrigen
+Bei `RESPAWN_VERSION` steht schon die Version (siehe [Welches Image?](#welches-image)). Sie und die übrigen
 Werte kannst du zunächst lassen. Was jede Einstellung bewirkt, steht unter
 [Konfiguration](konfiguration.md).
 
@@ -194,9 +198,11 @@ podman compose logs app
 ```
 level=INFO msg="migration applied" version=0001_accounts
 …
-level=WARN msg="no users yet – initial setup at /setup"
+level=WARN msg="no users yet – initial setup at /setup" setup_code=K7QF-M2XH-6RTB-4WNC
 level=INFO msg="server started" addr=:8080 env=production
 ```
+
+Den Wert hinter `setup_code=` brauchst du gleich: Es ist der Einrichtungscode für den ersten Administrator.
 
 Getestet mit Podman 5.4 und podman-compose 1.3: Holen des Images von Docker Hub und Start der Beispiel-Dateien.
 
@@ -204,8 +210,8 @@ Weiter mit der [Ersteinrichtung](#ersteinrichtung-der-erste-administrator).
 
 ## Installation mit Docker
 
-Die Schritte entsprechen denen für Podman; nur der Befehl heißt `docker compose`. Mit Docker ist die
-Anleitung nicht getestet.
+Die Schritte entsprechen denen für Podman; nur der Befehl heißt `docker compose`, und Schritt 3 kommt dazu. Getestet mit
+Docker 29 und Compose 5 sind die Schritte 3 bis 5, nicht das Installieren von Docker und nicht die übrigen Seiten des Wikis.
 
 **1. Docker installieren** – am besten nach der offiziellen Anleitung für deine Distribution
 (<https://docs.docker.com/engine/install/>). Dabei wird auch das Compose-Plugin installiert. Prüfen:
@@ -220,19 +226,33 @@ anmelden – oder die folgenden Befehle mit `sudo` ausführen.
 
 **2. Ordner anlegen und `.env` anpassen** – genau wie oben in den Podman-Schritten 2 und 3.
 
-**3. Starten**
+**3. Log begrenzen** – Docker lässt das Log sonst wachsen, bis die Festplatte voll ist. In `compose.yaml` stehen bei `app` und bei `db`
+je zwei vorbereitete Zeilen. Entferne überall nur das `#`, dann sieht es beide Male so aus:
+
+```yaml
+    logging:
+      driver: local
+```
+
+`docker compose config -q` gibt nichts aus, wenn die Einrückung stimmt. Fehlen die Zeilen (Beispiel-Datei bis Version `0.7.1`), füge sie unter beiden
+`restart: always` ein.
+
+**4. Starten**
 
 ```sh
 docker compose up -d
 ```
 
-**4. Prüfen**
+**5. Prüfen**
 
 ```sh
 docker compose ps
 curl http://localhost:8080/healthz
 docker compose logs app
+docker inspect respawn-app-1 respawn-db-1 --format '{{.Name}} {{.HostConfig.LogConfig.Type}}'
 ```
+
+Der letzte Befehl zeigt für beide Container `local`.
 
 In allen weiteren Seiten des Wikis steht `podman compose`; mit Docker ersetzt du es durch
 `docker compose`. Die Volumes heißen bei beiden gleich (`respawn_db-data`, `respawn_media-data`), die
@@ -240,23 +260,35 @@ Container bei Docker `respawn-app-1` statt `respawn_app_1`.
 
 ## Ersteinrichtung: der erste Administrator
 
-Solange es noch kein Konto gibt, führt jede Anmeldung zur Seite **`/setup`**.
+Solange es noch kein Konto gibt, führt jede Anmeldung zur Seite **`/setup`**. Dort legt nur jemand den Administrator an, der das
+Log der App lesen kann: Die Seite verlangt den Einrichtungscode, den Respawn beim Start ins Log schreibt.
 
-1. Im Browser `http://<dein-hostname>:8080/` öffnen und auf **Anmelden** klicken – oder direkt
+1. Den Einrichtungscode aus dem Log holen:
+
+   ```sh
+   podman compose logs app | grep setup_code
+   ```
+
+   Jeder Start erzeugt einen neuen Code. Zeigt der Befehl mehrere Zeilen, gilt die letzte. Direkt nach dem Start dauert es ein paar
+   Sekunden, bis er erscheint. Bis Version `0.7.1` gibt es noch keinen Code. Fehlt er sonst, siehe
+   [Einrichtungscode fehlt oder stimmt nicht](fehlersuche.md#einrichtungscode-fehlt-oder-stimmt-nicht).
+2. Im Browser `http://<dein-hostname>:8080/` öffnen und auf **Anmelden** klicken – oder direkt
    `http://<dein-hostname>:8080/setup` aufrufen.
-2. Die Seite **Administrator anlegen** zeigt das Formular. Ausfüllen:
-   **Nickname**, **Vorname**, **Nachname**, **Straße und Hausnummer**, **PLZ**, **Ort**,
+3. Die Seite **Administrator anlegen** zeigt das Formular. Ausfüllen: **Einrichtungscode** (Groß- und Kleinschreibung,
+   Leerzeichen und Bindestriche sind egal), **Nickname**, **Vorname**, **Nachname**, **Straße und Hausnummer**, **PLZ**, **Ort**,
    **Geburtsdatum**, optional **Clan**, dazu **E-Mail**, **E-Mail wiederholen**, **Passwort**
    (mindestens 8 Zeichen) und **Passwort wiederholen**.
-3. **Einrichtung abschließen** klicken. Du bist angemeldet und landest im Admin-Bereich. Dein Konto hat
+4. **Einrichtung abschließen** klicken. Du bist angemeldet und landest im Admin-Bereich. Dein Konto hat
    die Rolle **Administrator** und damit alle Rechte.
 
 Danach ist `/setup` gesperrt und leitet zur Anmeldung weiter. Angemeldet wird immer mit
 E-Mail-Adresse und Passwort.
 
-> **Sofort erledigen:** Bis zur Ersteinrichtung kann jeder, der die Seite erreicht, den Administrator
-> anlegen. Bei einem Server, der aus dem Internet erreichbar ist, die Einrichtung direkt nach dem Start
-> abschließen – oder den Port erst danach in der Firewall öffnen.
+> **Vor der Einrichtung das Log nicht weitergeben:** Wer den Code kennt und die Seite erreicht, kann den Administrator anlegen.
+> Das Log deshalb nicht öffentlich posten, auch nicht in einem Issue. Landet es in einer zentralen Sammlung, sehen den Code alle, die dort
+> lesen dürfen. Sobald es ein Konto gibt, ist der Code wertlos. Ist er vorher bekannt geworden: `podman compose restart app` erzeugt einen neuen.
+
+Läuft die App in mehreren Instanzen, hat jede ihren eigenen Code. Für die Ersteinrichtung nur eine starten.
 
 **Danach als Erstes:** Unter **Admin → Darstellung** die **Öffentliche Adresse** eintragen – so, wie
 Teilnehmer Respawn im Browser öffnen (z. B. `https://lan.example.org`). Ohne sie fehlen die Links in Mails
@@ -285,8 +317,9 @@ podman compose up -d --force-recreate
 Die Seite `/register` gibt dann „Diese Seite gibt es nicht“ (404) zurück, und der Menüpunkt
 **Registrieren** verschwindet.
 
-Ob neue Konten ihre E-Mail-Adresse bestätigen müssen, bevor sie sich anmelden können, stellt ein
-Administrator unter Admin → E-Mail ein (siehe [E-Mail](../orga/e-mail.md#registrierung-mit-bestätigung)).
+Ob E-Mail-Adressen bestätigt werden müssen, bevor man sich mit ihnen anmelden kann, stellt ein
+Administrator unter Admin → E-Mail ein. Für eine Installation, die aus dem Internet erreichbar ist, ist das empfohlen (siehe
+[E-Mail](../orga/e-mail.md#bestätigte-e-mail-adressen)).
 
 ## Ports und Firewall
 

@@ -44,7 +44,10 @@
 {{/* ---------- Link to the source code (Admin → AGPL) ---------- */}}
 
 {{define "site.source_admin_title"}}AGPL{{end}}
-{{define "site.source_label_default"}}Quellcode{{end}}
+{{/* The name as long as no other is set: the first one for the published source of Respawn, the second one for any
+   other address. */}}
+{{define "site.source_label_default"}}GitHub{{end}}
+{{define "site.source_label_other_address"}}Quellcode{{end}}
 {{define "site.source_label_too_long"}}Der Name darf höchstens {{.}} Zeichen lang sein.{{end}}
 {{define "site.source_url_too_long"}}Die Adresse darf höchstens {{.}} Zeichen lang sein.{{end}}
 {{define "site.source_url_with_credentials"}}Bitte eine Adresse ohne Anmeldedaten (name:passwort@) angeben, sie steht für alle sichtbar in der Fußzeile.{{end}}

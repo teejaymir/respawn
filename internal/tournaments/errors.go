@@ -70,7 +70,7 @@ var ErrAlreadyStarted = errors.New("tournament already started")
 // ErrDrawNotAvailable: highscore tournaments have no pairings, so there is nothing to draw.
 var ErrDrawNotAvailable = errors.New("no draw in this format")
 
-// ErrNotEligible: the user may not take part (not paid, or organizer without permission).
+// ErrNotEligible: the user may not take part (attendance.Rules, or the account is blocked).
 var ErrNotEligible = errors.New("not eligible to take part")
 
 // ErrRegistrationClosed: the tournament has started or the start time has been reached.

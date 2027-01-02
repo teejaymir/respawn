@@ -16,11 +16,12 @@ fertige Image auf [Docker Hub](https://hub.docker.com/r/teejaymir/respawn).
 
 - **Nutzerkonten** mit persönlichen Angaben (Nickname, Name, Anschrift, Geburtsdatum, Clan), **Rollen &
   Rechten**, LAN-Card (RFID für den Check-in) und „Nutzer übernehmen“ für die Orga
+- **Zwei-Faktor-Anmeldung** für Konten mit Zugang zu Admin oder Verwaltung, je Bereich als Pflicht einstellbar; Codes aus Keycloak zählen auch
 - **Events** mit Zeitraum, Teilnehmerlimit, Mindestalter, Anmeldebeginn und Eintritt; An-/Abmelden, Status
   angemeldet/bezahlt/Orga, Teilnehmerliste im Admin
 - **Locations** mit Adresse und Sitzplänen, gezeichnet im **Sitzplan-Editor** (Wände, Tische, Plätze,
   Platzgruppen mit Nummern wie `A-01`)
-- **Platzwahl** je Event: Bezahlte wählen ihren Platz im Sitzplan selbst, ab einem einstellbaren Zeitpunkt
+- **Platzwahl** je Event: Bezahlte (bei freiem Eintritt alle Angemeldeten) wählen ihren Platz im Sitzplan selbst, ab einem einstellbaren Zeitpunkt
   und optional bis zu einem Ende; Freigabe beim Abmelden und bei Erstattung; Platzvergabe der Orga mit
   Zuweisen, Umsetzen und gesperrten Plätzen
 - **Teamplanung** je Event: Anwesenheitsraster und Schichtplan für das Orga-Team
@@ -45,11 +46,31 @@ fertige Image auf [Docker Hub](https://hub.docker.com/r/teejaymir/respawn).
   Admin → PayPal; keine Webhooks, Respawn muss nicht aus dem Internet erreichbar sein
 - **E-Mail** (optional): Mailserver unter Admin → E-Mail mit Testmail; Benachrichtigungen zu Turnieren,
   Support-Tickets, neuen Tickets fürs Team, Event-Anmeldungen, Zahlungen und Platzwahl, je Thema und Kanal unter Mein Konto
-  einstellbar; Bestätigung der Adresse (Double-Opt-in, auf Wunsch Pflicht bei der Registrierung); ein
+  einstellbar; Bestätigung der Adresse (Double-Opt-in, auf Wunsch Pflicht bei Registrierung und Adressänderung); ein
   gemeinsamer Benachrichtigungs-Kern für Discord, E-Mail und Push
 - **Web-Push** (optional): dieselben persönlichen Benachrichtigungen als Mitteilung auf dem Handy oder im Browser,
   auch bei geschlossener Seite; Einrichtung unter Admin → Web-Push, jedes Mitglied schaltet seine Geräte unter Mein
   Konto frei; braucht HTTPS und Internet; ohne zusätzliche Abhängigkeit (nur Standardbibliothek)
+
+## Screenshots
+
+Die Bilder zeigen Beispieldaten im eingebauten Aussehen. Mehr davon steht im [Wiki](docs/README.md).
+
+| [Startseite mit Events und News](docs/teilnehmer/events.md) | [Platzwahl im Sitzplan](docs/teilnehmer/events.md#platz-wählen) |
+|---|---|
+| ![Startseite mit Events, eigenem Platz und News](docs/bilder/startseite.png) | ![Sitzplan mit eigenem Platz, freien, belegten und gesperrten Plätzen](docs/bilder/event-platzwahl.png) |
+
+| [Turnierbaum](docs/teilnehmer/turniere.md) | [Check-in-Kasse](docs/orga/check-in.md) |
+|---|---|
+| ![Laufendes Turnier mit Turnierbaum und Ergebnismeldung](docs/bilder/turnier-single-elimination.png) | ![Check-in-Kasse mit Suchfeld und Liste der Angemeldeten](docs/bilder/check-in-kasse.png) |
+
+| [Sitzplan-Editor](docs/orga/locations.md#der-sitzplan-editor) | [Helles Farbschema](docs/teilnehmer/konto.md#farbschema) |
+|---|---|
+| ![Sitzplan-Editor mit Werkzeugleiste und Raster](docs/bilder/admin-sitzplan-editor.png) | ![Startseite im hellen Farbschema](docs/bilder/startseite-hell.png) |
+
+| Startseite auf dem Smartphone | Turnierbaum auf dem Smartphone |
+|---|---|
+| ![Startseite auf dem Smartphone](docs/bilder/smartphone-startseite.png) | ![Turnierbaum mit Ergebnismeldung auf dem Smartphone](docs/bilder/smartphone-turnierbaum.png) |
 
 ## Schnellstart Entwicklung
 
@@ -62,6 +83,8 @@ make dev            # alles im Container mit Hot-Reload → http://localhost:808
 make db             # nur PostgreSQL im Container
 make run            # App direkt mit go run → http://localhost:8080
 ```
+
+Beides ist nur auf dem eigenen Rechner erreichbar, weil die Passwörter öffentlich sind. Fürs Handy: `make dev DEV_ADDRESS=0.0.0.0`.
 
 Das Dev-System legt Testkonten an (`admin@respawn.test`, `orga01@…`, `teilnehmer01@respawn.test` …,
 Passwort `respawn123`) und Beispieldaten. `make dev-down` stoppt, `make dev-reset` löscht zusätzlich alle
@@ -77,12 +100,13 @@ wird nichts gebaut und kein Klon gebraucht, zwei Dateien genügen:
 mkdir respawn && cd respawn
 curl -fL -o compose.yaml https://raw.githubusercontent.com/teejaymir/respawn/main/deploy/compose.example.yaml
 curl -fL -o .env https://raw.githubusercontent.com/teejaymir/respawn/main/deploy/.env.example
-nano .env                       # POSTGRES_PASSWORD setzen, RESPAWN_VERSION wählen
+nano .env                       # POSTGRES_PASSWORD setzen
 podman compose up -d
 ```
 
-Danach unter `/setup` sofort das erste Administrator-Konto anlegen. Updates mit Podman:
-`podman compose pull` und `podman compose up -d --force-recreate` – vorher ein Backup, siehe
+Danach unter `/setup` das erste Administrator-Konto anlegen. Den Einrichtungscode dafür zeigt nach ein paar Sekunden
+`podman compose logs app | grep setup_code`. Updates mit Podman:
+die neue Version in `.env` bei `RESPAWN_VERSION` eintragen, dann `podman compose pull` und, wenn dort kein `Error` steht, `podman compose up -d --force-recreate` – vorher ein Backup, siehe
 [Backup und Updates](docs/betrieb/backup-und-updates.md). Schritt für Schritt (auch mit Docker):
 [Installation](docs/betrieb/installation.md).
 
@@ -138,6 +162,7 @@ anderer Bibliotheken und landen nicht im Programm.
 | [golang.org/x/oauth2](https://pkg.go.dev/golang.org/x/oauth2) | v0.38.0 | Token-Endpunkt von Keycloak: Direct Grant und Service-Account | BSD-3-Clause |
 | [github.com/coder/websocket](https://github.com/coder/websocket) | v1.8.15 | Websocket-Verbindung zum Discord-Gateway (Bot online, Ereignisse) | ISC |
 | [golang.org/x/text](https://pkg.go.dev/golang.org/x/text) | v0.44.0 | Akzente aus Artikel-Adressen entfernen (é → e); außerdem von pgx genutzt | BSD-3-Clause |
+| [rsc.io/qr](https://pkg.go.dev/rsc.io/qr) | v0.2.0 | QR-Code beim Einrichten der Zwei-Faktor-Anmeldung | BSD-3-Clause |
 
 Alles Weitere stammt aus der Go-Standardbibliothek (u. a. `net/http` inkl.
 `CrossOriginProtection` ab Go 1.25, `html/template`, `log/slog`, `image/jpeg|png|gif`).
@@ -162,13 +187,16 @@ kein Code.
 
 | Image | Wofür | Wo | Lizenz |
 |---|---|---|---|
-| `docker.io/library/golang:1.27-alpine` | Bauen des Binaries, Dev-Container | Dockerfile (`base`, `dev`, `build`) | BSD-3-Clause (Go) |
-| `gcr.io/distroless/static-debian12:nonroot` | Laufzeit-Basis der App (ohne Shell, als `nonroot`); fertig gebaut als `docker.io/teejaymir/respawn` auf Docker Hub | Dockerfile (`prod`), `deploy/compose.example.yaml` | Apache-2.0 |
+| `docker.io/library/golang:1.27-alpine`, auf einen Digest festgelegt | Bauen des Binaries, Dev-Container | Dockerfile (`base`, `dev`, `build`) | BSD-3-Clause (Go) |
+| `gcr.io/distroless/static-debian12:nonroot`, auf einen Digest festgelegt | Laufzeit-Basis der App (ohne Shell, als `nonroot`); fertig gebaut als `docker.io/teejaymir/respawn` auf Docker Hub | Dockerfile (`prod`), `deploy/compose.example.yaml` | Apache-2.0 |
 | `docker.io/library/postgres:18-alpine` | Datenbank | `deploy/compose.example.yaml`, `compose.dev.yaml` | PostgreSQL License |
 | `quay.io/keycloak/keycloak:26.8.1` | Identitätsanbieter (Keycloak), **nur Entwicklung** | `compose.dev.yaml` | Apache-2.0 |
 | `docker.io/axllent/mailpit:v1.33.0` | Fängt alle Mails der App ab (SMTP 1025 im Compose-Netz, Weboberfläche http://localhost:8025), **nur Entwicklung** | `compose.dev.yaml` | MIT |
 | `docker.io/library/adminer:latest` | Datenbank-Oberfläche, **nur Entwicklung** | `compose.dev.yaml` | Apache-2.0 / GPL-2.0 |
 | `docker.io/bunkerity/bunkerweb-all-in-one:1.6.20` | Test des BunkerWeb-Templates von Hand, **nur Entwicklung**; kein Teil von Respawn | [BunkerWeb](docs/betrieb/bunkerweb.md) | AGPL-3.0 |
+
+Die beiden Digests stehen im `Dockerfile`, `make pins` erneuert sie vor jedem Release
+([Feste Prüfsummen](docs/entwicklung/container-image.md#feste-prüfsummen)).
 
 ### Gitea Actions
 
@@ -178,7 +206,7 @@ kein Code.
 
 | Action | Version | Wofür | Lizenz |
 |---|---|---|---|
-| [actions/checkout](https://github.com/actions/checkout) | v4 | Quellcode in beiden Workflows holen | MIT |
+| [actions/checkout](https://github.com/actions/checkout) | v4.4.0, auf den Commit festgelegt | Quellcode in beiden Workflows holen | MIT |
 
 Das Image, in dem der Job läuft (Label `ubuntu-latest`), stellt der Runner – es ist kein Teil des
 Projekts.
@@ -204,7 +232,8 @@ Nicht Teil des ausgelieferten Programms.
 
 Auf [GitHub](https://github.com/teejaymir/respawn) erscheinen nur die Releases, je Version ein Commit. Entwickelt wird in einem
 privaten Repository; Pull Requests lassen sich auf GitHub deshalb nicht mergen. **Sicherheitslücken** bitte nicht
-öffentlich melden, sondern über die private Meldefunktion auf GitHub (**Security → Report a vulnerability**).
+öffentlich melden, sondern über die private Meldefunktion auf GitHub (**Security → Report a vulnerability**). Behoben werden sie nur in der
+neuesten Version. Mehr dazu: [SECURITY.md](SECURITY.md).
 
 ## Lizenz
 

@@ -32,6 +32,9 @@ Ausführlich: [Design](../../docs/entwicklung/design.md), [Templates](../../docs
 Seitenspezifische Daten als Struct in `PageData.Data`; Rechte-Flags im Handler vorberechnen.
 `PageData.User` ist `web.Viewer`; die Menüs kommen gefiltert als `.MainMenu`, `.AreaMenu` und `.SideMenu`.
 
+**Kündigt eine Seite eine Folge an oder meldet sie, hängt der Text am selben Wert, der die Folge auslöst.** Grund: In #291 stand „auf allen anderen Geräten abgemeldet“ da, obwohl der Link die
+Adresse nur bestätigt hatte.
+
 ## Design – nur über CSS
 
 - Templates liefern semantisches HTML mit Klassen (BEM-artig: `.news-card__title`, `.btn--primary`).

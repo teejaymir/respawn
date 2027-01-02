@@ -34,7 +34,7 @@ import (
 // main sets up logging and ends the program with exit code 1 if
 // run reports an error.
 func main() {
-	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	log := newLogger(os.Stdout)
 	if err := run(log); err != nil {
 		log.Error("server stopped", "err", err)
 		os.Exit(1)

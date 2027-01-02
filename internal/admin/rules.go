@@ -187,6 +187,18 @@ func checkEmailConfirmation(currentUser *auth.CurrentUser, target auth.User) err
 	return checkUserManagement(currentUser, target)
 }
 
+// checkSecondFactorRemoval checks whether the user may remove the one-time code of the account target. Not the own one: that asks for password and
+// code under "Mein Konto", and a stolen session must not get around it here.
+func checkSecondFactorRemoval(currentUser *auth.CurrentUser, target auth.User) error {
+	if err := checkNoImpersonation(currentUser); err != nil {
+		return err
+	}
+	if currentUser.ID == target.ID {
+		return forbidden(messages.Text("admin.user_second_factor_own"))
+	}
+	return checkUserManagement(currentUser, target)
+}
+
 // checkUserDeletion checks whether the user may delete the account target. The first administrator comes before
 // the rights, so that the reason is clear.
 func checkUserDeletion(currentUser *auth.CurrentUser, target auth.User) error {

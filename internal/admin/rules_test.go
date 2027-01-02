@@ -9,12 +9,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"respawn/internal/auth"
+	"respawn/internal/messages"
 )
 
 // ---------- Test accounts ----------
@@ -351,6 +353,31 @@ func TestReadRoleFormTeamProperties(t *testing.T) {
 		if input.IsTeam != testCase.wantTeam || input.IsDefault != testCase.wantDefault {
 			t.Errorf("%s: team %v, default %v, want %v, %v", testCase.description, input.IsTeam, input.IsDefault,
 				testCase.wantTeam, testCase.wantDefault)
+		}
+	}
+}
+
+// TestCheckSecondFactorRemoval checks who may remove the one-time code of whom: not the own one, not one of an account with more
+// permissions, and nobody during an impersonation.
+func TestCheckSecondFactorRemoval(t *testing.T) {
+	impersonator := newAccount(12, adminRole)
+	for _, testCase := range []struct {
+		name        string
+		currentUser *auth.CurrentUser
+		target      auth.User
+		want        error
+	}{
+		{"weaker account", newCurrentUser(10, orgaRole), newAccount(20, helperRole), nil},
+		{"same permissions", newCurrentUser(10, orgaRole), newAccount(21, orgaRole), nil},
+		{"more permissions", newCurrentUser(10, orgaRole), newAccount(22, leadRole), forbidden(messages.Text("admin.user_manage_forbidden"))},
+		{"without users.manage", newCurrentUser(11, helperRole), newAccount(20, helperRole), forbidden(messages.Text("admin.user_manage_forbidden"))},
+		{"own account", newCurrentUser(10, orgaRole), newAccount(10, orgaRole), forbidden(messages.Text("admin.user_second_factor_own"))},
+		{"own account of an administrator", newCurrentUser(12, adminRole), newAccount(12, adminRole), forbidden(messages.Text("admin.user_second_factor_own"))},
+		{"during an impersonation", auth.NewCurrentUser(newAccount(10, orgaRole), &impersonator, ""), newAccount(20, helperRole),
+			forbidden(messages.Text("admin.locked_during_impersonation"))},
+	} {
+		if err := checkSecondFactorRemoval(testCase.currentUser, testCase.target); !reflect.DeepEqual(err, testCase.want) {
+			t.Errorf("%s: %v, want %v", testCase.name, err, testCase.want)
 		}
 	}
 }

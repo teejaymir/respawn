@@ -23,7 +23,8 @@ Alle Bereiche sind so aufgebaut (Umbau #197, abgeschlossen im Dezember 2026), ne
 | `handler*.go`, `admin*.go`, `public*.go` | Formular lesen → Service aufrufen → Seite, Fragment oder Weiterleitung | einen Store als Feld halten; SQL; Nebenwirkungen auslösen |
 
 - **Das handelnde Konto kommt als Parameter** in den Service, nie aus dem Kontext: So steht in der Signatur, wer handelt,
-  und der Service lässt sich ohne HTTP testen.
+  und der Service lässt sich ohne HTTP testen. Einzige Ausnahme ist die Reihenfolge, in der Passwortprüfungen drankommen (`internal/auth/password_lines.go`): Sie liest Netz und Konto aus dem Kontext, weil rund zehn Funktionen
+  dazwischen sie sonst nur durchreichten. Sie entscheidet, wann jemand drankommt, nie, was jemand darf.
 - **Was zusammengehört, steht in einer Transaktion:** der Datensatz, seine Verwendung in der Mediathek und seine Version.
   Wird erst gespeichert und danach einzeln gemeldet, bleibt nach einem Fehler ein halber Stand zurück. Reihenfolge in der
   Transaktion: Datensatz, `revisions.RecordInTx`, zuletzt `media.SyncUsagesInTx` (Vorlage `internal/news/service.go`). Wartet schon das `UPDATE` auf
@@ -111,7 +112,7 @@ einen Hook, den `internal/app` verdrahtet. Mehr dazu: [Paketgrenzen](../../docs/
    Rechte), sonst `guard.Require(fn, perms...)`; „eines von mehreren“ mit `guard.RequireAny`, Einstellungen mit Folgen für alle
    mit `guard.RequireAdministrator` (siehe `security.md`).
 5. **Registrieren** in `internal/server/areas.go` beim passenden Thema; Menüpunkt (Hauptmenü, Admin, Verwaltung) in `internal/server/menus.go` mit
-   den Rechten der Route und dem Text in `messages/menu.tmpl` – der Renderer filtert die Menüs, die Templates geben nur
+   den Rechten der Route (dazu `IsForAdministrators`, wenn sie `RequireAdministrator` nutzt) und dem Text in `messages/menu.tmpl` – der Renderer filtert die Menüs, die Templates geben nur
    `.MainMenu`, `.AreaMenu`, `.SideMenu` aus; Fußleiste in `web/templates/layouts/base.html`.
 6. **Bilder**, die das Feature einbindet, in der Transaktion des Datensatzes an die Mediathek melden:
    `media.SyncUsagesInTx(ctx, tx, "<feature>", id, label, adminURL, media.IDsInMarkdown(body))`, bei höchstens einem Bild

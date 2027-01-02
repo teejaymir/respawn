@@ -149,8 +149,8 @@ func (s *Service) RemoveAttendee(ctx context.Context, eventID, userID int64) (At
 }
 
 // RefundAttendee refunds the newest completed PayPal share of a registration in full (payments.Service.Refund,
-// whose errors pass): the share becomes "refunded", a status "paid" goes back to "registered" – then the person
-// loses their seat and leaves the tournaments in the registration phase like after every status change.
+// whose errors pass): the share becomes "refunded", a status "paid" goes back to "registered" – then, unless the event
+// is free, the person loses their seat and leaves the tournaments in the registration phase like after every status change.
 func (s *Service) RefundAttendee(ctx context.Context, actor *auth.CurrentUser, eventID, userID int64) (AttendeeChange, error) {
 	// 1. At PayPal and in Respawn
 	refund, err := s.payments.Refund(ctx, actor, eventID, userID)
@@ -159,7 +159,7 @@ func (s *Service) RefundAttendee(ctx context.Context, actor *auth.CurrentUser, e
 	}
 	change := AttendeeChange{RefundedCents: refund.Share.AmountCents, ReleasedSeat: refund.ReleasedSeat, IsRefundRepeated: refund.IsRepeated}
 
-	// 2. Tournaments: "registered" may not take part. As after every status change this runs after the change –
+	// 2. Tournaments: "registered" may take part only in a free event. As after every status change this runs after the change –
 	//    only a successful refund may cost the entries. The seat went in the transaction of the refund already
 	if refund.IsRegistrationReset {
 		change.HasLeftTournaments, err = s.removeIneligibleTournamentEntries(ctx, eventID, userID, attendance.StatusRegistered)

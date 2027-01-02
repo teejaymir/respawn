@@ -13,11 +13,13 @@ type Handler struct {
 	sessions *auth.Sessions
 	render   *web.Renderer
 	guard    auth.Guard
+	// useSecureCookies (APP_COOKIE_SECURE) gives the cookie of the known devices the Secure flag.
+	useSecureCookies bool
 }
 
 // NewHandler creates the handler on the service.
-func NewHandler(service *Service, sessions *auth.Sessions, render *web.Renderer, guard auth.Guard) *Handler {
-	return &Handler{service: service, sessions: sessions, render: render, guard: guard}
+func NewHandler(service *Service, sessions *auth.Sessions, render *web.Renderer, guard auth.Guard, useSecureCookies bool) *Handler {
+	return &Handler{service: service, sessions: sessions, render: render, guard: guard, useSecureCookies: useSecureCookies}
 }
 
 // Register registers the routes. Login, logout, setup and registration are reachable without
@@ -37,7 +39,13 @@ func (h *Handler) Register(mux web.Router) {
 	mux.HandleFunc("POST /account/complete", h.guard.RequireLogin(h.completeProfile))
 	mux.HandleFunc("POST /account/profile", h.guard.RequireLogin(h.updateProfile))
 	mux.HandleFunc("POST /account/email", h.guard.RequireLogin(h.changeEmail))
+	mux.HandleFunc("POST /account/email-change/resend", h.guard.RequireLogin(h.resendNotedEmail))
+	mux.HandleFunc("POST /account/email-change/discard", h.guard.RequireLogin(h.discardNotedEmail))
 	mux.HandleFunc("POST /account/password", h.guard.RequireLogin(h.changePassword))
+	mux.HandleFunc("GET /account/second-factor", h.guard.RequireLogin(h.showSecondFactor))
+	mux.HandleFunc("POST /account/second-factor", h.guard.RequireLogin(h.setUpSecondFactor))
+	mux.HandleFunc("POST /account/second-factor/recovery-codes", h.guard.RequireLogin(h.replaceRecoveryCodes))
+	mux.HandleFunc("POST /account/second-factor/remove", h.guard.RequireLogin(h.removeSecondFactor))
 	mux.HandleFunc("POST /account/notifications", h.guard.RequireLogin(h.saveNotifications))
 	mux.HandleFunc("POST /account/color-mode", h.guard.RequireLogin(h.saveColorMode))
 	mux.HandleFunc("POST /account/push/subscriptions", h.guard.RequireLogin(h.addPushDevice))

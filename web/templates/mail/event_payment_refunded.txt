@@ -1,13 +1,14 @@
 {{/* Notification mail: the orga refunded the entry fee of an event via PayPal
    (internal/notifications, kind event_payment_refunded, to the participant), subject and plain text.
-   Data: notifications.EventPaymentEmailData. PaidAmount is only set if less than that went back. */}}
+   Data: notifications.EventPaymentEmailData. PaidAmount is only set if less than that went back.
+   IsEventFree: the event costs nothing any more, so the registration still counts. */}}
 {{define "subject"}}Zahlung erstattet: {{.Data.Event}}{{end}}
 {{define "content"}}Hallo,
 
 {{if .Data.IsPaidByOther -}}
-die Orga hat {{if .Data.PaidAmount}}von deinem Eintritt über {{.Data.PaidAmount}} für das Event „{{.Data.Event}}“ {{.Data.Amount}} per PayPal erstattet.{{else}}deinen Eintritt über {{.Data.Amount}} für das Event „{{.Data.Event}}“ per PayPal erstattet.{{end}} Das Geld geht an {{if .Data.Payer}}{{.Data.Payer}}{{else}}die Person, die bezahlt hat,{{end}} zurück. Deine Anmeldung gilt jetzt wieder als nicht bezahlt.
+die Orga hat {{if .Data.PaidAmount}}von deinem Eintritt über {{.Data.PaidAmount}} für das Event „{{.Data.Event}}“ {{.Data.Amount}} per PayPal erstattet.{{else}}deinen Eintritt über {{.Data.Amount}} für das Event „{{.Data.Event}}“ per PayPal erstattet.{{end}} Das Geld geht an {{if .Data.Payer}}{{.Data.Payer}}{{else}}die Person, die bezahlt hat,{{end}} zurück. {{if .Data.IsEventFree}}Das Event kostet inzwischen keinen Eintritt mehr. Bist du angemeldet, bleibst du es und musst nichts tun.{{else}}Deine Anmeldung gilt jetzt wieder als nicht bezahlt.{{end}}
 {{- else -}}
-die Orga hat {{if .Data.PaidAmount}}von deiner Zahlung über {{.Data.PaidAmount}} für das Event „{{.Data.Event}}“ {{.Data.Amount}} per PayPal erstattet.{{else}}deine Zahlung über {{.Data.Amount}} für das Event „{{.Data.Event}}“ per PayPal erstattet.{{end}} Das Geld geht auf dem Weg zurück, auf dem du bezahlt hast. Deine Anmeldung gilt jetzt wieder als nicht bezahlt.
+die Orga hat {{if .Data.PaidAmount}}von deiner Zahlung über {{.Data.PaidAmount}} für das Event „{{.Data.Event}}“ {{.Data.Amount}} per PayPal erstattet.{{else}}deine Zahlung über {{.Data.Amount}} für das Event „{{.Data.Event}}“ per PayPal erstattet.{{end}} Das Geld geht auf dem Weg zurück, auf dem du bezahlt hast. {{if .Data.IsEventFree}}Das Event kostet inzwischen keinen Eintritt mehr. Bist du angemeldet, bleibst du es und musst nichts tun.{{else}}Deine Anmeldung gilt jetzt wieder als nicht bezahlt.{{end}}
 {{- end}}
 
 Wann: {{.Data.Period}}

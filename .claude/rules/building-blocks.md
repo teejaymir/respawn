@@ -37,7 +37,7 @@ daraus und steht danach hier. Beispiele dazu: [Architektur](../../docs/entwicklu
   den frischen. Fehlt er, gilt das Formular als veraltet. Bleibt es nach dem Speichern stehen (HTMX), zeigt es den neuen Stand, sonst ist das nächste
   Speichern veraltet. Was daneben auf derselben Seite geändert wird (Empfänger, Bilder), lässt `updated_at` stehen. Ausnahmen Support (Tickets, Kategorien) und
   Teamplanung (Fenster, Schichtarten, Schichten) und das Turnierformular: Sie haben kein `updated_at`, dort gewinnt der letzte Stand. Auch die Einstellungsseiten unter `/admin/settings/…` tragen keinen Stand: Wenige
-  Leute ändern sie selten. Ebenso „Mein Konto“ und die interne Notiz:
+  Leute ändern sie selten. Ausnahme ist „Zwei-Faktor-Anmeldung“: Ein alter Stand schaltete dort sonst unbemerkt eine Pflicht aus. Keinen Stand tragen auch „Mein Konto“ und die interne Notiz:
   Dort teilen sich mehrere Formulare einer Seite `updated_at`, jedes schreibt deshalb nur seine eigenen Spalten. Ohne `autocomplete="off"` setzt Firefox nach dem Neuladen den alten Text neben den frischen
   Stand (`TestFormsWithVersionAreNotRefilled`). Wurde so ein Formular abgesendet, lädt `app.js` die Seite nach „Zurück“ neu (`unlockSentForms`).
   Integrationstests holen den Stand mit `formVersion`, `saveLoaded` oder `restoreVersion` aus der Seite (`test/e2e/helpers_test.go`).
@@ -54,6 +54,22 @@ daraus und steht danach hier. Beispiele dazu: [Architektur](../../docs/entwicklu
 - Doppeltes Absenden: `hx-disabled-elt="find button[type=submit]"` am Formular. Enthaltene Elemente mit eigenem `hx-…` erben das und brauchen
   `hx-disabled-elt="unset"` (Vorlage `markdown_editor`). Pflicht an jedem Formular mit `form_version`: Nur so findet `unlockSentForms` es nach „Zurück“, sonst
   kommt beim nächsten Speichern ein falsches „inzwischen geändert“. `TestFormsWithVersionAreNotRefilled` prüft es.
+  Formulare ohne HTMX, deren zweites Absenden schadet (Anmeldung mit Code): `data-submit-once`. Der Knopf ist gesperrt, bis die Seite wieder gezeigt wird, höchstens zehn Sekunden.
+- Rückfrage vor einer Aktion: `hx-confirm` am Element, der Browser fragt. Soll die Seite selbst fragen (Vollbild, oder eine Frage, die Leute oft nacheinander bekommen und deren Browser-Fenster sie abschalten könnten), ruft sie einmal
+  `{{template "confirm_dialog"}}` auf, außerhalb von allem, was HTMX austauscht. Dann gilt der Dialog für alle Fragen der Seite, außer für Aktionen unter `/admin` und `/management`: Dort fragt
+  überall außer an der Kasse weiter der Browser, weil `theme.css` den Dialog unlesbar machen könnte. Kein zweiter Dialog, kein eigenes JavaScript. Hat ein Formular mehrere Knöpfe mit eigenem Wert, stehen `hx-post` und `hx-confirm`
+  am Knopf (Vorlage `seat_map`). Grund: htmx merkt sich den geklickten Knopf eines Formulars nur, solange er den Fokus hat, und der Dialog nimmt ihn weg. Sein Wert kann dann in der Anfrage fehlen.
+- Einmal-Code eingeben: Fragmente `one_time_code_input` (nur das Feld, Zifferntastatur, für Codes aus Keycloak) und `account_code_field` (mit Beschriftung und Hinweis, neben dem aktuellen Passwort) in `partials/account.html`. Beide bekommen nur den Anfang der `id` (`""`, `"email-"`), der Hinweis zum Feld heißt `<Anfang>one-time-code-hint`. Das Feld für den eigenen Code bei der Anmeldung steht nur in `pages/login_code.html`, es nimmt auch Ersatzcodes mit Buchstaben.
+  Jedes Code-Feld trägt `one-time-code` oder `second-factor` in der `id` und nirgends „recovery“ oder „backup“ (`TestCodeFieldsAreRecognisable`). Auch Beschriftung und Hinweis meiden die beiden Wörter, das prüft der Test nicht. Grund: `input.autocomplete` ist in Firefox für `one-time-code` leer. Bitwarden geht dort nur nach Namen und übersah das Feld `code`.
+  Einen eingetippten Code bereinigt `totp.ReadTyped`, Tests rechnen Codes mit `totp.CodeAt`.
+- Eigenen Einmal-Code prüfen, bei Angemeldeten: nur `secondfactor.Service.Check`, es zählt falsche Codes mit. Der Aufruf verbraucht nichts: Er liefert einen `auth.SecondFactorProof`, und erst die Transaktion dessen, was der Code erlaubt, verbraucht ihn
+  (`consumeSecondFactorInTx`). Sonst wäre er weg, wenn die Änderung scheitert, oder zwei Anfragen kämen mit demselben durch.
+- Ein neuer Weg zur Anmeldung: Sobald das Passwort stimmt, `credentials.requireOwnCode` (nach einem Ja von Keycloak `requireCodeUnlessProven`), **vor** jeder Folge und jeder anderen Antwort („gesperrt“, „nicht bestätigt“, 503). Beide gehen über `secondfactor.Service.CheckAtLogin`: Ohne eingerichteten Code ist der Nachweis leer. `secondfactor.ErrCodeMissing` und `ErrWrongCode` reicht der Weg unverändert weiter, sie führen zur Seite für den Code. **Das darf nur, wer das geltende Passwort geprüft hat:** Passt nach einem Nein von Keycloak nur die lokale Kopie, entscheidet `checkAfterRefusal`. Grund: Sonst zeigte die Seite, dass jemand ein altes Passwort kennt. Ein Beleg aus Keycloak entsteht nur über `proofFromKeycloak` oder, wenn die Anmeldearten schon geladen sind, `secondFactorOf`, nie direkt aus `Identity.HasProvenCode`. Grund: Mit `otp` an der falschen Zeile des Ablaufs hätten sechs beliebige Ziffern den eigenen Code ersetzt.
+- Passwort prüfen, bevor jemand seinen Einmal-Code ändert: `credentials.VerifyForSetUp` beim Einrichten (bei verknüpften Konten nur ein Ja von Keycloak; das lokale Passwort zählt dort nur, wenn in Keycloak weder Passwort noch Code liegt), sonst `credentials.VerifyBeforeChange`.
+- Zufälliger Code, den Leute abschreiben und eintippen: `readablecode.New`, `Normalize`, `HasForm` (`K7QF-M2XH-6RTB-4WNC`, 80 Bit, darum genügt SHA-256 zum Speichern); lange Schlüssel in Vierergruppen mit `readablecode.Group`.
+- Ein Wert, der verschlüsselt durch ein Formular reist, statt auf dem Server zu warten: `secrets.NewFormSeal(box, zweck, frist)` mit `Seal` und `Open` (Vorlagen `internal/account/login_step.go`, `internal/secondfactor/setup.go`). Je Zweck ein eigener Schlüssel aus `secrets.DeriveKey`, ohne `APP_SECRET_KEY` liefert
+  `secrets.KeyOrRandom` einen bis zum Neustart. Abgelaufen, verändert und fremd sind derselbe Fehler. Wem der Wert gehört, prüft der Aufrufer selbst. Die Antwort setzt `Cache-Control: no-store`, wenn Gäste sie bekommen.
+- Ein Geheimnis, das eine Seite einmal zeigt: als Feld mit einer Funktion ins Template (`secondfactor.Setup.Key`), aufgerufen mit `{{call …}}`. So steht es weder in `{{dump .}}` noch in einer Log-Zeile.
 - Anfragen: `web.PathID(r, "id")`, `web.PageNumber(r)`, `web.Offset`, `web.NewPagination` (in die
   Daten einbetten: `web.Pagination` liefert `.Page`, `.Pages`, `.PreviousURL`, `.NextURL`).
   Blättern unter der Liste: Fragment `pagination` (`partials/pagination.html`), als Links
@@ -77,6 +93,7 @@ daraus und steht danach hier. Beispiele dazu: [Architektur](../../docs/entwicklu
   `test/e2e/search_characters_test.go`.
 - Eine Benachrichtigung einreihen: `queueInTransaction` (`internal/notifications/service.go`), darin den Gegenstand sperren (`store_subjects.go`) und genau einmal
   `queueMessagesInTx` aufrufen (`store_queue.go`). Es lässt gelöschte Empfänger weg. Nie selbst in `notification_messages` schreiben, nur Rundmails tun das in einer Anweisung.
+- Lange Werte im Log kürzt `limitLogValue` (`cmd/server/logger.go`) für alle Zeilen, die Aufrufer brauchen nichts. Ein neuer Schlüssel, dessen Wert ein Besucher mit jeder Anfrage frei wählt, kommt dort zu `path`, `method` und `client`.
 - Lesefunktion, die mit dem Pool und in einer Transaktion läuft: Parameter `db database.Querier`, kein eigenes Interface.
 - Seitenweise Listen mit Gesamtzahl: `count(*) OVER () AS total` in der Abfrage, gelesen mit
   `database.CollectRowsWithTotal[T](rows)`.
@@ -105,8 +122,13 @@ daraus und steht danach hier. Beispiele dazu: [Architektur](../../docs/entwicklu
   `Add` in `internal/app/services.go`. Die Empfänger laufen nacheinander, überleben das Ende der Anfrage (höchstens fünf Minuten), und ihr
   Fehler steht nur im Log. Ist ein Ausfall der anderen Seite normal, protokolliert der Empfänger selbst als Warnung und gibt `nil` zurück.
 - Was nach dem Speichern noch folgt, darf nicht am Ende der Anfrage hängen: `detach.FromRequest(ctx, timeout)` (`internal/detach`) behält die Werte der Anfrage, endet aber erst nach der eigenen
-  Frist. Auch für Speichern und Übernehmen in den Speicher zusammen, nie für die Anfragen nach außen davor, außer die Anfrage ist selbst die Änderung (ein neues Passwort, ein neuer oder wieder eingeschalteter Nutzer in Keycloak, etwa `setPasswordInKeycloak` und `createInKeycloakThenLocally` in `internal/credentials`, `createAndLink` in `internal/keycloaksync`). Die Frist ist länger als alles, worauf der Schritt warten kann: 30 Sekunden, wenn eine Zeile an einem
+  Frist. Auch für Speichern und Übernehmen in den Speicher zusammen, nie für die Anfragen nach außen davor, außer beim Prüfen eines Passworts (nächster Punkt) oder wenn die Anfrage selbst die Änderung ist (ein neues Passwort, ein neuer oder wieder eingeschalteter Nutzer in Keycloak, etwa `setPasswordInKeycloak` und `createInKeycloakThenLocally` in `internal/credentials`, `createAndLink` in `internal/keycloaksync`). Die Frist ist länger als alles, worauf der Schritt warten kann: 30 Sekunden, wenn eine Zeile an einem
   PayPal-Aufruf hängt. Grund: Brach der Browser nach dem Speichern ab, blieben Turniereinträge von Leuten stehen, die nicht mehr teilnehmen durften.
+  **Auch was nach einem Fehler zurückgenommen oder freigegeben wird, bekommt so eine eigene Frist.** Grund: In #291 wäre ein Link nach einer abgelaufenen Frist verbraucht geblieben.
+- Was gegen Raten zählt, läuft auch nach einem Abbruch zu Ende: Beim Login und unter „Mein Konto“ die Frage an Keycloak (`keycloakQuestionTimeout`) und das Laden des Hashs (`VerifyLocalPassword`). Nur das Warten auf einen Platz fürs Hashen endet mit dem Besucher.
+  Grund: Sonst rät jemand ohne Grenze, indem er rechtzeitig auflegt (#301).
+- Eine Anmeldung ablehnen, ohne ein Passwort gehasht zu haben: `errRefusedUnhashed` zurückgeben, nie `ErrInvalidCredentials`. `Authenticate` rechnet dann über `refuseLogin` den Dummy-Hash, damit jede Ablehnung wegen Adresse oder Passwort genau einen Platz braucht. Ein fehlender oder falscher eigener Code nach dem geltenden Passwort gehört nicht dazu. Wann die Antwort
+  kommt, bestimmt allein `loginGuard` (`waitForAnswerStep`). Ein neuer Weg bekommt einen Fall in `test/e2e/keycloak_login_alike_test.go`.
 - Einstellungen, die ein Service im Speicher hält: Speichern und Übernehmen laufen zusammen unter `detach.FromRequest`, Fragen nach außen davor (Vorlage `saveStep` in
   `internal/discord/service_setup.go`). Grund: Brach der Browser dazwischen ab, stand in der Datenbank das Neue, und bis zum Neustart galt das Alte.
 - Wann eine News öffentlich ist: in SQL `news.PublishedCondition("news")`, in Go `news.StatusOf(publishedAt)` – nie `published_at <= now()` von Hand.
@@ -126,6 +148,7 @@ daraus und steht danach hier. Beispiele dazu: [Architektur](../../docs/entwicklu
 - Filter der Zahlungsliste in einer anderen Adresse mitnehmen: `payments.ReadListFilter(r)` mit `AddTo` und `ListURL`.
 - Geldbeträge in Cent: `web.ParseEuroCents` (Formular, `25` / `12,50`), `web.FormatEuroCents` bzw. im
   Template `formatEuro` („25,00 €“).
+- Uhrzeit zum Vergleichen zweier Uhren: im Template `formatTimeWithSeconds` („18:00:24 Uhr“).
 - Kurze Zeitangaben: `web.FormatWeekdayTime(moment, location)` („Fr 13.11., 18:00“),
   `web.FormatWeekdayDate(day)` („Fr 13.11.“), `web.FormatDurationHours(minutes)` („1,5 Std.“).
 - Datenbankfehler: `database.IsUniqueViolation(err, constraintName)` (leer = beliebiger Index),
@@ -136,20 +159,27 @@ daraus und steht danach hier. Beispiele dazu: [Architektur](../../docs/entwicklu
 - Vorsperren beim Löschen: `LockForEventDeletionInTx` (`payments`, `teamplan`, `tournaments`, `support`) und `LockForUserDeletionInTx`
   (`tournaments`, `support`, `news`, `articles`, `revisions`; `payments` und `circulars` mit `DetachForUserDeletionInTx`, `events` mit `LockAttendeesForUserDeletionInTx`), je Bereich im eigenen Store.
 - Anmelde-Status bei Events: Paket `attendance` (`StatusRegistered/Paid/Orga`, `IsKnownStatus`,
-  `StatusLabel`, `IsEligibleForTournament`) – keine Kopien der Werte in anderen Paketen.
+  `StatusLabel`) – keine Kopien der Werte in anderen Paketen. Was ein Status erlaubt (Platz wählen oder haben, in Turnieren spielen, einen der „Max. Teilnehmer“ belegen), hängt davon ab, ob das Event Eintritt kostet, und steht nur in
+  `attendance.Rules`: `event.Rules()` in `events` und `seats`, `EventInfo.Rules` in `tournaments`. In SQL `attendance.TakesPlaceCondition` und `HoldsSeatCondition`. Nie selbst auf `StatusPaid` prüfen. Ob ein Event frei ist, sagt `attendance.IsFree`.
+  Ändert sich der Status und hängt daran ein Platz, hält die Transaktion das Event (`FOR KEY SHARE`) vor der Anmeldung, sonst liest sie den Eintritt von vor dem Umstellen.
 - Admin-Seiten: `h.render.AdminPage(w, r, status, pageName, title, areaMenuItem, data)`, Seiten der Verwaltung
   ebenso mit `h.render.ManagementPage(…)`.
 - Services, die ein Formular selbst prüfen: Feldfehler als `web.FieldErrors` (Map Feld → Meldung) zurückgeben,
   im Handler `errors.As(err, &fieldErrors)`. Text von außen auf eine Spaltenlänge kürzen: `web.TruncateRunes`
   (in `auth`, das `web` nicht importieren darf: `textcheck.Truncate`).
-- Grenzen je Anschluss (im Speicher): `ratelimit.Window` mit `ratelimit.ClientNetworkKey(clientip.From(r))`; wer etwas
+- Adresse des Besuchers: `clientip.From(r)`, wo nur der Kontext da ist `clientip.FromContext(ctx)`. Schlüssel daraus: `ratelimit.ClientNetworkKey` (IPv6 je `/64`) für alles, was jemanden abweist, `ratelimit.ClientSiteKey` (je `/48`) **nie** dafür,
+  nur für die Reihenfolge: Nachbarn beim selben Anbieter können sich ein `/48` teilen. Die eingetippte E-Mail-Adresse als Schlüssel: `auth.LoginEmailKey`.
+- Grenzen je Netz (im Speicher): `ratelimit.Window` mit `ratelimit.ClientNetworkKey(clientip.From(r))`; wer etwas
   zählt, das erst nach einer langsamen Arbeit (eine Mail) fertig ist, reserviert mit `Allow` vorher und gibt mit
   `Release` zurück, wenn nichts entstand – nie erst prüfen und nachher zählen, sonst läuft ein paralleler Schwung
   vorbei. Grenzen je Konto (Datenbank): in der Transaktion der Nutzerzeile nach `FOR UPDATE`, Zeitfenster mit `now()`
   in SQL (Vorlage `support.checkTicketCreationRate`); die Orga bleibt unbegrenzt.
 - Wo jemand ein Passwort prüft: `ratelimit.AttemptLimiter`, `Attempt(keys, check)` mit der Prüfung als Funktion. Er zählt laufende Versuche mit, ein Schwung
   gleichzeitiger kommt also nicht an der Grenze vorbei. In `check` nur die Prüfung, weder Formular lesen noch Antwort schreiben. Ablehnungen: erst
-  `ErrTooManyRunning` abfragen (gerade zu viele zugleich, keine Sperre), dann `ErrTooManyAttempts`. Zähler je Konto: `ratelimit.UserKey` und `DescribeUser`.
+  `ErrTooManyRunning` abfragen (gerade zu viele zugleich, keine Sperre), dann `ErrTooManyBusy`, dann `ErrTooManyAttempts`, denn die ersten beiden sind auch ein `ErrTooManyAttempts`. Zähler je Konto: `ratelimit.UserKey` und `DescribeUser`.
+  Den Login zählt nur `loginGuard.attempt`: Bekannte Geräte haben eigene Versuche, danach gelten die normalen Grenzen. Dieser Zähler weist allein niemanden ab und steht deshalb nicht in `Limiters()`.
+  **Endet eine Prüfung ohne Ergebnis und kann Keycloak vorher gefragt worden sein** (`credentials.ErrBusy`; beim Login für jede Adresse gleich, sonst verrät die Sperre, wer zum Team gehört), zählt sie über `busyOutcome` und `LimitBusy` in einer eigenen Grenze. Grund: Das falsche Passwort las 503, das richtige kam herein, und wer den Server beschäftigt hielt, riet ohne Grenze (#306).
+- Neuer Weg, auf dem eine Sitzung nach einer Anmeldung entsteht: danach `rememberDevice` (`internal/account/known_devices.go`) aufrufen, sonst bleibt das Gerät für den nächsten Login fremd. Nie bei einer Übernahme.
 - Neuer Zähler im Speicher, der jemanden abweist: in `Limiters()` seines Pakets aufnehmen (`ratelimit.LimiterName`, `Describe`), die Art in
   `internal/security` (`kindOfLimiter`, CHECK von `security_incidents` per Migration) und die Wörter in
   `partials/security_admin.html` ergänzen – sonst sieht niemand die Sperre und kann sie nicht aufheben. Gilt ein Zähler nur
@@ -157,8 +187,11 @@ daraus und steht danach hier. Beispiele dazu: [Architektur](../../docs/entwicklu
 - Passwort hashen oder prüfen kostet einen von wenigen Plätzen (einer je Prozessor): `auth.HashPassword(ctx, …)` **vor** jeder Anfrage an Keycloak und nie in
   einer Transaktion; der Store bekommt den fertigen `auth.PasswordHash`. Ist 15 Sekunden keiner frei, kommt `credentials.ErrBusy` (503). Grund: Sonst wäre das
   Passwort in Keycloak schon geändert und die Anfrage trotzdem gescheitert.
+  Die Plätze gehen reihum an Anschlüsse, Netze und Konten. **Ein neuer Weg ohne Anmeldung nennt vorher mit `auth.WithPasswordCheckAccount(ctx, email, isKnownDevice)` die Adresse**, noch bevor er nachsieht, ob es das Konto gibt, und bekommt einen Fall
+  in `test/e2e/password_lines_test.go`. Grund: Sonst teilen sich alle aus einem Netz eine Reihe, und einer hält die ganze Halle auf. Angemeldete brauchen nichts.
 - Was ein geprüftes Passwort erlaubt, schreibt der Store nur mit dem `auth.PasswordProof` der Prüfung (`passwordUnchanged` im `WHERE`); wer kein aktuelles Passwort braucht, übergibt
-  ausdrücklich `auth.WaivedPasswordProof()`. `auth.ErrPasswordChanged` ist ein `ErrInvalidCredentials`. Grund: Zwischen Prüfen und Schreiben konnte jemand das Passwort ändern, das alte galt trotzdem.
+  ausdrücklich `auth.WaivedPasswordProof()`. Schreibt ein anderer Bereich, was das Passwort erlaubt hat, sperrt er das Konto mit `auth.LockProvenInTx(ctx, tx, userID, proof)`: Es prüft den Nachweis in derselben Anweisung und liefert die aktuelle Adresse
+  (Vorlage `reserveChange` in `internal/emailconfirm`). `auth.ErrPasswordChanged` ist ein `ErrInvalidCredentials`. Grund: Zwischen Prüfen und Schreiben konnte jemand das Passwort ändern, das alte galt trotzdem.
 - Ein neues Passwort in Keycloak setzen: `replaceKeycloakPassword` (`internal/credentials/unlinked_password.go`), nie `SetPassword` direkt. Es übersetzt die Ablehnung durch die
   Passwortregeln und meldet das Passwort auch dann als geändert, wenn nur die Antwort fehlt. Ausnahme ist `handPasswordOver`: Dort zieht ein schon gültiges nur um.
 - Zwei E-Mail-Adressen vergleichen, nie mit `strings.EqualFold` oder `lower()` allein. Es gibt zwei Fragen:
@@ -185,7 +218,7 @@ daraus und steht danach hier. Beispiele dazu: [Architektur](../../docs/entwicklu
 - Was in einer Transaktion auf Rollen verweist, sperrt sie vorher mit `auth.LockRolesInTx(ctx, tx, roleIDs)`; zurück kommen nur die, die es noch gibt.
   Ebenso `auth.LockUsersInTx(ctx, tx, userIDs)` für Konten, auf die gleich mehrere neue Zeilen verweisen (Empfänger einer Rundmail, einer Nachricht).
 - Was beim Wechsel von Passwort oder eigener Adresse geschehen soll, hängt an den Hooks `credentials.Service.PasswordChanged` und `EmailChanged`. Beide feuern auch, wenn
-  nur die Antwort von Keycloak fehlt, `EmailChanged` außerdem, wenn ein Login oder ein Passwort-Link eine in Keycloak geänderte Adresse übernimmt; Empfänger müssen ein Ereignis zu viel vertragen.
+  nur die Antwort von Keycloak fehlt (`EmailChanged` nicht nach `ReplaceWithConfirmedEmail`, dort erst nach dem Speichern), `EmailChanged` außerdem, wenn ein Login oder ein Passwort-Link eine in Keycloak geänderte Adresse übernimmt; Empfänger müssen ein Ereignis zu viel vertragen.
 - Löschen eines Kontos: immer `userdeletion.Service.Delete`, nie `auth.Store.DeleteUser` allein (sonst bleiben das
   Keycloak-Konto und die Discord-Rollen stehen).
 - Geheimnisse in Einstellungen (Passwort, Secret, Token; SQL bleibt im Store): `box.EncryptOptional` /
@@ -196,6 +229,8 @@ daraus und steht danach hier. Beispiele dazu: [Architektur](../../docs/entwicklu
 - Eine Mail sofort senden (an der Warteschlange der Benachrichtigungen vorbei): `mail.Service.SendTemplate(ctx, an, vorlage, daten)` – Vorlage
   füllen, höchstens 15 Sekunden warten, Ergebnis für Admin → E-Mail festhalten. Wartet niemand darauf, mit eigener Frist: `SendTemplateWithin`.
   Eine kaputte Vorlage ist `mail.ErrTemplate`. Bricht der Aufrufer ab, gilt das nicht als Fehler des Mailservers.
+- Hinweis-Mail an ein Konto, weil sich etwas geändert hat, das auch jemand anderes gewesen sein kann: `mail.NewNotices(…)` mit den Grenzen je Konto und je Adresse in 24 Stunden, dann `SendInBackground(ctx, userID, email, vorlage, daten)`. Es sendet im
+  Hintergrund und schreibt das Ergebnis ins Log. Ob überhaupt gesendet wird, entscheidet der Aufrufer (`IsEnabled`). Nennt die Mail einen nächsten Schritt, muss er auch ohne Anmeldung gehen.
 - Letzter Fehler einer Verbindung (Admin → E-Mail, PayPal, Web-Push): Paket `lasterror` (`LastError`, `FromColumns`,
   `OccurredAtColumn`, `Tracker.Record` schreibt nur bei Änderung und lässt Zeichen weg, die PostgreSQL ablehnt), Anzeige mit dem Fragment
   `connection_last_error` in `.connection-status`.

@@ -30,7 +30,7 @@ func (s *suite) testNamesWithInvisibleCharacters(t *testing.T) {
 
 	// ---------- Adresse beim Login ----------
 	unknown := s.newClient(t).post(t, "/login", formValues("email", "gast\x00@example.org", "password", "passwort123"))
-	s.check(t, "Login, nicht speicherbare Adresse: wie unbekannt", "401|1", unknown.code()+"|"+has(unknown.Body, "E-Mail-Adresse oder Passwort ist falsch."))
+	s.check(t, "Login, nicht speicherbare Adresse: wie unbekannt", "401|1", unknown.code()+"|"+has(unknown.Body, wrongLoginText))
 
 	// ---------- Rollen ----------
 	for name, form := range map[string][]string{

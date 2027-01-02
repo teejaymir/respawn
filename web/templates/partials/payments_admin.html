@@ -59,7 +59,7 @@
     <ul>
       {{range $preview.People}}<li>{{template "admin_paypal_refund_person" .}}: {{formatEuro .RefundedCents}}{{if .IsPartOnlyRefunded}} von {{formatEuro .AmountCents}}{{end}}</li>{{end}}
     </ul>
-    <p>Wer den Status bezahlt hat, wird auf <strong>angemeldet</strong> gesetzt und verliert Platz und Turniere in der Anmeldephase. {{template "admin_paypal_refund_messages_note"}}</p>
+    <p>Wer den Status bezahlt hat, wird auf <strong>angemeldet</strong> gesetzt und verliert bei einem Event mit Eintritt Platz und Turniere in der Anmeldephase. {{template "admin_paypal_refund_messages_note"}}</p>
     {{end}}
   {{else if eq $preview.Outcome "part"}}
     {{$person := $preview.Person}}
@@ -74,7 +74,7 @@
       {{with .Errors.amount}}<p class="field__error">{{.}}</p>{{end}}
       <p class="field__hint" id="paypal-refund-amount-hint">Bezahlt wurden {{formatEuro $person.AmountCents}}. Trage ein, was davon in PayPal zurückging.</p>
     </div>
-    <p>Hat die Person den Status bezahlt, wird sie auf <strong>angemeldet</strong> gesetzt und verliert Platz und Turniere in der Anmeldephase. {{template "admin_paypal_refund_messages_note"}}</p>
+    <p>Hat die Person den Status bezahlt, wird sie auf <strong>angemeldet</strong> gesetzt und verliert bei einem Event mit Eintritt Platz und Turniere in der Anmeldephase. {{template "admin_paypal_refund_messages_note"}}</p>
   {{else if eq $preview.Outcome "declined"}}
     <p>PayPal hat die Abbuchung am Ende abgelehnt: Es floss kein Geld, und es gibt nichts zu erstatten. Die Zahlung wird als <strong>abgelehnt</strong> eingetragen. Niemand bekommt eine Nachricht.</p>
   {{else if eq $preview.Outcome "rest"}}

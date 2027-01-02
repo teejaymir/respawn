@@ -25,7 +25,9 @@ func (h *Handler) registerSourceLinkRoutes(mux web.Router) {
 type sourceLinkPageData struct {
 	Values  SourceLink // the form
 	Default SourceLink // applies to every field left empty
-	Errors  web.FieldErrors
+	// OtherAddressLabel applies instead of Default.Label if the address is not the default one.
+	OtherAddressLabel string
+	Errors            web.FieldErrors
 	// CanChangeSettings: only administrators may save; everybody else sees the form disabled.
 	CanChangeSettings bool
 }
@@ -33,12 +35,18 @@ type sourceLinkPageData struct {
 // newSourceLinkPageData builds the page data for the values in the form.
 func newSourceLinkPageData(r *http.Request, values SourceLink, fieldErrors web.FieldErrors) sourceLinkPageData {
 	return sourceLinkPageData{Values: values, Default: defaultSourceLink, Errors: fieldErrors,
+		OtherAddressLabel: messages.Text("site.source_label_other_address"),
 		CanChangeSettings: auth.CurrentUserFrom(r.Context()).IsSuperuser()}
 }
 
-// showSourceLink (GET /admin/settings/agpl) shows the link in the footer with the form to change it.
+// showSourceLink (GET /admin/settings/agpl) shows the link in the footer with the form to change it. A default name
+// leaves its field empty: otherwise whoever changes only the address would save the name of the old one with it.
 func (h *Handler) showSourceLink(w http.ResponseWriter, r *http.Request) {
-	h.renderSourceLinkPage(w, r, http.StatusOK, newSourceLinkPageData(r, h.settings.SourceLink(), nil))
+	values := h.settings.SourceLink()
+	if values.Label == defaultSourceLabel(values.URL) {
+		values.Label = ""
+	}
+	h.renderSourceLinkPage(w, r, http.StatusOK, newSourceLinkPageData(r, values, nil))
 }
 
 // renderSourceLinkPage renders the whole page.

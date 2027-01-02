@@ -34,6 +34,9 @@ import (
 // noFillTime schaltet die Mindestzeit des Registrierungsformulars in den Tests aus.
 var noFillTime time.Duration
 
+// noAnswerStep lässt die Tests nach einer gescheiterten Anmeldung nicht auf die volle Sekunde warten (testLoginAnswerTime prüft es ohne).
+var noAnswerStep time.Duration
+
 // activityWindow ist länger als ein ganzer Lauf: Sonst fällt zwischen zwei Messungen von „Gerade aktiv“ jemand
 // aus dem Fenster, und die Zahlen stimmen nicht mehr.
 var activityWindow = 2 * time.Hour
@@ -141,6 +144,7 @@ func runWithTestDatabase(m *testing.M) int {
 		TrustedProxies:               []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")},
 		SecretKey:                    testSecretKey,
 		RegistrationFillTimeOverride: &noFillTime,
+		LoginAnswerStepOverride:      &noAnswerStep,
 		ActivityWindowOverride:       &activityWindow,
 	}
 

@@ -1,5 +1,5 @@
 // Database access for persons who may no longer take part: after a status change
-// in the event or after the event stopped letting orga take part, they leave the
+// in the event or after the event itself changed who may (attendance.Rules), they leave the
 // tournaments in the registration phase – and a tournament that returns to that
 // phase (ResetTournament), because started tournaments keep them.
 
@@ -10,8 +10,6 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5"
-
-	"respawn/internal/attendance"
 )
 
 // ---------- Eligibility after a status change ----------
@@ -31,75 +29,80 @@ func (s *Store) RemoveIneligibleEntries(ctx context.Context, eventID, userID int
 		if err != nil {
 			return err
 		}
-		if attendance.IsEligibleForTournament(newStatus, event.CanOrgaJoin) {
+		if event.Rules.CanPlay(newStatus) {
 			return nil
 		}
-		removedCount, err = removeFromOpenTournaments(ctx, tx, eventID, []int64{userID})
-		return err
+		openTournamentIDs, err := lockOpenTournaments(ctx, tx, eventID)
+		if err != nil {
+			return err
+		}
+		for _, tournamentID := range openTournamentIDs {
+			_, err := removeEntry(ctx, tx, tournamentID, userID)
+			if errors.Is(err, ErrNotEntered) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			removedCount++
+		}
+		return nil
 	})
 	return removedCount, err
 }
 
-// RemoveIneligibleOrga removes all persons with status Orga from the tournaments
-// of the event in the registration phase if the event no longer lets orga take part
-// (call after switching off can_orga_join_tournaments). Returns
-// the number of removed entries (persons per tournament).
-func (s *Store) RemoveIneligibleOrga(ctx context.Context, eventID int64) (int, error) {
+// RemoveIneligible removes everybody who may no longer take part from the tournaments of the event in the
+// registration phase (attendance.Rules) – the orga after the event stopped letting them play, registered people after
+// it started to cost an entry fee. A captain dissolves the team. Call it after the event was saved: an entry at the
+// same time holds its tournament and is waited for here; a later one reads the saved event. Returns the number of
+// removed entries, those of the other members of a dissolved team included.
+func (s *Store) RemoveIneligible(ctx context.Context, eventID int64) (int, error) {
 	removedCount := 0
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		event, err := getEventInfo(ctx, tx, eventID)
 		if err != nil {
 			return err
 		}
-		if event.CanOrgaJoin {
-			return nil
-		}
-		rows, err := tx.Query(ctx, `SELECT user_id FROM event_attendees WHERE event_id = $1 AND status = $2`,
-			eventID, attendance.StatusOrga)
+		openTournamentIDs, err := lockOpenTournaments(ctx, tx, eventID)
 		if err != nil {
 			return err
 		}
-		orgaUserIDs, err := pgx.CollectRows(rows, pgx.RowTo[int64])
-		if err != nil {
-			return err
+		for _, tournamentID := range openTournamentIDs {
+			ineligibleUserIDs, err := listIneligibleEntries(ctx, tx, event, tournamentID)
+			if err != nil {
+				return err
+			}
+			for _, userID := range ineligibleUserIDs {
+				change, err := removeEntry(ctx, tx, tournamentID, userID)
+				switch {
+				case errors.Is(err, ErrNotEntered):
+					// already removed with the captain's team, and counted there
+				case err != nil:
+					return err
+				case change.Kind == TeamChangeDissolved:
+					removedCount += 1 + len(change.AffectedUserIDs)
+				default:
+					removedCount++
+				}
+			}
 		}
-		removedCount, err = removeFromOpenTournaments(ctx, tx, eventID, orgaUserIDs)
-		return err
+		return nil
 	})
-	return removedCount, err
+	if err != nil {
+		return 0, err
+	}
+	return removedCount, nil
 }
 
-// removeFromOpenTournaments removes the users from all tournaments of the event
-// in the registration phase (tournaments locked by ID, so that concurrent calls
-// do not wait on each other crosswise). Returns the number of removed entries.
-func removeFromOpenTournaments(ctx context.Context, tx pgx.Tx, eventID int64, userIDs []int64) (int, error) {
-	if len(userIDs) == 0 {
-		return 0, nil
-	}
+// lockOpenTournaments locks the tournaments of the event in the registration phase, by ID so that concurrent calls do
+// not wait on each other crosswise, and returns their IDs. Read the entries after it, in a statement of their own.
+func lockOpenTournaments(ctx context.Context, tx pgx.Tx, eventID int64) ([]int64, error) {
 	rows, err := tx.Query(ctx, `SELECT id FROM tournaments WHERE event_id = $1 AND status = $2 ORDER BY id FOR UPDATE`,
 		eventID, StatusRegistration)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	openTournamentIDs, err := pgx.CollectRows(rows, pgx.RowTo[int64])
-	if err != nil {
-		return 0, err
-	}
-	removedCount := 0
-	for _, tournamentID := range openTournamentIDs {
-		for _, userID := range userIDs {
-			_, err := removeEntry(ctx, tx, tournamentID, userID)
-			switch {
-			case errors.Is(err, ErrNotEntered):
-				// not (or no longer) in the tournament – e.g. already removed with the captain's team
-			case err != nil:
-				return 0, err
-			default:
-				removedCount++
-			}
-		}
-	}
-	return removedCount, nil
+	return pgx.CollectRows(rows, pgx.RowTo[int64])
 }
 
 // ---------- Eligibility on a reset ----------
@@ -107,7 +110,7 @@ func removeFromOpenTournaments(ctx context.Context, tx pgx.Tx, eventID int64, us
 // lockEligibility locks what decides who may take part in the tournament – the event and the registrations of
 // everybody entered, ascending by account – until the end of the transaction. A change under way is waited for and
 // then counts; a later one waits and then finds the tournament in the registration phase again, where
-// RemoveIneligibleEntries and RemoveIneligibleOrga take over. Without the locks a person could slip through both.
+// RemoveIneligibleEntries and RemoveIneligible take over. Without the locks a person could slip through both.
 // Read the eligibility afterwards, in a statement of its own. Needs the tournament locked.
 func lockEligibility(ctx context.Context, tx pgx.Tx, tournament Tournament) error {
 	if _, err := tx.Exec(ctx, `SELECT 1 FROM events WHERE id = $1 FOR KEY SHARE`, tournament.EventID); err != nil {
@@ -124,7 +127,11 @@ func lockEligibility(ctx context.Context, tx pgx.Tx, tournament Tournament) erro
 // entry; a captain dissolves the team. Whoever is no longer registered in the event counts as not eligible. Call it
 // after lockEligibility and lockActor, and before the remaining teams change.
 func removeIneligibleFromTournament(ctx context.Context, tx pgx.Tx, actor lockedActor, tournament Tournament) error {
-	ineligibleUserIDs, err := listIneligibleEntries(ctx, tx, tournament)
+	event, err := getEventInfo(ctx, tx, tournament.EventID)
+	if err != nil {
+		return err
+	}
+	ineligibleUserIDs, err := listIneligibleEntries(ctx, tx, event, tournament.ID)
 	if err != nil {
 		return err
 	}
@@ -140,18 +147,14 @@ func removeIneligibleFromTournament(ctx context.Context, tx pgx.Tx, actor locked
 
 // listIneligibleEntries returns the accounts entered in the tournament that may no longer take part, captains first, so
 // that nobody is removed alone and then again with the team.
-func listIneligibleEntries(ctx context.Context, tx pgx.Tx, tournament Tournament) ([]int64, error) {
-	event, err := getEventInfo(ctx, tx, tournament.EventID)
-	if err != nil {
-		return nil, err
-	}
+func listIneligibleEntries(ctx context.Context, tx pgx.Tx, event EventInfo, tournamentID int64) ([]int64, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT e.user_id, COALESCE(a.status, '')
 		FROM tournament_entries e
 		JOIN tournament_teams tt ON tt.id = e.team_id
 		LEFT JOIN event_attendees a ON a.event_id = e.event_id AND a.user_id = e.user_id
 		WHERE e.tournament_id = $1
-		ORDER BY (tt.captain_user_id = e.user_id) DESC, e.user_id`, tournament.ID)
+		ORDER BY (tt.captain_user_id = e.user_id) DESC, e.user_id`, tournamentID)
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +166,7 @@ func listIneligibleEntries(ctx context.Context, tx pgx.Tx, tournament Tournament
 		if err := rows.Scan(&userID, &attendeeStatus); err != nil {
 			return nil, err
 		}
-		if !attendance.IsEligibleForTournament(attendeeStatus, event.CanOrgaJoin) {
+		if !event.Rules.CanPlay(attendeeStatus) {
 			ineligibleUserIDs = append(ineligibleUserIDs, userID)
 		}
 	}

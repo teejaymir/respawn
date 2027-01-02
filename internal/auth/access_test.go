@@ -67,7 +67,7 @@ func TestCanManageAndAssign(t *testing.T) {
 }
 
 // TestValidatePassword checks the limits: at least 8 characters (counted as runes), at most
-// 72 bytes (the limit of bcrypt), so multi-byte characters reach the upper limit sooner.
+// 72 bytes (the limit of bcrypt), so multi-byte characters reach the upper limit sooner, and no NUL byte.
 func TestValidatePassword(t *testing.T) {
 	testCases := []struct {
 		description string
@@ -83,6 +83,7 @@ func TestValidatePassword(t *testing.T) {
 		{"8 emojis (32 bytes)", strings.Repeat("🎮", 8), true},
 		{"18 emojis (72 bytes)", strings.Repeat("🎮", 18), true},
 		{"19 emojis (76 bytes)", strings.Repeat("🎮", 19), false},
+		{"with a NUL byte", "abcdefgh\x00", false},
 	}
 	for _, testCase := range testCases {
 		err := ValidatePassword(testCase.password)

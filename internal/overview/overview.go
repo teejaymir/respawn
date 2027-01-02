@@ -64,7 +64,9 @@ type Card struct {
 type source struct {
 	permissions []auth.Permission
 	title       string // title of the card, shown when loading fails
-	load        func(ctx context.Context, now time.Time) (Card, error)
+	// load reads the numbers. Almost every card is the same for everybody who may see it; what only administrators may see on it
+	// depends on the viewer.
+	load func(ctx context.Context, viewer *auth.CurrentUser, now time.Time) (Card, error)
 }
 
 // Service builds the cards for a viewer.
@@ -98,7 +100,7 @@ func (s *Service) Cards(ctx context.Context, viewer *auth.CurrentUser) []Card {
 		if !canSee(viewer, source.permissions) {
 			continue
 		}
-		card, err := source.load(ctx, now)
+		card, err := source.load(ctx, viewer, now)
 		if err != nil {
 			s.log.Warn("overview card could not be loaded", "card", source.title, "error", err)
 			card = Card{Title: source.title, State: StateError, StateLabel: messages.Text("overview.state_unavailable")}

@@ -159,7 +159,8 @@ func (s *suite) testReleaseWhileDroppingCopy(t *testing.T, fake *keycloaktest.Se
 // testReleaseDuringPasswordCheck: Keycloak meldet das Konto als gesperrt, weil es gerade gelöst wird. Das sagt nichts gegen das Passwort, es darf also
 // weder „falsch“ heißen noch als Fehlversuch zählen.
 func (s *suite) testReleaseDuringPasswordCheck(t *testing.T, fake *keycloaktest.Server, teamRoleID string, interruption *keycloakInterruption) {
-	const wrong, noPassword, later = "Das aktuelle Passwort ist falsch.", "Für dein Konto ist kein Passwort gesetzt.", "Die Änderung ist gerade nicht möglich."
+	// Ohne Punkt: Solange das Konto verknüpft ist, geht der Satz mit dem Code weiter
+	const wrong, noPassword, later = "Das aktuelle Passwort ist falsch", "Für dein Konto ist kein Passwort gesetzt.", "Die Änderung ist gerade nicht möglich."
 	const locked = "Zu viele Fehlversuche."
 	const maxFailures = 5 // wie maxOwnPasswordFailures
 	for number, form := range []struct {

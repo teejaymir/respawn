@@ -118,7 +118,10 @@ func TestBuildSeatMap(t *testing.T) {
 	}
 
 	// 1. Logged in, may choose
-	seatMap, freeSeats := buildSeatMap(plan, reservations, mapOptions{viewerID: viewerID, showsDetails: true, canSelectFreeSeat: true})
+	seatMap, freeSeats := buildSeatMap(plan, reservations, mapOptions{viewerID: viewerID, showsDetails: true, canSelectFreeSeat: true, chooseURL: "/events/5/seat"})
+	if seatMap.ChooseURL != "/events/5/seat" || seatMap.ViewerSeat != "B-01" {
+		t.Errorf("the buttons ask with %q and %q, want the address and the viewer's seat B-01", seatMap.ChooseURL, seatMap.ViewerSeat)
+	}
 	expectedStates := []string{seatStateFree, seatStateFree, seatStateOwn, seatStateTaken, seatStateBlocked, seatStateUnnumbered, "", seatStateFree}
 	for i, cell := range seatMap.Cells {
 		if cell.State != expectedStates[i] {
@@ -166,6 +169,9 @@ func TestBuildSeatMap(t *testing.T) {
 	}
 	if !seatMap.IsAssigning || len(freeSeats) != 3 {
 		t.Errorf("assign mode: IsAssigning %v, free seats %+v", seatMap.IsAssigning, freeSeats)
+	}
+	if seatMap.ChooseURL != "" || seatMap.ViewerSeat != "" {
+		t.Errorf("the orga is asked with %q and %q, want one click without a question", seatMap.ChooseURL, seatMap.ViewerSeat)
 	}
 }
 

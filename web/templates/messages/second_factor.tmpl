@@ -1,0 +1,7 @@
+{{/* Messages of internal/secondfactor (Admin → Zwei-Faktor-Anmeldung). Those of the own code are in account.tmpl. */}}
+
+{{define "second_factor.requirement_saved"}}Gespeichert. Die Änderung gilt sofort.{{end}}
+{{define "second_factor.locked_during_impersonation"}}Während einer Übernahme kannst du die Pflicht nicht ändern. Beende sie zuerst.{{end}}
+{{define "second_factor.accounts_during_impersonation"}}Während einer Übernahme zeigt Respawn nicht, wie viele einen Code haben. Beende sie zuerst.{{end}}
+{{define "second_factor.own_factor_missing"}}Nichts gespeichert: Deine Sitzung hat keinen zweiten Faktor. Richte zuerst deinen eigenen Code ein, unter „Mein Konto“ → „Zwei-Faktor-Anmeldung“. Hast du schon einen, melde dich ab und mit Code wieder an.{{end}}
+{{define "second_factor.key_missing"}}Einschalten geht nicht: Auf dem Server fehlt APP_SECRET_KEY, ohne den niemand einen Code einrichten kann. Wie du ihn setzt, steht im Wiki unter „Konfiguration“. Ausschalten geht auch ohne ihn.{{end}}

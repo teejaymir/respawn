@@ -88,7 +88,7 @@ func TestNewAttendeeRow(t *testing.T) {
 		{"no birth date without a minimum age", time.Time{}, 0, 0, true, false},
 	}
 	for _, testCase := range testCases {
-		row := newAttendeeRow(Attendee{UserID: 9, BirthDate: testCase.birthDate}, share, startDay, testCase.minAge)
+		row := newAttendeeRow(Event{MinAge: testCase.minAge}, Attendee{UserID: 9, BirthDate: testCase.birthDate}, share, startDay)
 		if row.AgeAtStart != testCase.wantAge || row.HasNoAge != testCase.wantHasNoAge || row.IsUnderage != testCase.wantIsUnderage {
 			t.Errorf("%s: got age %d, no age %v, underage %v; want %d, %v, %v", testCase.description,
 				row.AgeAtStart, row.HasNoAge, row.IsUnderage, testCase.wantAge, testCase.wantHasNoAge, testCase.wantIsUnderage)
@@ -102,17 +102,31 @@ func TestNewAttendeeRow(t *testing.T) {
 	}
 }
 
-// TestEntryFeeField checks the entry fee field: empty is free, unreadable is nil, and a saved
-// fee comes back into the field so that saving again keeps the same amount.
+// TestEntryFeeField checks the choice and the amount: "free" drops the amount, with an entry fee there must be one,
+// a missing or unknown choice is never free, and a saved fee comes back into the field so that saving again keeps it.
 func TestEntryFeeField(t *testing.T) {
-	if fee := parseEntryFee(""); fee == nil || *fee != 0 {
-		t.Errorf("empty field: got %v, want 0", fee)
-	}
-	if fee := parseEntryFee("25"); fee == nil || *fee != 2500 {
-		t.Errorf("25: got %v, want 2500", fee)
-	}
-	if fee := parseEntryFee("abc"); fee != nil {
-		t.Errorf("abc: got %d, want nil", *fee)
+	const notValid = -1
+	for _, testCase := range []struct {
+		choice, value string
+		want          int
+	}{
+		{entryFeeChoiceFree, "", 0},
+		{entryFeeChoiceFree, "25", 0},
+		{entryFeeChoiceFree, "abc", 0},
+		{entryFeeChoiceCosts, "25", 2500},
+		{entryFeeChoiceCosts, "0,01", 1},
+		{entryFeeChoiceCosts, "", notValid},
+		{entryFeeChoiceCosts, "0", notValid},
+		{entryFeeChoiceCosts, "0,00", notValid},
+		{entryFeeChoiceCosts, "abc", notValid},
+		{"", "25", notValid},
+		{"", "", notValid},
+		{"2", "25", notValid},
+	} {
+		fee := parseEntryFee(testCase.choice, testCase.value)
+		if got := fee; (got == nil) != (testCase.want == notValid) || got != nil && *got != testCase.want {
+			t.Errorf("choice %q, amount %q: got %v, want %d", testCase.choice, testCase.value, got, testCase.want)
+		}
 	}
 	if value := formatEntryFeeValue(0); value != "" {
 		t.Errorf("free event: got %q, want an empty field", value)
@@ -121,7 +135,7 @@ func TestEntryFeeField(t *testing.T) {
 		t.Errorf("1250 cents: got %q, want %q", value, want)
 	}
 	for _, cents := range []int{5, 50, 1250, 2500, maxEntryFeeCents} {
-		if fee := parseEntryFee(formatEntryFeeValue(cents)); fee == nil || *fee != cents {
+		if fee := parseEntryFee(entryFeeChoiceCosts, formatEntryFeeValue(cents)); fee == nil || *fee != cents {
 			t.Errorf("%d cents: back from the field as %v", cents, fee)
 		}
 	}
@@ -238,10 +252,66 @@ func TestAttendeeRowPayer(t *testing.T) {
 		{"payer account deleted", &payments.HeldShare{PayerUserID: 0}, true, true},
 	}
 	for _, testCase := range testCases {
-		row := newAttendeeRow(Attendee{UserID: 9}, testCase.share, time.Now(), 0)
+		row := newAttendeeRow(Event{}, Attendee{UserID: 9}, testCase.share, time.Now())
 		if row.IsPaidByOther() != testCase.wantIsPaidByOther || row.IsPayerDeleted() != testCase.wantIsDeleted {
 			t.Errorf("%s: got paid by other %v, deleted %v; want %v, %v", testCase.description,
 				row.IsPaidByOther(), row.IsPayerDeleted(), testCase.wantIsPaidByOther, testCase.wantIsDeleted)
 		}
+	}
+}
+
+// TestNewStatusChoices checks that a free event does not offer "bezahlt", except to a person who has it, and that an
+// event with an entry fee offers everything.
+func TestNewStatusChoices(t *testing.T) {
+	withEntryFee := Event{EntryFeeCents: 2500}
+	for _, testCase := range []struct {
+		description   string
+		event         Event
+		currentStatus string
+		wantPaid      bool
+	}{
+		{"entry fee, new person", withEntryFee, "", true},
+		{"entry fee, registered", withEntryFee, attendance.StatusRegistered, true},
+		{"free, new person", Event{}, "", false},
+		{"free, registered", Event{}, attendance.StatusRegistered, false},
+		{"free, orga", Event{}, attendance.StatusOrga, false},
+		{"free, paid earlier", Event{}, attendance.StatusPaid, true},
+	} {
+		hasPaid, count := false, 0
+		for _, option := range newStatusChoices(testCase.event, testCase.currentStatus) {
+			hasPaid = hasPaid || option.Value == attendance.StatusPaid
+			count++
+		}
+		if wantCount := map[bool]int{true: 3, false: 2}[testCase.wantPaid]; hasPaid != testCase.wantPaid || count != wantCount {
+			t.Errorf("%s: paid offered %v among %d statuses, want %v among %d", testCase.description, hasPaid, count, testCase.wantPaid, wantCount)
+		}
+	}
+}
+
+// TestUpdateNotes checks what the message after saving an event adds: nothing if nothing went, otherwise the exact
+// numbers, and the warning of an event that became free with too many people.
+func TestUpdateNotes(t *testing.T) {
+	overbooked := Event{MaxParticipants: 2, ParticipantCount: 3}
+	for _, testCase := range []struct {
+		result UpdateResult
+		want   string
+	}{
+		{UpdateResult{}, ""},
+		{UpdateResult{ReleasedSeatCount: 3, RemovedEntryCount: 4}, " 3 Sitzplätze freigegeben, 4 Turnier-Einträge entfernt (Tokens erstattet)."},
+		{UpdateResult{ReleasedSeatCount: 1}, " 1 Sitzplatz freigegeben."},
+		{UpdateResult{RemovedEntryCount: 1}, " 1 Turnier-Eintrag entfernt (Tokens erstattet)."},
+		{UpdateResult{Event: overbooked}, ""},
+		{UpdateResult{Event: overbooked, IsOverbookedNow: true}, " Achtung: Es sind mehr Leute angemeldet, als Plätze da sind (3 / 2)."},
+	} {
+		if got := updateNotes(testCase.result); got != testCase.want {
+			t.Errorf("%+v: %q, want %q", testCase.result, got, testCase.want)
+		}
+	}
+}
+
+// TestSeatReleasedReasonFits checks that the reason in the message about a freed seat is not longer than one of the orga.
+func TestSeatReleasedReasonFits(t *testing.T) {
+	if length := len([]rune(messages.Text("events.seat_released_reason"))); length > seats.MaxSeatChangeReasonLength {
+		t.Errorf("reason has %d characters, allowed are %d", length, seats.MaxSeatChangeReasonLength)
 	}
 }

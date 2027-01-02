@@ -1,5 +1,5 @@
 {{/* Notification mail: the seat selection of an event has opened (internal/notifications, kind
-   event_seat_selection_opened), subject and plain text – to paid participants without a seat.
+   event_seat_selection_opened), subject and plain text – to participants without a seat who may pick one.
    Data: notifications.SeatEmailData. */}}
 {{define "subject"}}Platzwahl geöffnet: {{.Data.Event}}{{end}}
 {{define "content"}}Hallo,

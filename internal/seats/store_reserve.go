@@ -1,5 +1,5 @@
-// Database access for the seats of people: taking one, freeing it, and freeing the seat of someone who may
-// no longer have one.
+// Database access for the seats of people: taking one and freeing it. Freeing the seat of someone who may no longer
+// have one is in store_ineligible.go.
 
 package seats
 
@@ -10,7 +10,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"respawn/internal/attendance"
 	"respawn/internal/database"
 )
 
@@ -30,7 +29,8 @@ type reserveRequest struct {
 // cannot slip in between check and write:
 //
 //  1. The event is locked FOR KEY SHARE (eventLockForSeats): unknown or just deleted →
-//     ErrEventNotFound, no seating plan → ErrNoSeatingPlan.
+//     ErrEventNotFound, no seating plan → ErrNoSeatingPlan. Whether it costs an entry fee stays as read
+//     here, too: saving the event waits for this transaction and then frees the seat (ReleaseAllIneligible).
 //  2. The registration is locked FOR SHARE: a refund or a status change that sets the person
 //     back to "registered" (and releases their seat in the same transaction) waits for the
 //     reservation or makes it fail. Not registered → ErrNotRegistered; a status that may not
@@ -65,7 +65,8 @@ func (s *Store) Reserve(ctx context.Context, request reserveRequest) (ReserveRes
 		if err != nil {
 			return err
 		}
-		if !attendance.CanHoldSeat(status) || (!request.IsByOrga && !attendance.CanChooseOwnSeat(status)) {
+		rules := event.Rules()
+		if !rules.CanHoldSeat(status) || (!request.IsByOrga && !rules.CanChooseOwnSeat(status)) {
 			return ErrNotEligible
 		}
 		if !request.IsByOrga && !event.Window.IsOpen(time.Now()) {
@@ -150,7 +151,7 @@ func (s *Store) ReleaseOwn(ctx context.Context, eventID, userID int64) (*Seat, e
 		if err != nil {
 			return err
 		}
-		if !attendance.CanChooseOwnSeat(status) {
+		if !event.Rules().CanChooseOwnSeat(status) {
 			return ErrNotEligible
 		}
 		if !event.Window.IsOpen(time.Now()) {
@@ -170,28 +171,6 @@ func deleteSeatOf(ctx context.Context, q database.Querier, eventID, userID int64
 	err := q.QueryRow(ctx, `
 		DELETE FROM event_seats WHERE event_id = $1 AND user_id = $2 RETURNING seat_group, seat_number`,
 		eventID, userID).Scan(&seat.Group, &seat.Number)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &seat, nil
-}
-
-// ReleaseIfIneligible frees the seat of a person whose registration no longer allows one
-// (attendance.SeatHoldingStatuses) – inside the transaction that changed the status (refund in
-// internal/payments, status change by the orga in internal/events), so no reservation can
-// slip in between. Returns the freed seat; nil if nothing was freed.
-func ReleaseIfIneligible(ctx context.Context, tx pgx.Tx, eventID, userID int64) (*Seat, error) {
-	var seat Seat
-	err := tx.QueryRow(ctx, `
-		DELETE FROM event_seats
-		WHERE event_id = $1 AND user_id = $2
-		  AND NOT EXISTS (SELECT 1 FROM event_attendees
-		                  WHERE event_id = $1 AND user_id = $2 AND status = ANY ($3))
-		RETURNING seat_group, seat_number`, eventID, userID, attendance.SeatHoldingStatuses).
-		Scan(&seat.Group, &seat.Number)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

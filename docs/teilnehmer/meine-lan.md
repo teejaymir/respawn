@@ -37,7 +37,7 @@ Wie es geht und was ohne Verbindung passiert, steht unter [Respawn als App insta
 
 Oben steht das Event, um das es geht: das **laufende**, an dem du teilnimmst, sonst das **nächste**, für das du
 angemeldet bist. Den Ort des Events siehst du darunter; hat er eine Website, ist sein Name ein Link dorthin. Daneben siehst du deinen **Status** (angemeldet, bezahlt oder Orga); hat jemand anderes deinen Eintritt bezahlt, steht dabei „bezahlt von <Nickname>“. Bist du nur
-angemeldet, erinnert ein Hinweis daran, dass Platzwahl und Turniere erst nach der Zahlung möglich sind – mit
+angemeldet und kostet das Event Eintritt, erinnert ein Hinweis daran, dass Platzwahl und Turniere erst nach der Zahlung möglich sind – mit
 einem Link zur [Event-Seite](events.md#eintritt-bezahlen).
 
 ## Dein Platz
@@ -45,7 +45,7 @@ einem Link zur [Event-Seite](events.md#eintritt-bezahlen).
 Hat das Event einen Sitzplan, zeigt die Karte **Dein Platz**:
 
 - **Dein Platz** (z. B. *A-07*), wenn du einen hast, mit einem Link zum Sitzplan.
-- **Platz wählen**, solange die Platzwahl läuft und du bezahlt hast, mit dem Zeitpunkt, bis wann es geht.
+- **Platz wählen**, solange die Platzwahl läuft und du bezahlt hast (bei freiem Eintritt: angemeldet bist), mit dem Zeitpunkt, bis wann es geht.
 - **Die Platzwahl öffnet am …**, wenn sie noch nicht begonnen hat.
 - Einen Hinweis, wenn dir für die Wahl noch die Zahlung fehlt, die Wahl vorbei ist oder die Orga die Plätze
   vergibt (so auch für Mitglieder des Orga-Teams).

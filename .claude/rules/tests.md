@@ -13,13 +13,16 @@ Aufbau, Fakes und Ablauf: [docs/entwicklung/tests.md](../../docs/entwicklung/tes
   die Ports davor nutzen `make e2e` und die Screenshots).
 - **Ports für Wegwerf-Datenbanken liegen unter 32768.** Darüber (32768–60999) vergibt Linux die Ports für ausgehende Verbindungen.
   Ist der gewünschte gerade vergeben, startet der Container nicht. Grund: So brach ein Belastungstest ab.
+- **Nach Versuchen mit Containern auch nach übrigen Prozessen und Volumes sehen:** `podman ps -a`, `pgrep -af conmon`, `podman volume ls`; Container mit `podman rm -f -v` entfernen. Grund: In #300 schrieb ein vergessener Testcontainer
+  rund 350 MB ins Journal des Rechners.
 - **Regeln ohne HTTP und Datenbank** als Unit-Test: reine Funktionen, `Validate()`, Engine. Was an SQL, Sperren oder Rechten
   hängt, als e2e-Test über HTTP.
 - **e2e-Tests** stehen im passenden `test/e2e/<bereich>_test.go`. Ein neuer Bereich bekommt eine Methode `testX` und einen Eintrag
   in `test/e2e/regression_test.go`. Die Bereiche laufen in fester Reihenfolge und bauen aufeinander auf. Prüfungen als
   `s.check(t, "Name", erwartet, bekommen)`.
 - **Registrieren** nur über `s.registerPlayer` oder `client.register`/`registerFrom` (Formular-Stempel, eigene Testadresse je
-  Anfrage gegen die Grenze je Netz); nie direkt `post(t, "/register", …)`.
+  Anfrage gegen die Grenze je Netz); nie direkt `post(t, "/register", …)`. Auch `/account/email` hat eine Grenze je Netz: `post` und `postHTMX` geben dafür von selbst
+  jeder Anfrage eine eigene Testadresse.
 - **Negativtests gehören dazu:** Jede neue Route bekommt die Gegenprobe – ohne Login (Weiterleitung/401), ohne Recht (403),
   fremdes Objekt (403/404), Entwurf öffentlich (404). Neue Eingabefelder, die öffentlich erscheinen, bekommen einen
   XSS-Test (`<script>` erscheint nur escaped).
@@ -32,8 +35,8 @@ Aufbau, Fakes und Ablauf: [docs/entwicklung/tests.md](../../docs/entwicklung/tes
   Vorgang gerade auswählt, und liefert seine Meldung (`s.duringChange` für jede andere Änderung). `s.deletedAfterCommit` (Store) und
   `s.deletedBeforeRead` (Anfrage) löschen den Datensatz gleich nach dem Speichern. Keine festen Pausen.
 - **Ändert ein Test etwas, während ein Vorgang aufs Hashen wartet, hält er die Plätze mit `auth.HoldPasswordChecks`**, statt sie mit echter Arbeit zu füllen. Grund: Sonst
-  hängt das Ergebnis davon ab, wie schnell der Rechner hasht. Dass der Vorgang schon wartet, ist von außen nicht zu sehen; nur dafür ist eine kurze Pause erlaubt, mit
-  Grund im Kommentar (Vorlage `whileHashing` in `test/e2e/keycloak_new_password_races_test.go`).
+  hängt das Ergebnis davon ab, wie schnell der Rechner hasht. Dass der Vorgang schon wartet, zeigt `waitForPasswordChecks`, auch hier also keine feste Pause (Vorlage `whileHashing` in
+  `test/e2e/keycloak_new_password_races_test.go`).
 - **Geänderte Sperrfolgen bekommen zusätzlich einen Belastungstest**, einmalig und nicht im Repo: mindestens 20 Arbeiter mischen die
   betroffenen Vorgänge mit dem Löschen von Events und Konten, gegen eine Wegwerf-Datenbank und vorher wie nachher. Es zählt `deadlocks` in
   `pg_stat_database`. Bei #200 fand er Verklemmungen, die beim Lesen niemand gesehen hatte. **Er zählt für jeden Vorgang, wie oft er
@@ -60,6 +63,7 @@ Aufbau, Fakes und Ablauf: [docs/entwicklung/tests.md](../../docs/entwicklung/tes
   ersten Konto, ein leerer Bericht wäre nicht aufgefallen.
 - **Greift ein Test in einem bestimmten Moment ein, prüft er auch, dass dieser Moment wirklich da war** (Vorlage `waitRestarted` in `test/e2e/lock_order_late_rows_test.go`). Grund: Der neue
   Abbruch-Test in #243 brach schon nach einer abgelehnten Anfrage ab. Er prüfte also nichts und war trotzdem grün, aufgefallen ist es erst beim Ausbauen.
+- **Verspricht ein Test „genau eins“, muss er auch eins zu viel bemerken.** Grund: In #301 prüfte einer nur „mindestens einen“ Platz fürs Hashen, eine doppelte Berechnung wäre durchgerutscht.
 - **Ändert eine Anfrage nach außen etwas, bricht ein Test genau während dieser Anfrage ab**, nicht erst danach (Vorlage `abortRequest` in `test/e2e/keycloak_move_test.go`). Grund: In #245 hielt Respawn
   das Einschalten in Keycloak für gescheitert, obwohl es geklappt hatte, und das Konto blieb offen.
 - **Wird ein Vergleich oder eine Prüfung strenger, zeigt ein Test auch, was weiter durchgehen muss**, etwa Großschreibung und Umlaute. Grund: Bei #242 schloss

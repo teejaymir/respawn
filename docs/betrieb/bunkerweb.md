@@ -127,13 +127,22 @@ APP_TRUSTED_PROXIES=10.89.0.10      # Adresse von BunkerWeb, wie die App sie sie
 ```
 
 - `APP_TRUSTED_PROXIES` **nur auf die Adresse von BunkerWeb** setzen, am besten mit fester Adresse im
-  Container-Netz (in der Compose-Datei `ipv4_address`). Erst dann zählen Anfrage-Protokoll, Sitzungen und
+  Container-Netz (in der Compose-Datei `ipv4_address`, mit `ip_range` wie in diesem [Beispiel](https.md#was-die-app-vom-proxy-braucht)). Erst dann zählen Anfrage-Protokoll, Sitzungen und
   Login-Sperre den echten Besucher. Nie ein Netz eintragen, aus dem auch Besucher kommen können: Von dort aus lässt
   sich mit dem Header `X-Forwarded-For` jede beliebige Adresse vortäuschen.
-- BunkerWeb selbst muss die echten Adressen sehen, sonst treffen Limits und Sperren alle zugleich. Prüfe das in
-  seinem Access-Log: Unter rootless Podman ersetzt die Portweiterleitung sie oft durch eine interne Adresse.
-- Den Port der App **nicht** veröffentlichen (in der Compose-Datei den Block `ports:` des Dienstes `app` entfernen),
-  sonst lässt sich BunkerWeb umgehen.
+- **Prüfe vorher, dass BunkerWeb selbst die echten Adressen sieht.** Steht in seinem Access-Log für alle seine eigene Adresse aus dem Container-Netz, trage nichts ein. Steht sie schon dort, wie es dieses Wiki bis Version `0.7.1` beschrieb, [nimm sie heraus](https.md#unter-app_trusted_proxies-steht-schon-etwas): Sonst kann jeder Besucher
+  Respawn mit dem Header `X-Forwarded-For` eine beliebige Adresse vortäuschen, und keine Grenze je Netz greift mehr. So ist es unter rootless Podman, weil die Portweiterleitung des BunkerWeb-Containers alle Adressen ersetzt. Limits und
+  Bans von BunkerWeb treffen dann ebenfalls alle zugleich. Abhilfe schafft BunkerWeb direkt auf dem Server (Linux-Paket) statt im Container, mit `REVERSE_PROXY_HOST=http://127.0.0.1:8080` und `APP_PORT=127.0.0.1:8080`. **Ausprobiert haben wir das
+  noch nicht.** Danach sieht Respawn die Adresse seines eigenen Containers, weiter mit Schritt 3 unter
+  [HTTPS → Sie gehört dem Container `app` selbst](https.md#sie-gehört-dem-container-app-selbst).
+- **BunkerWeb auf einem anderen Rechner** als Respawn ist ausprobiert, dort als Container: In seinem Access-Log und bei Respawn standen die echten Adressen der Besucher, und eine vorgetäuschte kam nicht durch.
+  Ob BunkerWeb sie sieht, hängt auch hier davon ab, wie sein Container läuft (siehe oben), sieh also zuerst in sein Access-Log. Danach in dieser Reihenfolge:
+  1. Beschränke den Port der App mit der Firewall auf den Rechner von BunkerWeb (bei Docker [Schritt 2 hier](https.md#sie-gehört-dem-container-app-selbst) beachten). Von jedem anderen Gerät aus darf `http://<server-ip>:8080` danach nicht mehr antworten.
+  2. Sieh im Log von Respawn nach, unter welcher Adresse BunkerWeb ankommt (`client=…` in den Zeilen `request`). Ist es die des Containers `app` selbst, gib ihm zuerst eine feste ([Beispiel](https.md#was-die-app-vom-proxy-braucht)).
+  3. Trage erst jetzt genau diese Adresse ein. Vorher könnte jeder, der den Port direkt erreicht, eine beliebige vortäuschen.
+- Am Ende [prüfen, ob es stimmt](https.md#prüfen-ob-es-stimmt).
+- Den Port der App **nicht** veröffentlichen, solange BunkerWeb im selben Container-Netz läuft (in der Compose-Datei den Block `ports:` des
+  Dienstes `app` entfernen), sonst lässt sich BunkerWeb umgehen.
 - Unter **Admin → Darstellung** die [öffentliche Adresse](../orga/darstellung.md) auf `https://…` setzen.
 
 ## Handgriffe außerhalb des Templates
@@ -191,12 +200,16 @@ eine eigene Adresse, darfst du sie im Schritt **Lan party network** enger stelle
 - Gesperrt wird nach Antworten mit 400, 401, 403, 404, 405 und 444, auch wenn sie von der App kommen. `429`
   (Limit erreicht) zählt absichtlich nicht, sonst würde aus einer kurzen Spitze eine Sperre der ganzen Halle.
 - Unabhängig davon sperrt Respawn selbst das Anmelden: nach 5 Fehlversuchen je E-Mail-Adresse und IP und nach 50 je
-  IP, jeweils für 10 Minuten. Hinter einer gemeinsamen Adresse trifft die zweite Grenze alle.
+  IP, jeweils für 10 Minuten, mit eingeschaltetem Keycloak außerdem nach 15 Versuchen je E-Mail-Adresse und IP, für die der Server keine Zeit hatte (nicht in Version `0.7.1`). Hinter einer gemeinsamen Adresse trifft die erste Grenze das Konto in der ganzen Halle und die zweite alle, außer auf
+  [bekannten Geräten](../orga/sicherheit.md#bekannte-geräte). Die Limits und Bans von BunkerWeb machen diesen Unterschied nicht.
 - Auch die Registrierung hat eine eigene Grenze in Respawn: höchstens 10 neue Konten je Stunde und Client-Adresse
   (IPv6 je /64-Netz). Sie braucht `APP_TRUSTED_PROXIES` – ohne die Variable sieht die App nur die Adresse von BunkerWeb,
   und alle Besucher teilen sich die 10 Konten. BunkerWeb begrenzt die Anfragen je Sekunde (`LIMIT_REQ_RATE_1`),
   Respawn die angelegten Konten je Stunde; beide Grenzen gelten nebeneinander. Stehen alle Gäste hinter einer öffentlichen
   Adresse, lass sie sich **vor der LAN** registrieren (von zu Hause) oder leg die Konten über die Verwaltung an.
+- Ebenso höchstens 30-mal je Stunde und Client-Adresse sagt Respawn, ob es zu einer E-Mail-Adresse ein Konto gibt (beim Registrieren und
+  beim Ändern der eigenen Adresse zusammen). Auch dafür braucht es `APP_TRUSTED_PROXIES`
+  ([Aktive Sperren](../orga/sicherheit.md#aktive-sperren)).
 - Die Sperre von BunkerWeb greift mit ein paar Sekunden Verzögerung.
 - **Du nutzt das Template schon länger?** Frühere Fassungen gaben drei der Raten je Minute an. Erneuere das Template
   ([in der Weboberfläche](#in-der-weboberfläche) oder [als Plugin-Ordner](#als-plugin-ordner)); Dienste übernehmen die
@@ -254,12 +267,14 @@ Beide weisen Besucher ab, wissen aber nichts voneinander. Was der Gast sieht, ve
 
 | Anzeichen beim Gast | Wer sperrt | Aufheben |
 |---|---|---|
-| Seite im Aussehen von Respawn, Meldung wie „Zu viele Fehlversuche“ oder „zu viele Konten“ | Respawn | **Admin → Sicherheit → Entsperren** ([Sicherheit](../orga/sicherheit.md)) |
+| Seite im Aussehen von Respawn, Meldung wie „Zu viele Fehlversuche“, „sehr viele Versuche, während der Server ausgelastet war“, „zu viele Konten“ oder „zu viele E-Mail-Adressen“ | Respawn | **Admin → Sicherheit → Entsperren** ([Sicherheit](../orga/sicherheit.md)) |
 | nüchterne Seite `403 Forbidden` auf jeder Adresse | BunkerWeb (Ban) | `bwcli unban <ip>` |
 | nüchterne Seite `429 Too Many Requests`, nach ein paar Sekunden wieder weg | BunkerWeb (Limit) | nicht nötig; Werte im Template prüfen |
 
 Ohne `APP_TRUSTED_PROXIES` sieht Respawn nur die Adresse von BunkerWeb: Dann steht bei jeder Sperre unter
-**Admin → Sicherheit** dasselbe Netz, und eine Sperre trifft alle Besucher.
+**Admin → Sicherheit** dasselbe Netz, und eine Sperre trifft alle Besucher. Nach genug Anmeldungen steht dort auch der Hinweis
+[Gemeinsame Adresse](../orga/sicherheit.md#gemeinsame-adresse).
+Ist die Variable gesetzt und der Hinweis rot, stimmt der Eintrag wahrscheinlich nicht ([Schritte](https.md#unter-app_trusted_proxies-steht-schon-etwas)).
 
 ## Fehlersuche
 

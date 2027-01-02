@@ -36,7 +36,7 @@ func (h *Handler) respondWithAssignment(w http.ResponseWriter, r *http.Request, 
 
 // assignSeat (POST /management/events/{id}/seats, fields user_id, seat and the optional reason –
 // the click on a free or blocked seat on the page of seatPickData) puts a person on a seat or
-// moves them – without the window, but only paid participants and the orga
+// moves them – without the window, but only who may hold a seat in the event
 // (Service.Assign). A blocked seat can be assigned: that lifts its block for this event, and the
 // message says so (a block of the seating plan stays in the plan and in other events). A
 // change is reported by the hook SeatChanged (mail and push to the person, with the reason

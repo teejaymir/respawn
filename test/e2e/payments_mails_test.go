@@ -245,4 +245,20 @@ func (s *suite) testPaymentMails(t *testing.T) {
 		has(lastText(svenEmail), "Betrag: "+euros("20,00")+" von "+euros("25,00")))
 	s.check(t, "(10) Käufer: „Erstattung an dich“ mit beiden Beträgen", "1|1", has(subjects(buyer4Email), toPayerHeader)+"|"+
 		has(lastText(buyer4Email), "Betrag: "+euros("20,00")+" von "+euros("25,00")))
+
+	// ---------- (11) Erst wird das Event frei, dann kommt das Geld zurück: Die Mail macht niemandem Sorgen um die Anmeldung ----------
+	const notPaidText, freeText = "Deine Anmeldung gilt jetzt wieder als nicht bezahlt.", "Das Event kostet inzwischen keinen Eintritt mehr. Bist du angemeldet, bleibst du es"
+	s.check(t, "(11) Mit Eintritt: „wieder nicht bezahlt“", "1|0", has(lastText(svenEmail), notPaidText)+"|"+has(lastText(svenEmail), freeText))
+	lastHTML := func(email string) string {
+		mails := paymentMails(email)
+		return mails[len(mails)-1].HTML()
+	}
+	nora, noraEmail := newConfirmed("PmNora")
+	s.attend(t, nora, eventID)
+	pay(nora, nil)
+	s.exec(t, "UPDATE events SET entry_fee_cents = 0 WHERE id = $1", eventID)
+	s.check(t, "(11) Nora beim freien Event erstattet", "200", s.adminClient.postHTMX(t, "/management/events/"+eventID+"/attendees/"+nora.userID+"/refund", nil).code())
+	runNotifications()
+	s.check(t, "(11) Frei geworden: Die Anmeldung bleibt, kein „nicht bezahlt“, in Text und HTML", "1|1|0|1|0", has(subjects(noraEmail), refundedHeader)+"|"+
+		has(lastText(noraEmail), freeText)+"|"+has(lastText(noraEmail), notPaidText)+"|"+has(lastHTML(noraEmail), freeText)+"|"+has(lastHTML(noraEmail), notPaidText))
 }

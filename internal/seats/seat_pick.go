@@ -121,7 +121,7 @@ func (h *Handler) loadSeatPick(w http.ResponseWriter, r *http.Request, mode stri
 			h.render.Fail(w, r, errAttendeeNotFound)
 			return seatPickData{}, false
 		}
-		holder, err := h.service.GetSeatHolder(ctx, event.ID, userID)
+		holder, err := h.service.GetSeatHolder(ctx, event, userID)
 		if err != nil {
 			h.render.Fail(w, r, translateManagementError(err, Seat{}))
 			return seatPickData{}, false

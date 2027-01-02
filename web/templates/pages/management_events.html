@@ -32,7 +32,7 @@
               {{if .IsRegistrationPending}}<span class="table__secondary">Anmeldung ab {{formatDate .RegistrationOpensAt}}</span>{{end}}
             </td>
             <td>
-              {{.PaidCount}} / {{.MaxParticipants}}{{if .IsFull}} <span class="tag">ausgebucht</span>{{end}}
+              {{.TakenPlaces}} / {{.MaxParticipants}}{{if .IsFull}} <span class="tag">ausgebucht</span>{{end}}
               <span class="table__secondary">{{.ParticipantCount}} angemeldet</span>
             </td>
             <td class="table__actions table__actions--wrap">

@@ -55,6 +55,20 @@ func TestClientAddress(t *testing.T) {
 	}
 }
 
+// TestFromContext checks that the context of a request carries the same address as the request, and any other context none.
+func TestFromContext(t *testing.T) {
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	request.RemoteAddr = "192.0.2.10:5000"
+	Middleware(nil)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		if got := FromContext(r.Context()); got != "192.0.2.10" || got != From(r) {
+			t.Errorf("from the context %q, from the request %q, want 192.0.2.10", got, From(r))
+		}
+	})).ServeHTTP(httptest.NewRecorder(), request)
+	if got := FromContext(request.Context()); got != "" {
+		t.Errorf("without middleware %q, want none", got)
+	}
+}
+
 // TestFromWithoutMiddleware checks the fallback to RemoteAddr.
 func TestFromWithoutMiddleware(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/", nil)

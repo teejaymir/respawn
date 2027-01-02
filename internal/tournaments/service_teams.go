@@ -73,8 +73,8 @@ func (s *Service) RemoveIneligibleEntries(ctx context.Context, eventID, userID i
 	return s.store.RemoveIneligibleEntries(ctx, eventID, userID, newStatus)
 }
 
-// RemoveIneligibleOrga removes the orga from the open tournaments of an event that no longer lets them take part, and
-// returns the number of removed entries.
-func (s *Service) RemoveIneligibleOrga(ctx context.Context, eventID int64) (int, error) {
-	return s.store.RemoveIneligibleOrga(ctx, eventID)
+// RemoveIneligible removes everybody from the open tournaments of an event who may no longer take part, and returns the
+// number of removed entries. Call it after the event is saved: see Store.RemoveIneligible.
+func (s *Service) RemoveIneligible(ctx context.Context, eventID int64) (int, error) {
+	return s.store.RemoveIneligible(ctx, eventID)
 }

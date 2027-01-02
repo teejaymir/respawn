@@ -147,8 +147,9 @@ func (s *Service) finishResetInKeycloak(ctx context.Context, identity keycloak.I
 	change := PasswordChange{KeycloakSubject: identity.Subject, Email: identity.Email}
 	defer func() { s.PasswordChanged.Fire(ctx, change) }()
 
-	// 1. Find, link or create the Respawn account, as the login would on the next attempt
-	user, err := s.resolveAccountForIdentity(ctx, identity, settings, func() (auth.PasswordHash, error) { return passwordHash, nil })
+	// 1. Find, link or create the Respawn account, as the login would on the next attempt. The own one-time code is not asked for: nobody is
+	// logged in here, and the next login still needs it
+	user, err := s.resolveAccountForIdentity(ctx, identity, settings, withoutLogin, func() (auth.PasswordHash, error) { return passwordHash, nil })
 	if err != nil {
 		return auth.User{}, err
 	}

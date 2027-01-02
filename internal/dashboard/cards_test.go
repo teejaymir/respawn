@@ -18,11 +18,16 @@ func TestNewSeatCard(t *testing.T) {
 	now := time.Date(2026, 11, 13, 20, 0, 0, 0, time.UTC)
 	hourBefore, hourAfter := now.Add(-time.Hour), now.Add(time.Hour)
 	var seatingPlanID int64 = 1
-	// seatEvent returns an event with a seating plan whose selection runs from opensAt to closesAt.
+	// seatEvent returns an event with an entry fee and a seating plan whose selection runs from opensAt to closesAt.
 	seatEvent := func(viewerStatus string, opensAt, closesAt *time.Time, seatGroup string) events.Event {
-		return events.Event{ID: 4, SeatingPlanID: &seatingPlanID, ViewerStatus: viewerStatus,
+		return events.Event{ID: 4, EntryFeeCents: 2500, SeatingPlanID: &seatingPlanID, ViewerStatus: viewerStatus,
 			StartsAt: now.Add(-2 * time.Hour), EndsAt: now.Add(24 * time.Hour),
 			SeatReservationOpensAt: opensAt, SeatReservationClosesAt: closesAt, ViewerSeatGroup: seatGroup, ViewerSeatNumber: 7}
+	}
+	// free returns the same event without an entry fee.
+	free := func(event events.Event) events.Event {
+		event.EntryFeeCents = 0
+		return event
 	}
 	testCases := []struct {
 		name          string
@@ -40,6 +45,9 @@ func TestNewSeatCard(t *testing.T) {
 		{"registered, selection open", seatEvent(attendance.StatusRegistered, &hourBefore, nil, ""), seatNeedsPayment, ""},
 		{"registered, selection opens later", seatEvent(attendance.StatusRegistered, &hourAfter, nil, ""), seatNeedsPayment, ""},
 		{"registered, selection closed", seatEvent(attendance.StatusRegistered, &hourBefore, &hourBefore, ""), seatSelectionClosed, ""},
+		{"free, registered, selection open", free(seatEvent(attendance.StatusRegistered, &hourBefore, nil, "")), seatCanChoose, ""},
+		{"free, registered, selection opens later", free(seatEvent(attendance.StatusRegistered, &hourAfter, nil, "")), seatOpensLater, ""},
+		{"free, orga has no selection", free(seatEvent(attendance.StatusOrga, &hourBefore, nil, "")), seatOrgaAssigns, ""},
 	}
 	for _, testCase := range testCases {
 		card := newSeatCard(testCase.event, now, time.UTC)
@@ -59,12 +67,15 @@ func TestNewSeatCard(t *testing.T) {
 	}
 }
 
-// TestNewEventSummary checks that only registered (unpaid) viewers are marked as unpaid.
+// TestNewEventSummary checks that only registered viewers are marked as unpaid, and nobody in a free event.
 func TestNewEventSummary(t *testing.T) {
 	for status, wantUnpaid := range map[string]bool{attendance.StatusRegistered: true, attendance.StatusPaid: false, attendance.StatusOrga: false} {
-		summary := newEventSummary(events.Event{ID: 1, Name: "Respawn", ViewerStatus: status})
+		summary := newEventSummary(events.Event{ID: 1, Name: "Respawn", ViewerStatus: status, EntryFeeCents: 2500})
 		if summary.IsUnpaid != wantUnpaid || summary.StatusLabel == "" {
 			t.Errorf("status %q: unpaid %v label %q, want unpaid %v and a label", status, summary.IsUnpaid, summary.StatusLabel, wantUnpaid)
+		}
+		if newEventSummary(events.Event{ID: 1, Name: "Respawn", ViewerStatus: status}).IsUnpaid {
+			t.Errorf("status %q in a free event: marked as unpaid", status)
 		}
 	}
 }

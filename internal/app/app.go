@@ -18,7 +18,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"respawn/internal/activity"
-	"respawn/internal/auth"
 	"respawn/internal/config"
 	"respawn/internal/database"
 	"respawn/internal/discordsync"
@@ -111,6 +110,15 @@ func assemble(ctx context.Context, db *pgxpool.Pool, appConfig config.Config, th
 	if err != nil {
 		return nil, err
 	}
+	// As long as nobody has done the initial setup: the code for it, in the log. An error ends the start, because without the
+	// code nobody could do the setup, and nothing would say why
+	if err := services.Account.AnnounceSetup(ctx); err != nil {
+		return nil, fmt.Errorf("checking for the initial setup: %w", err)
+	}
+	if !appConfig.IsDevelopment() {
+		checkKnownCredentials(ctx, services.Security, services.Keycloak, db)
+		checkSharedAddress(services.Security, appConfig.TrustedProxies, log)
+	}
 	handler, routePatterns := server.New(server.Dependencies{
 		Log: log, DB: db, Config: appConfig, Renderer: renderer, ActivityTracker: activityTracker, Services: services,
 	})
@@ -142,11 +150,6 @@ func prepareData(ctx context.Context, db *pgxpool.Pool, appConfig config.Config,
 			sampledata.KeycloakSample{IssuerURL: appConfig.SampleKeycloakIssuerURL, InternalURL: appConfig.SampleKeycloakInternalURL, SecretBox: secretBox}, mediaFiles, log); err != nil {
 			return nil, nil, err
 		}
-	}
-
-	// Note in the log as long as nobody has done the initial setup yet
-	if userCount, err := auth.NewStore(db).CountUsers(ctx); err == nil && userCount == 0 {
-		log.Warn("no users yet – initial setup at /setup")
 	}
 	return mediaFiles, secretBox, nil
 }

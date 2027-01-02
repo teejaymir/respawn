@@ -5,7 +5,7 @@
   <h1 class="auth-card__title">Anmelden</h1>
   {{with .Error}}<p class="alert alert--error" role="alert">{{.}}</p>{{end}}
 
-  <form class="form" action="/login" method="post">
+  <form class="form" action="/login" method="post" data-submit-once>
     <input type="hidden" name="return_to" value="{{.ReturnTo}}">
     <div class="field">
       <label for="email">E-Mail</label>
@@ -16,6 +16,19 @@
       <label for="password">Passwort</label>
       <input id="password" name="password" type="password" autocomplete="current-password" required>
     </div>
+    {{/* Only for a code of Keycloak: after every failed login, whatever the reason, and the same for everybody, so that it does not tell who needs
+         one. Who has set up a code in Respawn is asked for it in the second step (login_code.html). What was typed never comes back, a code is valid
+         only once. */}}
+    {{if .AsksSharedCode}}
+    <details class="auth-card__code"{{if .IsSharedCodeOpen}} open{{end}}>
+      <summary>Code aus der gemeinsamen Anmeldung</summary>
+      <div class="field">
+        <label for="one-time-code">Code <span class="optional">optional</span></label>
+        {{template "one_time_code_input" ""}}
+        <p class="field__hint" id="one-time-code-hint">Nur nötig, wenn du in der gemeinsamen Anmeldung einen Code eingerichtet hast. Sonst lass das Feld leer.</p>
+      </div>
+    </details>
+    {{end}}
     <button class="btn btn--primary btn--block" type="submit">Anmelden</button>
   </form>
 

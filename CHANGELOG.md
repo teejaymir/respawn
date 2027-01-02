@@ -4,6 +4,141 @@ All changes to Respawn, by version. Versions follow [Semantic Versioning](https:
 how releases are made is described in [Branching and Releases](docs/entwicklung/branching.md). New entries
 are compiled at release time from the commit titles since the last tag.
 
+## [0.8.0] – 2027-01-02
+
+Two-factor login for the team, events without an entry fee, and several security gaps of 0.7.1 and older closed. The gaps
+can be found in the published source code, so **everybody should update**, above all installations that can be reached
+from the internet.
+
+How to update: [Update to a new version](docs/betrieb/backup-und-updates.md#update-auf-eine-neue-version). Whoever has a
+fixed version in `.env` changes it there first, otherwise nothing happens. Migrations 0056 to 0060 run at the start, and
+the [backup](docs/betrieb/backup-und-updates.md#backup-anlegen) made before is the only way back. The direct step from
+0.7.1 itself has not been tried.
+
+### Breaking
+
+What operators have to do:
+
+- **Respawn no longer starts with the published key of the development system.** Whoever finds it in their `.env` sets
+  their own `APP_SECRET_KEY` and enters the stored secrets again, so not during a LAN party
+  ([Troubleshooting](docs/betrieb/fehlersuche.md#entwicklungsschlüssel)).
+- **Check `APP_TRUSTED_PROXIES`.** If visitors arrive at Respawn or its proxy under an address that is entered
+  there, everybody can pretend to have any address, and no limit per network works. Up to 0.7.1 the wiki led to that for
+  BunkerWeb in a container under Podman without root. Once a few people have logged in, Admin → Sicherheit shows a red
+  notice; the [check in the wiki](docs/betrieb/https.md#prüfen-ob-es-stimmt) works right away. If it fails, follow
+  [these steps](docs/betrieb/https.md#unter-app_trusted_proxies-steht-schon-etwas).
+- **nginx:** whoever used the example from the wiki replaces `$proxy_add_x_forwarded_for` with `$remote_addr`
+  ([nginx](docs/betrieb/https.md#nginx)). With two proxies in a row another
+  [setting](docs/betrieb/https.md#zwei-proxys-hintereinander) applies.
+- **Fixed address for the container `app`:** add the line `ip_range` from the
+  [example](docs/betrieb/https.md#was-die-app-vom-proxy-braucht), then run `podman compose down` and
+  `podman compose up -d`, because the network has to be created again. Without the line `app` can fail to start after the
+  containers were created again.
+- **BunkerWeb:** install the template again ([BunkerWeb](docs/betrieb/bunkerweb.md#template-installieren)). Its rules now
+  leave the new fields for codes alone.
+- **The log can fill the disk** with Docker, and with Podman without a persistent systemd journal. For Docker add the two
+  lines `logging:` and `driver: local` to `app` and `db` in `compose.yaml`; with Podman these lines would stop the start,
+  it has a setting of its own ([Troubleshooting](docs/betrieb/fehlersuche.md#wie-groß-das-log-wird)).
+- **Everybody stays logged in, but no device is known yet.** Orga and administrators log out and in again once before a
+  LAN party, under the web address used there. The new cookie `respawn_known_devices` belongs in your privacy policy.
+- **„E-Mail-Adressen müssen bestätigt werden“** (until now „Neue Konten müssen ihre E-Mail-Adresse bestätigen“) also
+  covers a changed address. Where it is switched on, a new address only counts after the click on the link in the mail.
+  Without a public address under Admin → Darstellung, changes are refused then.
+- **Events with an entry fee of 0 € are free now, everywhere.** Everybody with the status „angemeldet“ may pick a seat
+  and play in tournaments there, and takes one of the places: once these are taken, nobody can register themselves any
+  more. Where picking seats is open already, nobody gets a message about it. Whoever collects the entry fee outside of
+  Respawn, in cash or by bank transfer, and never entered it, does two things **before the update**: first set everybody
+  who has paid to „bezahlt“, then enter the amount. If PayPal is set up, everybody else sees the button for paying online
+  from then on. Entered after the update it counts as switching to an entry fee, and everybody with the status
+  „angemeldet“ loses their seat and the tournaments that are still open for registration
+  ([With or without an entry fee](docs/orga/events.md#mit-oder-ohne-eintritt)).
+- **Your own theme** ([After an update](docs/betrieb/theme.md#nach-einem-update)):
+  - A page „Mein Konto“ of its own calls the block `account_second_factor`, otherwise nobody finds the two-factor login.
+  - An event page of its own calls the block `confirm_dialog`, otherwise the browser asks with its own window.
+  - An event card or event page that shows `.PaidCount` takes `.TakenPlaces` instead, and `.IsFree` tells which wording
+    fits.
+  - A `theme.css` that styles `.check-in-confirm` uses `.confirm-dialog` now.
+
+### Security
+
+Closed gaps of 0.7.1 and older:
+
+- **Initial setup:** as long as there was no account, whoever sent `/setup` first became administrator. It now asks for a
+  one-time code from the log of the app
+  ([Initial setup](docs/betrieb/installation.md#ersteinrichtung-der-erste-administrator)).
+- **Registration and „E-Mail ändern“** told without a limit whether an address has an account. Now a network learns it
+  about 40 times per hour at most, 10 of them by creating accounts.
+- **Changing the own address:** even with the required confirmation, a confirmed account could enter a foreign address
+  that had no account here and use it right away.
+- **Blocks by others:** where all guests arrive under one address, a single one could lock everybody out of the login.
+  Now the failed attempts of others no longer affect a device on which the account has logged in since the update. A new
+  device can still be locked out for some minutes.
+- **A few accounts could occupy the login** by keeping the server busy with password checks. These now take turns between
+  connections, networks and accounts.
+- **Huge log lines:** a single request could write a line of 1 MB. Long values are cut now.
+
+Only with Keycloak:
+
+- **The login told whether an address has an account** and whether it belongs to the team, by the time of the answer and
+  after hanging up. In normal operation a wrong address or password looks the same for everybody now. While the server is
+  slow or overloaded or Keycloak is down, an account can still be recognised.
+- **Guessing without a limit:** while the server was busy, attempts for the accounts of the team did not count.
+- **An outdated local password could still be accepted** where Respawn keeps a local copy: at the login with an overlong
+  password. When somebody hung up under „Mein Konto“, and for accounts from LDAP with an older Keycloak (seen with
+  26.0.0), it could even replace the new one in Keycloak.
+
+What stays open is listed in the wiki ([Security](docs/entwicklung/sicherheit.md#bewusst-offen)). That includes themes:
+up to 0.7.1 the wiki said that a theme cannot lead anybody to an action the page does not offer, and that was wrong.
+**Only use themes you trust**
+([What the rules do not prevent](docs/betrieb/theme.md#was-die-regeln-nicht-verhindern)). How to report a gap is described
+in the new [security policy](SECURITY.md).
+
+### Added
+
+- **Two-factor login** with a code from an app, for everybody who may open Admin or Verwaltung: set up under „Mein Konto“
+  with a QR code, ten recovery codes, and, if the mail server is set up, a mail whenever a code is set up or removed
+  ([Your account](docs/teilnehmer/konto.md#zwei-faktor-anmeldung)). The login asks for the code on a second page, after
+  the right password. Whoever has none sees no field for it. A password manager can fill it in (tried with Bitwarden in
+  Firefox). It needs `APP_SECRET_KEY`.
+- **Admin → Zwei-Faktor-Anmeldung:** administrators can require a code for Admin and for Verwaltung, each with its own
+  switch. Both are off at first. The page says how many accounts have no code yet, without naming them. Read
+  [how to switch it on](docs/orga/zwei-faktor-pflicht.md#einschalten) before: the check-in desk is part of Verwaltung.
+- **Codes from Keycloak** work as well. Until now accounts with one could not log in to Respawn at all. Their field only
+  shows after a refused login, so they [need two attempts](docs/teilnehmer/konto.md#anmelden) every time. For them to
+  count towards the requirement, Keycloak needs
+  [three steps](docs/betrieb/keycloak.md#respawn-sagen-dass-der-code-geprüft-wurde).
+- **Events with or without an entry fee:** the form asks „Kostet Eintritt“ or „Eintritt frei“. Where the entry is free,
+  being registered is enough for picking a seat and playing in tournaments; the status „bezahlt“ is not needed
+  ([With or without an entry fee](docs/orga/events.md#mit-oder-ohne-eintritt)).
+- **Admin → Sicherheit** warns when nearly all visitors arrive under one address, when visitors arrive under a trusted
+  one, and when publicly known credentials are in use: sample accounts, the client secret of the sample realm or a
+  published database password ([Security](docs/orga/sicherheit.md)).
+- **`scripts/check-published.sh`** builds a release again and compares it with the image on Docker Hub
+  ([Checking an image](docs/entwicklung/container-image.md#ein-veröffentlichtes-image-prüfen)).
+- Screenshots in the README.
+
+### Changed
+
+- **`deploy/.env.example` names a fixed version** instead of `latest`. Whoever copied it before still has `latest` and
+  gets every new version with the next `podman compose pull`; a fixed one is recommended. `POSTGRES_PASSWORD` is empty
+  there now and has to be set for a new installation.
+- **Picking a seat asks first,** and so does changing it. The orga still assigns seats with one click.
+- **The mail „Zahlung erstattet“** says that the registration still counts if the event is free by now.
+- **A refused login** is answered after at least one second. With Keycloak switched on, its message names the code from
+  there as well, also for accounts without one.
+- **With Keycloak switched on,** whoever tries to log in 15 times in ten minutes while the server is too busy to answer
+  has to wait a few minutes. This applies to every address, whether it has an account or not.
+- **The link to the source code** in the footer is called „GitHub“ as long as it leads to the published source code and
+  has no name of its own.
+- **Development system:** only reachable from the own computer, `make dev DEV_ADDRESS=0.0.0.0` opens it.
+
+### Fixed
+
+- **A stored secret for PayPal or the mail server that cannot be read any more** can be removed. The checkbox was hidden
+  exactly then.
+- **An address that somebody else got at the same moment** no longer stays in Keycloak after „E-Mail ändern“, and the old
+  address gets no mail about a change that did not happen.
+
 ## [0.7.1] – 2026-12-27
 
 ### Fixed
@@ -421,5 +556,6 @@ First version under the branching concept. It covers everything that had been bu
 - **Wiki** under `docs/` for participants, Orga, operators and developers, with installation guide and
   screenshots
 
+[0.8.0]: https://github.com/teejaymir/respawn/tree/v0.8.0
 [0.7.1]: https://github.com/teejaymir/respawn/tree/v0.7.1
 [0.7.0]: https://github.com/teejaymir/respawn/tree/v0.7.0

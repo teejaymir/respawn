@@ -428,14 +428,14 @@ func (s *Service) clearPasswordCopiesOf(ctx context.Context, run *bulkRun, linke
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		hasPassword, err := run.client.HasPassword(ctx, user.KeycloakSubject)
+		methods, err := run.client.LoginMethods(ctx, user.KeycloakSubject)
 		if err != nil {
 			if err := s.skipFailedAccount(ctx, run, &report.FailureList, user, err, "keycloak: checking for a password failed"); err != nil {
 				return err
 			}
 			continue
 		}
-		if !hasPassword {
+		if !methods.HasPassword {
 			report.Kept++
 			continue
 		}

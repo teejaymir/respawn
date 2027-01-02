@@ -27,6 +27,7 @@ import (
 	"respawn/internal/paypal"
 	"respawn/internal/revisions"
 	"respawn/internal/seats"
+	"respawn/internal/secondfactor"
 	"respawn/internal/security"
 	"respawn/internal/site"
 	"respawn/internal/sponsors"
@@ -66,10 +67,14 @@ type Services struct {
 	PayPal       *paypal.Service
 
 	// Accounts
-	Credentials       *credentials.Service
-	EmailConfirmation *emailconfirm.Service
-	PasswordReset     *passwordreset.Service
-	UserDeletion      *userdeletion.Service
+	Credentials *credentials.Service
+	// SecondFactor checks the one-time codes that are set up in Respawn itself.
+	SecondFactor *secondfactor.Service
+	// RequiredSecondFactor says which areas ask for a second factor.
+	RequiredSecondFactor *secondfactor.Requirement
+	EmailConfirmation    *emailconfirm.Service
+	PasswordReset        *passwordreset.Service
+	UserDeletion         *userdeletion.Service
 	// Account is login, registration and "Mein Konto".
 	Account *account.Service
 	// Admin is the user and role administration.

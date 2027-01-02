@@ -1,14 +1,16 @@
-// Actions on an account beside its form: internal note, log out, confirm the address, delete, impersonate.
+// Actions on an account beside its form: internal note, log out, confirm the address, one-time code, delete, impersonate.
 
 package admin
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
 
 	"respawn/internal/auth"
 	"respawn/internal/messages"
+	"respawn/internal/secondfactor"
 	"respawn/web"
 )
 
@@ -79,7 +81,7 @@ func (h *Handler) renderInternalNoteError(w http.ResponseWriter, r *http.Request
 			return
 		}
 		data := h.newUserFormData(currentUser, &user, inputFromUser(user), roles, nil)
-		if err := h.addDiscordLink(r.Context(), currentUser, &data); err != nil {
+		if err := errors.Join(h.addSecondFactor(r.Context(), currentUser, &data), h.addDiscordLink(r.Context(), currentUser, &data)); err != nil {
 			h.render.Fail(w, r, err)
 			return
 		}
@@ -125,6 +127,45 @@ func (h *Handler) markEmailConfirmed(w http.ResponseWriter, r *http.Request) {
 	} else {
 		web.SetFlash(w, web.KindSuccess, messages.TextWith("admin.user_email_marked_confirmed", user.Nickname))
 	}
+	web.Redirect(w, r, fmt.Sprintf("/admin/users/%d", user.ID))
+}
+
+// secondFactorView feeds the card of the one-time code (fragment admin_user_second_factor).
+type secondFactorView struct {
+	UserID   int64
+	Nickname string
+	Status   *secondfactor.Status // nil = not set up
+}
+
+// addSecondFactor loads the status of the one-time code of an existing account for the page, only for somebody who may remove it: a list of
+// accounts without a second factor would tell whose password is worth guessing.
+func (h *Handler) addSecondFactor(ctx context.Context, currentUser *auth.CurrentUser, data *userFormData) error {
+	if checkSecondFactorRemoval(currentUser, data.User) != nil {
+		return nil
+	}
+	status, err := h.service.LoadSecondFactor(ctx, data.User.ID)
+	if err != nil {
+		return err
+	}
+	data.SecondFactor = &secondFactorView{UserID: data.User.ID, Nickname: data.User.Nickname, Status: status}
+	return nil
+}
+
+// removeSecondFactor (POST /admin/users/{id}/second-factor/remove, permission users.manage and the right to edit this account) removes the
+// one-time code of somebody else and ends all sessions of the account (Service.RemoveSecondFactor). 403 during an impersonation, for the own
+// account and for accounts with more rights than one's own, 409 without a code. Success: flash and redirect to the user page (HX-Redirect with
+// HTMX).
+func (h *Handler) removeSecondFactor(w http.ResponseWriter, r *http.Request) {
+	userID, isValid := h.pathID(w, r)
+	if !isValid {
+		return
+	}
+	user, err := h.service.RemoveSecondFactor(r.Context(), auth.CurrentUserFrom(r.Context()), userID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	web.SetFlash(w, web.KindSuccess, messages.TextWith("admin.user_second_factor_removed", user.Nickname))
 	web.Redirect(w, r, fmt.Sprintf("/admin/users/%d", user.ID))
 }
 

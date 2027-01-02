@@ -48,12 +48,12 @@ func (s *suite) testPlanBlocks(t *testing.T) {
 	// ---------- Aufbau: Plan, drei Events (läuft, kommt, vorbei), Teilnehmer ----------
 	locationID, planID := s.createSeatingPlanInSQL(t, "Sperrhalle", "Sperrreihe", planBlocksCells(t, nil), seatHallGroups, 5)
 	otherPlanID := s.queryText(t, `INSERT INTO seating_plans (location_id, name, width, height) VALUES ($1, 'Leer', 5, 5) RETURNING id`, locationID)
-	runningEventID := s.queryText(t, `INSERT INTO events (name, starts_at, ends_at, max_participants, min_age, location_id, seating_plan_id, seat_reservation_opens_at)
-		VALUES ('Sperrparty läuft', '2020-01-01 10:00+01', '2099-01-01 10:00+01', 10, 0, $1, $2, '2020-01-01 10:00+01') RETURNING id`, locationID, planID)
+	runningEventID := s.queryText(t, `INSERT INTO events (name, starts_at, ends_at, max_participants, min_age, entry_fee_cents, location_id, seating_plan_id, seat_reservation_opens_at)
+		VALUES ('Sperrparty läuft', '2020-01-01 10:00+01', '2099-01-01 10:00+01', 10, 0, 2500, $1, $2, '2020-01-01 10:00+01') RETURNING id`, locationID, planID)
 	upcomingEventID := s.createEvent(t, "Sperrparty kommt", "max_participants=10&min_age=0&max_tournament_tokens=0&location_id="+locationID+"&seating_plan_id="+planID)
 	s.exec(t, "UPDATE events SET seat_reservation_opens_at = '2020-01-01 10:00+01' WHERE id=$1", upcomingEventID)
-	pastEventID := s.queryText(t, `INSERT INTO events (name, starts_at, ends_at, max_participants, min_age, location_id, seating_plan_id)
-		VALUES ('Sperrparty war', '2020-05-01 18:00+02', '2020-05-03 14:00+02', 10, 0, $1, $2) RETURNING id`, locationID, planID)
+	pastEventID := s.queryText(t, `INSERT INTO events (name, starts_at, ends_at, max_participants, min_age, entry_fee_cents, location_id, seating_plan_id)
+		VALUES ('Sperrparty war', '2020-05-01 18:00+02', '2020-05-03 14:00+02', 10, 0, 2500, $1, $2) RETURNING id`, locationID, planID)
 	if runningEventID == "" || upcomingEventID == "" || pastEventID == "" {
 		t.Fatalf("events fehlen")
 	}

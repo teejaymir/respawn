@@ -70,12 +70,26 @@ type confirmPageData struct {
 	MaskedEmail string
 	// Error is the message for an unusable link (then there is no form).
 	Error string
+	// IsAddressChange: the link was sent to a new address.
+	IsAddressChange bool
+	// ReplacesAddress: that address (still) replaces the one of the account, which ends its sessions elsewhere. Not if
+	// the account has it already, for instance because the orga has entered it: then the link only confirms it.
+	ReplacesAddress bool
+	// IsAccountLocked: Error says so, there is nothing its owner could look up.
+	IsAccountLocked bool
 	// IsConfirmed: the POST succeeded.
 	IsConfirmed bool
 	// IsLoggedIn decides whether the success page links to Mein Konto or to the login.
 	IsLoggedIn bool
 	// IsLoginUpdatePending: confirmed, but the login through Keycloak follows a little later.
 	IsLoginUpdatePending bool
+}
+
+// describeLink fills in what the page says about link and err, the answer of LookUp or Confirm.
+func (data *confirmPageData) describeLink(link Link, err error) {
+	data.IsAddressChange = link.IsAddressChange()
+	data.ReplacesAddress = link.isReplacementPending
+	data.IsAccountLocked = errors.Is(err, errAccountLocked)
 }
 
 // showConfirmPage (GET /account/confirm-email?token=…, no login needed) shows the masked
@@ -86,9 +100,10 @@ func (h *Handler) showConfirmPage(w http.ResponseWriter, r *http.Request) {
 	data := confirmPageData{IsLoggedIn: auth.CurrentUserFrom(r.Context()) != nil}
 	status := http.StatusOK
 	link, err := h.service.LookUp(r.Context(), token)
+	data.describeLink(link, err)
 	if err != nil {
 		var isKnownError bool
-		if status, data.Error, isKnownError = tokenErrorMessage(err); !isKnownError {
+		if status, data.Error, isKnownError = tokenErrorMessage(link, err); !isKnownError {
 			h.render.Fail(w, r, err)
 			return
 		}
@@ -100,9 +115,10 @@ func (h *Handler) showConfirmPage(w http.ResponseWriter, r *http.Request) {
 }
 
 // confirm (POST /account/confirm-email, token in the hidden field, no login needed) confirms
-// the address of the link and shows the success page. Refused with 403 while the session
+// the address of the link and shows the success page. A new address replaces the one of the account; the session of this browser
+// goes on if it belongs to that account. Refused with 403 while the session
 // impersonates an account (confirming is a change of the account's credentials). Unusable
-// links show their reason like the GET page.
+// links show their reason like the GET page, also if Keycloak does not take the new address or cannot be reached (503).
 func (h *Handler) confirm(w http.ResponseWriter, r *http.Request) {
 	currentUser := auth.CurrentUserFrom(r.Context())
 	if currentUser.IsImpersonating() {
@@ -110,9 +126,10 @@ func (h *Handler) confirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := confirmPageData{IsLoggedIn: currentUser != nil}
-	link, err := h.service.Confirm(r.Context(), r.PostFormValue("token"))
+	link, err := h.service.Confirm(r.Context(), r.PostFormValue("token"), currentUser.SessionHash())
+	data.describeLink(link, err)
 	if err != nil {
-		status, message, isKnownError := tokenErrorMessage(err)
+		status, message, isKnownError := tokenErrorMessage(link, err)
 		if !isKnownError {
 			h.render.Fail(w, r, err)
 			return
@@ -133,18 +150,30 @@ func (h *Handler) renderConfirmPage(w http.ResponseWriter, r *http.Request, stat
 	h.render.Page(w, r, status, "confirm_email", web.PageData{Title: messages.Text("emailconfirm.page_title"), Data: data})
 }
 
-// tokenErrorMessage translates the errors of LookUp/Confirm into status and message; false
+// tokenErrorMessage translates the errors of LookUp/Confirm for link into status and message; false
 // for anything else (an internal error).
-func tokenErrorMessage(err error) (int, string, bool) {
+func tokenErrorMessage(link Link, err error) (int, string, bool) {
 	switch {
 	case errors.Is(err, ErrTokenUnknown):
 		return http.StatusNotFound, messages.Text("emailconfirm.token_unknown"), true
+	case errors.Is(err, ErrTokenUsed) && link.IsAddressChange(): // also after a new password or "verwerfen"
+		return http.StatusConflict, messages.Text("emailconfirm.change_token_used"), true
 	case errors.Is(err, ErrTokenUsed):
 		return http.StatusConflict, messages.Text("emailconfirm.token_used"), true
+	case errors.Is(err, ErrTokenExpired) && link.IsAddressChange():
+		return http.StatusGone, messages.Text("emailconfirm.change_token_expired"), true
 	case errors.Is(err, ErrTokenExpired):
 		return http.StatusGone, messages.Text("emailconfirm.token_expired"), true
 	case errors.Is(err, ErrAddressChanged):
 		return http.StatusConflict, messages.Text("emailconfirm.address_changed"), true
+	case errors.Is(err, errAccountLocked):
+		return http.StatusForbidden, messages.Text("emailconfirm.account_locked"), true
+	case errors.Is(err, errAddressTaken):
+		return http.StatusConflict, messages.Text("emailconfirm.address_taken"), true
+	case errors.Is(err, errAddressRefused):
+		return http.StatusUnprocessableEntity, messages.Text("emailconfirm.address_refused"), true
+	case errors.Is(err, errChangeUnavailable):
+		return http.StatusServiceUnavailable, messages.Text("emailconfirm.change_unavailable"), true
 	}
 	return 0, "", false
 }
@@ -225,7 +254,7 @@ func (h *Handler) requestForLogin(w http.ResponseWriter, r *http.Request) {
 // errLockedDuringImpersonation refuses confirmations while an admin impersonates an account.
 var errLockedDuringImpersonation = &web.UserError{Status: http.StatusForbidden, Message: messages.Text("emailconfirm.locked_during_impersonation")}
 
-// UserErrorFor translates the errors of SendConfirmation into a *web.UserError for
+// UserErrorFor translates the errors of SendConfirmation, RequestAddressChange, ResendAddressChange and DiscardAddressChange into a *web.UserError for
 // render.Fail, 404 if the account was deleted meanwhile; any other error is returned unchanged
 // (logged as internal error).
 func UserErrorFor(err error) error {
@@ -236,6 +265,8 @@ func UserErrorFor(err error) error {
 		return &web.UserError{Status: http.StatusServiceUnavailable, Message: messages.Text("emailconfirm.public_url_missing")}
 	case errors.Is(err, ErrAlreadyConfirmed):
 		return &web.UserError{Status: http.StatusConflict, Message: messages.Text("emailconfirm.already_confirmed")}
+	case errors.Is(err, ErrNoAddressChange):
+		return &web.UserError{Status: http.StatusConflict, Message: messages.Text("emailconfirm.no_address_change")}
 	case errors.Is(err, ErrTooSoon):
 		return &web.UserError{Status: http.StatusTooManyRequests, Message: messages.Text("emailconfirm.too_soon")}
 	case errors.Is(err, ErrDailyLimit):

@@ -100,8 +100,9 @@ func TestCleanText(t *testing.T) {
 
 // allLimiters are the limiters of Respawn.
 var allLimiters = []ratelimit.LimiterName{ratelimit.LimiterLoginPerAccount, ratelimit.LimiterLoginPerNetwork,
-	ratelimit.LimiterRegistration, ratelimit.LimiterEmailConfirmation, ratelimit.LimiterPasswordReset,
-	ratelimit.LimiterPaymentLookup, ratelimit.LimiterAccountPassword, ratelimit.LimiterTeamChanges}
+	ratelimit.LimiterRegistration, ratelimit.LimiterAddressLookup, ratelimit.LimiterEmailConfirmation, ratelimit.LimiterPasswordReset,
+	ratelimit.LimiterPaymentLookup, ratelimit.LimiterAccountPassword, ratelimit.LimiterTeamChanges, ratelimit.LimiterSecondFactor,
+	ratelimit.LimiterSecondFactorKnownDevice, ratelimit.LimiterLoginBusy, ratelimit.LimiterAccountPasswordBusy}
 
 // TestKindOfLimiter checks that every limiter has a kind the page can filter by and treats as a
 // block.
@@ -154,7 +155,10 @@ func TestWords(t *testing.T) {
 		questionWord, counts string
 	}{
 		{ratelimit.LimiterAccountPassword, "Passwort", "Fehlversuche"},
+		{ratelimit.LimiterAccountPasswordBusy, "Passwort", "Versuche ohne Ergebnis"},
 		{ratelimit.LimiterTeamChanges, "Teams", "Team-Änderungen"},
+		{ratelimit.LimiterSecondFactor, "Codes", "falsche Codes"},
+		{ratelimit.LimiterSecondFactorKnownDevice, "Codes", "falsche Codes"},
 	} {
 		row := blockRow{Limiter: string(expected.limiter), Nickname: "Lisa"}
 		if question := renderFragment("admin_security_unblock_question", row); !strings.Contains(question, "das Konto „Lisa“") ||
@@ -164,6 +168,26 @@ func TestWords(t *testing.T) {
 		if unit := renderFragment("admin_security_limiter_unit", row.Limiter); unit != expected.counts {
 			t.Errorf("unit of %s = %q, want %s", expected.limiter, unit, expected.counts)
 		}
+	}
+
+	// A block of logins without a result names the address and the network, and says that the failures stay
+	busyRow := blockRow{Limiter: string(ratelimit.LimiterLoginBusy), Email: "lisa@example.org", ClientNetwork: "192.0.2.1"}
+	if question := renderFragment("admin_security_unblock_question", busyRow); !strings.Contains(question, "Sperre für „lisa@example.org“ im Netz 192.0.2.1 aufheben?") ||
+		!strings.Contains(question, "Die Fehlversuche bleiben gezählt.") {
+		t.Errorf("question before lifting a block of logins without a result: %q", question)
+	}
+	if unit := renderFragment("admin_security_limiter_unit", busyRow.Limiter); unit != "Versuche ohne Ergebnis" {
+		t.Errorf("unit of logins without a result = %q", unit)
+	}
+
+	// The question for address lookups says what becomes possible again; without words of its own it would speak of mails
+	row := blockRow{Limiter: string(ratelimit.LimiterAddressLookup), ClientNetwork: "192.0.2.1"}
+	if question := renderFragment("admin_security_unblock_question", row); !strings.Contains(question, "Sperre für 192.0.2.1 aufheben?") ||
+		!strings.Contains(question, "welche E-Mail-Adressen ein Konto haben") {
+		t.Errorf("question before lifting a block of address lookups: %q", question)
+	}
+	if unit := renderFragment("admin_security_limiter_unit", row.Limiter); unit != "Abfragen" {
+		t.Errorf("unit of address lookups = %q", unit)
 	}
 }
 

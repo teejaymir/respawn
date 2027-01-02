@@ -34,10 +34,10 @@ func (s *Store) Load(ctx context.Context, box *secrets.Box) (Settings, lasterror
 	var lastErrorAt *time.Time
 	err := s.db.QueryRow(ctx, `
 		SELECT is_enabled, host, port, encryption, username, password_encrypted, from_address,
-		       from_name, reply_to_address, requires_registration_confirmation, last_error, last_error_at
+		       from_name, reply_to_address, requires_confirmed_addresses, last_error, last_error_at
 		FROM mail_settings WHERE id = 1`).Scan(&settings.IsEnabled, &settings.Host, &settings.Port,
 		&settings.Encryption, &settings.Username, &encryptedPassword, &settings.FromAddress,
-		&settings.FromName, &settings.ReplyToAddress, &settings.RequiresRegistrationConfirmation,
+		&settings.FromName, &settings.ReplyToAddress, &settings.RequiresConfirmedAddresses,
 		&lastErrorMessage, &lastErrorAt)
 	if err != nil {
 		return Settings{}, lasterror.LastError{}, err
@@ -57,10 +57,10 @@ func (s *Store) Save(ctx context.Context, settings Settings, box *secrets.Box, s
 		_, err := s.db.Exec(ctx, `
 			UPDATE mail_settings SET is_enabled = $1, host = $2, port = $3, encryption = $4,
 			       username = $5, from_address = $6, from_name = $7, reply_to_address = $8,
-			       requires_registration_confirmation = $9, updated_at = now()
+			       requires_confirmed_addresses = $9, updated_at = now()
 			WHERE id = 1`, settings.IsEnabled, settings.Host, settings.Port, settings.Encryption,
 			settings.Username, settings.FromAddress, settings.FromName, settings.ReplyToAddress,
-			settings.RequiresRegistrationConfirmation)
+			settings.RequiresConfirmedAddresses)
 		return err
 	}
 	encryptedPassword, err := box.EncryptOptional(settings.Password)
@@ -70,10 +70,10 @@ func (s *Store) Save(ctx context.Context, settings Settings, box *secrets.Box, s
 	_, err = s.db.Exec(ctx, `
 		UPDATE mail_settings SET is_enabled = $1, host = $2, port = $3, encryption = $4,
 		       username = $5, password_encrypted = $6, from_address = $7, from_name = $8,
-		       reply_to_address = $9, requires_registration_confirmation = $10, updated_at = now()
+		       reply_to_address = $9, requires_confirmed_addresses = $10, updated_at = now()
 		WHERE id = 1`, settings.IsEnabled, settings.Host, settings.Port, settings.Encryption,
 		settings.Username, encryptedPassword, settings.FromAddress, settings.FromName,
-		settings.ReplyToAddress, settings.RequiresRegistrationConfirmation)
+		settings.ReplyToAddress, settings.RequiresConfirmedAddresses)
 	return err
 }
 

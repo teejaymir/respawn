@@ -13,6 +13,7 @@ import (
 	"respawn/internal/discord"
 	"respawn/internal/emailconfirm"
 	"respawn/internal/messages"
+	"respawn/internal/secondfactor"
 	"respawn/internal/textcheck"
 	"respawn/internal/userdeletion"
 	"respawn/web"
@@ -227,6 +228,31 @@ func (s *Service) MarkEmailConfirmed(ctx context.Context, actor *auth.CurrentUse
 	return user, isLoginUpdatePending, nil
 }
 
+// LoadSecondFactor returns the status of the one-time code of an account, nil if none is set up.
+func (s *Service) LoadSecondFactor(ctx context.Context, userID int64) (*secondfactor.Status, error) {
+	return s.secondFactor.LoadStatus(ctx, userID)
+}
+
+// RemoveSecondFactor removes the one-time code of somebody who has lost it, ends all sessions of the account and returns it. A mail tells the
+// owner. Errors: those of checkSecondFactorRemoval, errNoSecondFactor.
+func (s *Service) RemoveSecondFactor(ctx context.Context, actor *auth.CurrentUser, userID int64) (auth.User, error) {
+	user, err := s.accounts.GetUser(ctx, userID)
+	if err != nil {
+		return auth.User{}, err
+	}
+	if err := checkSecondFactorRemoval(actor, user); err != nil {
+		return auth.User{}, err
+	}
+	if err := s.secondFactor.RemoveForAccount(ctx, user); err != nil {
+		if errors.Is(err, auth.ErrNoSecondFactor) {
+			err = errNoSecondFactor
+		}
+		return auth.User{}, err
+	}
+	s.logUserAction(actor, "one-time code removed", user.ID)
+	return user, nil
+}
+
 // DeleteUser deletes an account here, in Keycloak and in Discord (the shared sequence lives in userdeletion) and
 // returns it as it was. The first and the last active administrator are protected (409), one's own account and
 // accounts with more permissions are refused (403); 503 if Keycloak cannot be reached. Authored news remain.
@@ -277,6 +303,9 @@ func (s *Service) StartImpersonation(ctx context.Context, actor *auth.CurrentUse
 		"target_id", target.ID, "target_nickname", target.Nickname)
 	return target, nil
 }
+
+// errNoSecondFactor: the account has no one-time code (any more); the owner or somebody else was faster.
+var errNoSecondFactor = &web.UserError{Status: http.StatusConflict, Message: messages.Text("admin.user_second_factor_missing")}
 
 // logUserAction writes who did something to the account userID. Logging out and deleting stay allowed during
 // an impersonation – nobody gains rights by it –, so the line also names the real user then.

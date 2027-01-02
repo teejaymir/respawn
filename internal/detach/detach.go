@@ -15,7 +15,9 @@ import (
 // commit, or for a commit together with taking the change over into the memory; not for steps before that, which
 // an aborted request should still stop. The one exception is a new password or a new or enabled user in
 // Keycloak (setPasswordInKeycloak, saveWithPasswordInKeycloak, createInKeycloakThenLocally and moveAccountToKeycloak in internal/credentials,
-// createAndLink and LinkExistingAccount in internal/keycloaksync): there a request to the outside is itself the change everything else has to follow. The caller calls cancel when the work is done.
+// createAndLink and LinkExistingAccount in internal/keycloaksync): there a request to the outside is itself the change everything else has to follow.
+// And whoever checks a password lets Keycloak answer (keycloakQuestionTimeout in internal/credentials) and loads the hash (auth.Store.VerifyLocalPassword): whoever
+// hangs up must not guess for free. The caller calls cancel when the work is done.
 func FromRequest(ctx context.Context, timeout time.Duration) (detached context.Context, cancel context.CancelFunc) {
 	return context.WithTimeout(context.WithoutCancel(ctx), timeout)
 }

@@ -1,4 +1,4 @@
-{{/* GET/POST /setup – initial setup: first administrator. Data: account.credentialsData */}}
+{{/* GET/POST /setup – initial setup: first administrator. Data: account.setupData */}}
 {{define "content"}}
 <section class="card auth-card auth-card--wide">
   <span class="badge">Ersteinrichtung</span>
@@ -9,6 +9,15 @@
   </p>
 
   <form class="form" action="/setup" method="post">
+    <div class="field{{if .Data.Errors.setup_code}} has-error{{end}}">
+      <label for="setup-code">Einrichtungscode</label>
+      <input id="setup-code" name="setup_code" value="{{.Data.SetupCode}}" maxlength="40" required
+             autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="setup-code-hint">
+      {{with .Data.Errors.setup_code}}<p class="field__error">{{.}}</p>{{end}}
+      <p class="field__hint" id="setup-code-hint">Er steht im Log von Respawn:
+        <code>podman compose logs app | grep setup_code</code> (mit Docker <code>docker compose</code>).
+        Jeder Start erzeugt einen neuen, es gilt der letzte.</p>
+    </div>
     {{template "credential_fields" .Data}}
     <button class="btn btn--primary btn--block" type="submit">Einrichtung abschließen</button>
   </form>

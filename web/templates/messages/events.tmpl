@@ -21,7 +21,7 @@
 {{define "events.end_before_start"}}Das Ende muss nach dem Beginn liegen.{{end}}
 {{define "events.max_participants_invalid"}}Bitte eine Teilnehmerzahl von 1 bis 10000 angeben.{{end}}
 {{define "events.min_age_invalid"}}Bitte ein Mindestalter von 0 bis 99 angeben (0 = keins).{{end}}
-{{define "events.entry_fee_invalid"}}Bitte einen Eintritt von 0 bis 1000 € angeben, z. B. 25 oder 12,50.{{end}}
+{{define "events.entry_fee_invalid"}}Trage einen Betrag bis 1000 € ein, z. B. 25 oder 12,50, oder wähle „Eintritt frei“.{{end}}
 {{define "events.max_tournament_tokens_invalid"}}Bitte 0 bis 1000 Tokens pro Person angeben.{{end}}
 {{define "events.registration_opens_at_invalid"}}Bitte einen gültigen Zeitpunkt angeben.{{end}}
 {{define "events.registration_opens_after_end"}}Die Anmeldung muss vor dem Ende des Events beginnen.{{end}}
@@ -41,6 +41,8 @@
 {{/* ---------- Registering and withdrawing (public) ---------- */}}
 
 {{define "events.ended"}}Dieses Event ist vorbei – An- und Abmelden geht nicht mehr.{{end}}
+{{/* A free event with all places taken; the card shows the same sentence instead of the button */}}
+{{define "events.full"}}Ausgebucht – im Moment ist kein Platz frei.{{end}}
 {{/* Data: formatted start of the registration */}}
 {{define "events.registration_not_open"}}Die Anmeldung beginnt am {{.}}.{{end}}
 {{/* Data: minimum age in years */}}
@@ -63,14 +65,22 @@
 {{define "events.attendee_registered_as"}}„{{.Nickname}}“ als {{.Status}} angemeldet.{{end}}
 {{/* Data: status label */}}
 {{define "events.status_changed"}}Status geändert: {{.}}.{{end}}
-{{/* Data: PaidCount, MaxParticipants */}}
-{{define "events.limit_exceeded"}}Gespeichert – Achtung: Teilnehmerlimit überschritten ({{.PaidCount}} / {{.MaxParticipants}} bezahlt).{{end}}
-{{/* Data: PaidCount, MaxParticipants – at the check-in desk, before registering or taking money */}}
-{{define "events.all_places_paid"}}Achtung: Alle Plätze sind bezahlt ({{.PaidCount}} / {{.MaxParticipants}}).{{end}}
+{{/* Data: the event (events.Event) */}}
+{{define "events.limit_exceeded"}}Gespeichert – Achtung: Teilnehmerlimit überschritten ({{.TakenPlaces}} / {{.MaxParticipants}} {{if .IsFree}}belegt{{else}}bezahlt{{end}}).{{end}}
+{{/* Data: the event (events.Event) – at the check-in desk, before registering or taking money */}}
+{{define "events.all_places_taken"}}Achtung: Alle Plätze sind {{if .IsFree}}belegt{{else}}bezahlt{{end}} ({{.TakenPlaces}} / {{.MaxParticipants}}).{{end}}
 
 {{/* ---------- Additions to messages (Go puts a space in front) ---------- */}}
 
-{{define "events.orga_removed_from_tournaments_note"}}Orga aus Turnieren in der Anmeldephase entfernt (Tokens erstattet).{{end}}
+{{/* After saving an event; data: Seats, Entries (how many went, at least one of them above 0) */}}
+{{define "events.ineligible_removed_note"}}
+{{- with .Seats}}{{.}} {{if eq . 1}}Sitzplatz{{else}}Sitzplätze{{end}} freigegeben{{end}}
+{{- if and .Seats .Entries}}, {{end}}
+{{- with .Entries}}{{.}} {{if eq . 1}}Turnier-Eintrag{{else}}Turnier-Einträge{{end}} entfernt (Tokens erstattet){{end}}.{{end}}
+{{/* After an event became free; data: the event (events.Event) */}}
+{{define "events.overbooked_note"}}Achtung: Es sind mehr Leute angemeldet, als Plätze da sind ({{.TakenPlaces}} / {{.MaxParticipants}}).{{end}}
+{{/* Reason in the message to everybody who lost their seat, at most 100 characters (seats.MaxSeatChangeReasonLength) */}}
+{{define "events.seat_released_reason"}}Das Event kostet jetzt Eintritt. Einen Platz gibt es mit dem Status „bezahlt“.{{end}}
 {{/* Data: seat label */}}
 {{define "events.seat_released_note"}}Platz {{.}} freigegeben.{{end}}
 {{define "events.team_data_removed_note"}}Anwesenheit und Schichten wurden entfernt.{{end}}

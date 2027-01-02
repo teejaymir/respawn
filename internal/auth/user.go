@@ -161,6 +161,8 @@ type CurrentUser struct {
 	Impersonator *User
 	access       Access
 	sessionHash  string
+	// hasSecondFactor: the session has proven a second factor; during an impersonation that of the real user.
+	hasSecondFactor bool
 }
 
 // NewCurrentUser builds the user of a request from a loaded account (roles included, they
@@ -169,6 +171,12 @@ type CurrentUser struct {
 // tests of other packages (admin) build users with given roles through it.
 func NewCurrentUser(user User, impersonator *User, sessionHash string) *CurrentUser {
 	return &CurrentUser{User: user, Impersonator: impersonator, access: user.Access(), sessionHash: sessionHash}
+}
+
+// HasSecondFactor reports whether a second factor was proven for this session, at the login or by setting up a code since then
+// (nil-safe). It says nothing about whether the account has set one up.
+func (currentUser *CurrentUser) HasSecondFactor() bool {
+	return currentUser != nil && currentUser.hasSecondFactor
 }
 
 // IsImpersonating reports whether the session currently has taken over another account

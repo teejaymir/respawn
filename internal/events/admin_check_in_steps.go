@@ -19,7 +19,7 @@ import (
 // an existing account on site (Service.RegisterAtDesk) – nothing else: no payment and no check-in.
 // The status must be "registered", every other value is refused. Like the orga in the participant
 // list the desk may exceed the participant limit and the minimum age; the toast warns, about the
-// limit already when all places are paid. The new registration is reported (Service.Registered,
+// limit already when all places are taken. The new registration is reported (Service.Registered,
 // confirmation mail). 404 for unknown and blocked accounts, 409 if the account is registered already.
 func (h *CheckInHandler) registerAttendee(w http.ResponseWriter, r *http.Request) {
 	eventID, _ := deskPathIDs(r)
@@ -113,7 +113,7 @@ type deskAnswer struct {
 	message  string           // text of the toast
 	isNotice bool             // toast as information instead of success
 	panel    panelAfterAction // what happens to the person panel
-	// isRegistration: somebody was registered, so the toast warns already when all places are paid
+	// isRegistration: somebody was registered, so the toast warns already when all places are taken
 	// (limitWarning).
 	isRegistration bool
 }
@@ -123,7 +123,7 @@ type deskAnswer struct {
 // answer.isNotice or if a warning about the participant limit is added.
 func (h *CheckInHandler) respondAfterAction(w http.ResponseWriter, r *http.Request, eventID, userID int64,
 	answer deskAnswer) {
-	// The event anew: the number of paid participants may have changed
+	// The event anew: the number of taken places may have changed
 	event, err := h.service.Get(r.Context(), eventID, 0)
 	if err != nil {
 		h.render.Fail(w, r, goneError(err))
@@ -162,15 +162,15 @@ func (h *CheckInHandler) respondAfterAction(w http.ResponseWriter, r *http.Reque
 }
 
 // limitWarning is what the toast adds about the participant limit: after every action that the
-// event is overbooked; after a registration already that all places are paid, before the money is
-// taken. "" = nothing to warn about.
+// event is overbooked; after a registration already that all places are taken, before the money is
+// taken. In a free event registering took the place already, so the last one is no reason to warn.
+// "" = nothing to warn about.
 func limitWarning(event Event, isRegistration bool) string {
 	switch {
-	case event.PaidCount > event.MaxParticipants:
-		return messages.TextWith("events.limit_exceeded",
-			map[string]any{"PaidCount": event.PaidCount, "MaxParticipants": event.MaxParticipants})
-	case isRegistration && event.IsFull():
-		return allPlacesPaidText(event)
+	case event.IsOverbooked():
+		return messages.TextWith("events.limit_exceeded", event)
+	case isRegistration && event.IsFull() && !event.IsFree():
+		return allPlacesTakenText(event)
 	}
 	return ""
 }

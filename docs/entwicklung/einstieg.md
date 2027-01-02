@@ -39,8 +39,15 @@ make dev            # oder: podman compose -f compose.dev.yaml up --build
 | Postgres| localhost:5432 (respawn / respawn) |
 | Mailpit | http://localhost:8025 (alle Mails der App) |
 
-Von anderen Geräten im Netz, etwa zum Ausprobieren auf dem Handy, ist nur die App erreichbar. Die übrigen Dienste lauschen
-auf `127.0.0.1`: Ihre Passwörter stehen im Repo, und Mailpit zeigt jede Mail samt Links.
+Alles lauscht auf `127.0.0.1`, andere Geräte im Netz kommen nicht heran: Die Passwörter stehen im Repo, auch das des Administrators, und
+Mailpit zeigt jede Mail samt Links. Zum Ausprobieren auf dem Handy gibst du die App frei, nur in einem Netz, dem du vertraust:
+
+```sh
+make dev DEV_ADDRESS=0.0.0.0    # ebenso make run DEV_ADDRESS=0.0.0.0
+```
+
+Dann `http://<adresse-deines-rechners>:8080` öffnen. Die übrigen Dienste bleiben lokal, und Links in Mails zeigen weiter auf `localhost`. Ein
+`make dev` ohne den Zusatz schließt die App wieder.
 
 Änderungen an `.go`, `.html`, `.tmpl`, `.css`, `.js` und `.sql` lösen über [air](https://github.com/air-verse/air)
 automatisch einen Rebuild aus. Im Hintergrund statt im Vordergrund:
@@ -156,8 +163,9 @@ Migrationsänderung), bleibt eine Markierung in `site_settings` stehen, und der 
 | `make keycloak` | Keycloak (Realm `respawn`) zusätzlich zu `make db` starten |
 | `make psql` | psql-Shell in der Dev-DB |
 | `make test` / `make vet` / `make fmt` | Tests, Vet, Formatierung |
-| `make lint` | statische Analyse, Link-Prüfung und Lizenztexte, siehe [Tests](tests.md) |
+| `make lint` | statische Analyse, Link-Prüfung, Lizenztexte und Prüfsummen, siehe [Tests](tests.md) |
 | `make licenses` | `THIRD_PARTY_LICENSES.txt` neu schreiben, nach jeder Änderung an Abhängigkeiten |
+| `make pins` | aktuelle Prüfsummen der Basis-Images ins `Dockerfile` schreiben, vor jedem Release (braucht Internet), siehe [Container-Image](container-image.md#feste-prüfsummen) |
 | `make vulncheck` | bekannte Schwachstellen in Abhängigkeiten (govulncheck, braucht Internet), siehe [Tests](tests.md) |
 | `make e2e` | Integrationstests gegen eine Wegwerf-Datenbank, siehe [Tests](tests.md) |
 | `make image` | Produktions-Image lokal bauen, siehe [Container-Image](container-image.md) |
@@ -180,7 +188,7 @@ Docker Hub, siehe [Installation](../betrieb/installation.md).
   Wegwerf-Instanz starten und danach entfernen:
   ```sh
   podman run -d --rm --name respawn-e2e -e POSTGRES_USER=respawn -e POSTGRES_PASSWORD=respawn \
-    -e POSTGRES_DB=respawn -p 25432:5432 docker.io/library/postgres:18-alpine
+    -e POSTGRES_DB=respawn -p 127.0.0.1:25432:5432 docker.io/library/postgres:18-alpine
   ```
   Volumes, Images und Container aus Tests wieder aufräumen.
 - **Vor dem Abschluss:** `gofmt -l .`, `go vet ./...`, `go vet -tags e2e ./...`, `go test ./...`,

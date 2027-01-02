@@ -93,6 +93,14 @@ func (formats Formats) timeLayout() string {
 	return "15:04"
 }
 
+// secondsLayout is timeLayout with seconds.
+func (formats Formats) secondsLayout() string {
+	if formats.Time == TimeFormat12Hour {
+		return "3:04:05 PM"
+	}
+	return "15:04:05"
+}
+
 // separator returns the decimal separator as a character.
 func (formats Formats) separator() string {
 	if formats.DecimalSeparator == DecimalPoint {
@@ -134,6 +142,16 @@ func FormatDate(day time.Time) string {
 // FormatTime returns the time of day of moment in location ("18:00").
 func FormatTime(moment time.Time, location *time.Location) string {
 	return moment.In(location).Format(currentFormats().timeLayout())
+}
+
+// FormatTimeWithSeconds returns the time of day of moment in location for comparing two clocks
+// (message format.clock_time, e.g. "18:00:24 Uhr").
+func FormatTimeWithSeconds(moment time.Time, location *time.Location) string {
+	formats := currentFormats()
+	return messages.TextWith("format.clock_time", map[string]any{
+		"Time":         moment.In(location).Format(formats.secondsLayout()),
+		"IsTwelveHour": formats.Time == TimeFormat12Hour,
+	})
 }
 
 // FormatDateTime returns date and time of moment in location as the pages show it

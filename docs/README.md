@@ -38,7 +38,7 @@ Was Respawn heute kann:
 - **Support-Tickets:** Teilnehmer schreiben Tickets, das Support-Team weist sie zu, antwortet und notiert
   intern; neue Tickets und Antworten meldet auf Wunsch der Discord-Bot oder eine Mail.
 - **E-Mail** (optional): Benachrichtigungen zu Turnieren, Tickets, Event-Anmeldungen und Zahlungen per Mail, nur an
-  bestätigte Adressen; auf Wunsch müssen neue Konten ihre Adresse bestätigen. Unter *Mein Konto* stellt jeder
+  bestätigte Adressen; auf Wunsch zählt eine Adresse erst, wenn sie bestätigt ist, bei der Registrierung und beim Ändern. Unter *Mein Konto* stellt jeder
   ein, worüber und wie er benachrichtigt wird.
 - **Web-Push** (optional): dieselben Benachrichtigungen als Mitteilung auf dem Handy oder im Browser, auch bei
   geschlossener Seite; jedes Mitglied schaltet seine Geräte einzeln frei. Dafür braucht die Lanparty HTTPS und
@@ -48,7 +48,7 @@ Was Respawn heute kann:
 
 Du willst dich anmelden, an einem Event teilnehmen oder bei einem Turnier mitspielen?
 
-- [Konto](teilnehmer/konto.md) – registrieren, anmelden, eigene Angaben, E-Mail und Passwort ändern, E-Mail-Adresse bestätigen, Discord verknüpfen, Benachrichtigungen (Turniere, Support, Events (Anmeldung, Zahlung, Platzwahl), Rundmails, News) und Push auf deinen Geräten
+- [Konto](teilnehmer/konto.md) – registrieren, anmelden, eigene Angaben, E-Mail und Passwort ändern, Zwei-Faktor-Anmeldung, E-Mail-Adresse bestätigen, Discord verknüpfen, Benachrichtigungen (Turniere, Support, Events (Anmeldung, Zahlung, Platzwahl), Rundmails, News) und Push auf deinen Geräten
 - [Events](teilnehmer/events.md) – Events ansehen, anmelden und abmelden, Eintritt per PayPal bezahlen, dein Status
 - [Meine LAN](teilnehmer/meine-lan.md) – deine persönliche Übersicht: nächstes Spiel, Platz, Tokens, Schichten, offene Tickets
 - [Als App installieren](teilnehmer/app-installieren.md) – Respawn auf den Startbildschirm legen (Android, iPhone, Computer)
@@ -61,7 +61,7 @@ Du willst dich anmelden, an einem Event teilnehmen oder bei einem Turnier mitspi
 Du pflegst Inhalte, verwaltest Events oder leitest Turniere?
 
 - [Verwaltung und Admin-Bereich](orga/admin-bereich.md) – Überblick und wie Rechte funktionieren
-- [Nutzer und Rollen](orga/nutzer-und-rollen.md) – Nutzer verwalten, Rollen & Rechte, LAN-Card, Nutzer übernehmen
+- [Nutzer und Rollen](orga/nutzer-und-rollen.md) – Nutzer verwalten, Rollen & Rechte, LAN-Card, Zwei-Faktor-Anmeldung entfernen, Nutzer übernehmen
 - [News](orga/news.md) – Beiträge schreiben und veröffentlichen
 - [Rundmails](orga/rundmails.md) – Mails an viele: Empfänger und Gruppen, Testmail, Senden, Planen, Bericht
 - [Artikel](orga/artikel.md) – Impressum, AGB, FAQ; Fußleiste und Menü „Infos“; Versionen
@@ -83,6 +83,7 @@ Du pflegst Inhalte, verwaltest Events oder leitest Turniere?
 - [Web-Push](orga/push.md) – Admin → Web-Push einschalten, Kontakt, Testnachricht, neue Schlüssel, Nachrichten
 - [PayPal](orga/paypal.md) – Admin → PayPal, Eintritt, Zahlungsliste und ihre Status, Erstatten, Erstattungen aus dem PayPal-Konto eintragen, Sandbox
 - [Sicherheit](orga/sicherheit.md) – Admin → Sicherheit: aktive Sperren aufheben, Vorfälle der letzten 90 Tage
+- [Zweiten Faktor verlangen](orga/zwei-faktor-pflicht.md) – Codes für Admin und Verwaltung zur Pflicht machen, wie viele schon einen haben
 - [AGPL](orga/agpl.md) – die Lizenz von Respawn und der Link zum Quellcode in der Fußzeile
 
 ## Für Betreiber

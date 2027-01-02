@@ -20,6 +20,14 @@ func TestFormatWeekdayTime(t *testing.T) {
 	}
 }
 
+// TestFormatTimeWithSeconds checks the time zone and the unit.
+func TestFormatTimeWithSeconds(t *testing.T) {
+	moment := time.Date(2026, 11, 13, 18, 5, 7, 0, time.UTC)
+	if got := FormatTimeWithSeconds(moment, time.FixedZone("CET", 3600)); got != "19:05:07\u00a0Uhr" {
+		t.Errorf("FormatTimeWithSeconds = %q", got)
+	}
+}
+
 // TestFormatWeekdayDate checks the label of a day line.
 func TestFormatWeekdayDate(t *testing.T) {
 	if got := FormatWeekdayDate(time.Date(2026, 11, 15, 0, 0, 0, 0, time.UTC)); got != "So 15.11." {
@@ -52,13 +60,14 @@ func TestAlternativeFormats(t *testing.T) {
 	useFormats(t, Formats{Date: DateFormatISO, Time: TimeFormat12Hour, DecimalSeparator: DecimalPoint})
 	moment := time.Date(2026, 11, 13, 18, 5, 0, 0, time.UTC)
 	cases := map[string]string{
-		FormatDate(moment):                  "2026-11-13",
-		FormatTime(moment, time.UTC):        "6:05 PM",
-		FormatDateTime(moment, time.UTC):    "2026-11-13, 6:05 PM",
-		FormatWeekdayTime(moment, time.UTC): "Fr 11-13, 6:05 PM",
-		FormatWeekdayDate(moment):           "Fr 11-13",
-		FormatDurationHours(90):             "1.5 Std.",
-		DecimalSeparator():                  ".",
+		FormatDate(moment):                                         "2026-11-13",
+		FormatTime(moment, time.UTC):                               "6:05 PM",
+		FormatDateTime(moment, time.UTC):                           "2026-11-13, 6:05 PM",
+		FormatTimeWithSeconds(moment.Add(7*time.Second), time.UTC): "6:05:07 PM",
+		FormatWeekdayTime(moment, time.UTC):                        "Fr 11-13, 6:05 PM",
+		FormatWeekdayDate(moment):                                  "Fr 11-13",
+		FormatDurationHours(90):                                    "1.5 Std.",
+		DecimalSeparator():                                         ".",
 		strings.ReplaceAll(formatPeriod(moment, moment.Add(2*time.Hour)), "\u00a0", " "): "Fr., 2026-11-13, 6:05 PM – 8:05 PM",
 	}
 	for got, want := range cases {

@@ -135,6 +135,7 @@ func (s *suite) testCheckIn(t *testing.T) {
 	page := helper.get(t, desk).Body
 	s.check(t, "Kasse: ohne Kopf und Fuß", "1|0|0|0",
 		has(page, "check-in-desk")+"|"+has(page, `class="site-header"`)+"|"+has(page, `class="site-footer"`)+"|"+has(page, "area-nav"))
+	s.check(t, "Kasse: Dialog für die Rückfragen", "1", countText(page, "<dialog class=\"confirm-dialog\" data-confirm-dialog"))
 	s.check(t, "Kasse: Spalten", "1|1|1",
 		has(page, "<th>Vorname</th>")+"|"+has(page, "<th>Nachname</th>")+"|"+has(page, "<th>Check-in</th>"))
 	s.check(t, "Kasse: Zähler (bezahlt + Orga)", "1", hasRegexp(page, `<strong>0</strong> von 2 eingecheckt`))

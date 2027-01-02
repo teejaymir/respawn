@@ -432,11 +432,11 @@ func TestSendRequiresEnabled(t *testing.T) {
 	if err := service.send(context.Background(), testMessage); !errors.Is(err, ErrNotConfigured) {
 		t.Fatalf("want ErrNotConfigured, got %v", err)
 	}
-	if service.IsEnabled() || service.RequiresRegistrationConfirmation() {
+	if service.IsEnabled() || service.RequiresConfirmedAddresses() {
 		t.Fatal("disabled service reports enabled")
 	}
 	var nilService *Service
-	if nilService.IsEnabled() || nilService.RequiresRegistrationConfirmation() {
+	if nilService.IsEnabled() || nilService.RequiresConfirmedAddresses() {
 		t.Fatal("nil service reports enabled")
 	}
 }
@@ -531,9 +531,9 @@ func TestChangedFields(t *testing.T) {
 			settings.Host, settings.Port, settings.Password = "mail.example.org", 465, ""
 		}, []string{"host", "port", "password"}},
 		{"everything", func(settings *Settings) {
-			*settings = Settings{ReplyToAddress: "orga@example.org", RequiresRegistrationConfirmation: true}
+			*settings = Settings{ReplyToAddress: "orga@example.org", RequiresConfirmedAddresses: true}
 		}, []string{"is_enabled", "host", "port", "encryption", "username", "password", "from_address", "from_name",
-			"reply_to_address", "requires_registration_confirmation"}},
+			"reply_to_address", "requires_confirmed_addresses"}},
 	}
 	for _, testCase := range cases {
 		after := before

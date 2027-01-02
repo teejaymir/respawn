@@ -8,21 +8,21 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"respawn/internal/auth"
+	"respawn/internal/detach"
 	"respawn/internal/linktoken"
 	"respawn/internal/mail"
-	"respawn/internal/ratelimit"
 )
 
 // Mail templates in web/templates/mail/ per purpose.
 var mailTemplateByPurpose = map[string]string{
 	PurposeRegistration:  "confirm_registration",
 	PurposeNotifications: "confirm_notifications",
+	PurposeChange:        "confirm_change",
 }
 
 // mailData is what the confirmation mails get as .Data.
@@ -49,12 +49,12 @@ type Service struct {
 	// from (never the Host header of a request: forged links).
 	mail *mail.Service
 	log  *slog.Logger
-	// noticesPerAccount and noticesPerAddress count the notices of NotifyAddressChanged in the last 24
-	// hours. In memory: they matter only against somebody who keeps changing the address.
-	noticesPerAccount *ratelimit.Window
-	noticesPerAddress *ratelimit.Window
+	// notices sends the mails of NotifyAddressChanged.
+	notices *mail.Notices
 	// onConfirmed follows a confirmed address outside the database (see SetConfirmedListener).
 	onConfirmed func(ctx context.Context, userID int64) error
+	// changeAddress puts a confirmed new address in place (see SetAddressChanger).
+	changeAddress AddressChanger
 }
 
 // SetConfirmedListener registers what happens after an address was confirmed locally – by
@@ -62,7 +62,7 @@ type Service struct {
 // enables the linked Keycloak account (created disabled while the address was unconfirmed) and
 // marks it verified. The local confirmation always stands; a failing listener is logged and
 // reported as IsLoginUpdatePending / isLoginUpdatePending, never as an error. Call it once while
-// wiring the app (emailconfirm does not import credentials).
+// wiring the app.
 func (s *Service) SetConfirmedListener(listener func(ctx context.Context, userID int64) error) {
 	s.onConfirmed = listener
 }
@@ -82,8 +82,7 @@ func (s *Service) notifyConfirmed(ctx context.Context, userID int64) bool {
 // NewService creates the service.
 func NewService(db *pgxpool.Pool, users accountReader, mailService *mail.Service, log *slog.Logger) *Service {
 	return &Service{store: NewStore(db), users: users, mail: mailService, log: log,
-		noticesPerAccount: ratelimit.NewWindow(maxSendsPerAccountPerDay, 24*time.Hour),
-		noticesPerAddress: ratelimit.NewWindow(maxSendsPerAddressPerDay, 24*time.Hour)}
+		notices: mail.NewNotices(mailService, log, "a changed e-mail address", maxSendsPerAccountPerDay, maxSendsPerAddressPerDay)}
 }
 
 // IsAvailable reports whether confirmation mails can go out at all (mail server switched on).
@@ -91,11 +90,11 @@ func (s *Service) IsAvailable() bool {
 	return s != nil && s.mail.IsEnabled()
 }
 
-// IsRegistrationConfirmationRequired reports whether a new self-registered account must
-// confirm its address before it can log in (switch under Admin → E-Mail, only while the
-// mail server is enabled).
-func (s *Service) IsRegistrationConfirmationRequired() bool {
-	return s != nil && s.mail.RequiresRegistrationConfirmation()
+// RequiresConfirmedAddresses reports whether an address somebody enters for the own account only counts after it was
+// confirmed: a new account cannot log in before, and a changed address does not replace the old one before
+// (RequestAddressChange). It is the switch under Admin → E-Mail, only while the mail server is enabled.
+func (s *Service) RequiresConfirmedAddresses() bool {
+	return s != nil && s.mail.RequiresConfirmedAddresses()
 }
 
 // HasPublicURL reports whether the public address is set (needed for the absolute link).
@@ -108,54 +107,62 @@ func (s *Service) HasPublicURL() bool {
 // SendConfirmation sends a confirmation mail for the current address of user right away
 // (at most 15 seconds) and reports the outcome; purpose is PurposeRegistration or
 // PurposeNotifications. The request waits for it, so the user sees a failure immediately.
-// Errors: ErrMailUnavailable, ErrNoPublicURL, ErrAlreadyConfirmed, ErrTooSoon, ErrDailyLimit,
-// ErrSendFailed (wrapping the mail error) or an internal error.
+// Errors: ErrAlreadyConfirmed and those of sendLink.
 func (s *Service) SendConfirmation(ctx context.Context, user auth.User, purpose string) error {
-	// 1. Preconditions: mail server, public address, a known purpose
-	templateName, isKnownPurpose := mailTemplateByPurpose[purpose]
-	switch {
-	case !isKnownPurpose:
+	if purpose != PurposeRegistration && purpose != PurposeNotifications {
 		return fmt.Errorf("emailconfirm: unknown purpose %q", purpose)
-	case !s.IsAvailable():
-		return ErrMailUnavailable
-	case user.IsEmailConfirmed():
+	}
+	if s.IsAvailable() && user.IsEmailConfirmed() {
 		return ErrAlreadyConfirmed
+	}
+	_, err := s.sendLink(ctx, user.ID, purpose, func(tokenHash string) (reservation, error) {
+		return s.store.reserveSend(ctx, user.ID, tokenHash, purpose)
+	})
+	return err
+}
+
+// sendLink creates a token, lets reserve book the mail for it (limits, address read under lock) and sends the link. A mail that
+// did not go out does not count, and its link never works. Errors: ErrMailUnavailable, ErrNoPublicURL, ErrSendFailed (wrapping the mail
+// error), those of reserve, above all ErrTooSoon and ErrDailyLimit, or an internal error.
+func (s *Service) sendLink(ctx context.Context, userID int64, purpose string, reserve func(tokenHash string) (reservation, error)) (reservation, error) {
+	// 1. Preconditions: mail server and public address
+	if !s.IsAvailable() {
+		return reservation{}, ErrMailUnavailable
 	}
 	siteURL := s.mail.PublicURL()
 	if siteURL == "" {
-		return ErrNoPublicURL
+		return reservation{}, ErrNoPublicURL
 	}
 
-	// 2. Token and reservation (limits, address read under lock)
+	// 2. Token and reservation
 	token, tokenHash, err := linktoken.New()
 	if err != nil {
-		return err
+		return reservation{}, err
 	}
-	booked, err := s.store.reserveSend(ctx, user.ID, tokenHash, purpose)
+	booked, err := reserve(tokenHash)
 	if err != nil {
-		return err
+		return reservation{}, err
 	}
 
 	// 3. Compose and send. The link is built here and leaves the process only in the mail.
 	confirmURL := siteURL + confirmPath + "?" + url.Values{"token": {token}}.Encode()
-	err = s.mail.SendTemplate(ctx, booked.email, templateName,
+	err = s.mail.SendTemplate(ctx, booked.email, mailTemplateByPurpose[purpose],
 		mailData{ConfirmURL: confirmURL, Email: booked.email, ValidHours: int(tokenLifetime.Hours())})
 
 	// 4. A mail that did not go out does not count and its token is removed
 	if err != nil {
 		if cancelError := s.store.cancelSend(context.WithoutCancel(ctx), booked); cancelError != nil {
-			s.log.Warn("removing the token of a failed confirmation mail failed", "user_id", user.ID, "error", cancelError)
+			s.log.Warn("removing the token of a failed confirmation mail failed", "user_id", userID, "error", cancelError)
 		}
-		s.log.Warn("confirmation mail could not be sent", "user_id", user.ID, "purpose", purpose, "error", err)
-		return fmt.Errorf("%w: %w", ErrSendFailed, err)
+		s.log.Warn("confirmation mail could not be sent", "user_id", userID, "purpose", purpose, "error", err)
+		return reservation{}, fmt.Errorf("%w: %w", ErrSendFailed, err)
 	}
-	s.log.Info("confirmation mail sent", "user_id", user.ID, "purpose", purpose)
-	return nil
+	s.log.Info("confirmation mail sent", "user_id", userID, "purpose", purpose)
+	return booked, nil
 }
 
 // RequestNotificationsConfirmation is the double opt-in for notification mails: Mein Konto
-// (internal/account) calls it when an e-mail switch is turned on or the address
-// changes while one is on. A confirmed address needs nothing (nil); otherwise the errors of
+// (internal/account) calls it when an e-mail switch is turned on. A confirmed address needs nothing (nil); otherwise the errors of
 // SendConfirmation.
 func (s *Service) RequestNotificationsConfirmation(ctx context.Context, user auth.User) error {
 	if user.IsEmailConfirmed() {
@@ -197,32 +204,27 @@ func (s *Service) ResendForLogin(ctx context.Context, email string) {
 
 // NotifyAddressChanged tells the old address of an account that it was replaced, so that its owner notices
 // a change by somebody else. The mail names neither the account nor the new address: the old one may belong
-// to a stranger. It goes out in the background and only within two limits a day: per address, or changing back
-// and forth would flood a mailbox, and per account, or changing on and on would mail any number of strangers.
-// The change stands without it, so outcomes are only logged.
+// to a stranger. It goes out in the background and only within the limits of mail.Notices.
 func (s *Service) NotifyAddressChanged(ctx context.Context, userID int64, oldEmail string) {
 	if !s.IsAvailable() {
 		return
 	}
-	if !s.noticesPerAccount.Allow(ratelimit.UserKey(userID)) || !s.noticesPerAddress.Allow(strings.ToLower(oldEmail)) {
-		s.log.Info("notice about a changed e-mail address refused by the limit", "user_id", userID)
-		return
-	}
-	backgroundContext := context.WithoutCancel(ctx)
-	go func() {
-		if err := s.mail.SendTemplate(backgroundContext, oldEmail, "email_changed", nil); err != nil {
-			s.log.Warn("notice about a changed e-mail address could not be sent", "user_id", userID, "error", err)
-			return
-		}
-		s.log.Info("notice about a changed e-mail address sent", "user_id", userID)
-	}()
+	s.notices.SendInBackground(ctx, userID, oldEmail, "email_changed", nil)
 }
 
 // ---------- Confirming ----------
 
+// confirmTimeout limits a confirmation, which does not end with the request: a claimed link would be lost if the browser hung up
+// before Keycloak has answered.
+const confirmTimeout = time.Minute
+
+// linkTimeout limits giving a claimed link back or closing the others after a confirmation. It has its own limit: that of the
+// confirmation may just have run out, if Keycloak was slow several times.
+const linkTimeout = 10 * time.Second
+
 // LookUp returns the link of a valid token without using it – the page behind the link.
 // Errors: ErrTokenUnknown (also for malformed text), ErrTokenUsed, ErrTokenExpired,
-// ErrAddressChanged.
+// ErrAddressChanged, errAccountLocked; the link then only tells its purpose.
 func (s *Service) LookUp(ctx context.Context, token string) (Link, error) {
 	if !linktoken.IsWellFormed(token) {
 		return Link{}, ErrTokenUnknown
@@ -231,17 +233,28 @@ func (s *Service) LookUp(ctx context.Context, token string) (Link, error) {
 }
 
 // Confirm uses a token: the address counts as confirmed, a locked login is unlocked and all
-// other open links of the account stop working. Errors as LookUp.
-func (s *Service) Confirm(ctx context.Context, token string) (Link, error) {
+// other open links for it stop working. A new address replaces the old one first (replaceAddress); that ends all sessions of the
+// account except keepSession, the one of the browser that confirms. Errors as LookUp and replaceAddress.
+func (s *Service) Confirm(ctx context.Context, token, keepSession string) (Link, error) {
 	if !linktoken.IsWellFormed(token) {
 		return Link{}, ErrTokenUnknown
 	}
-	link, err := s.store.confirm(ctx, linktoken.Hash(token))
-	if err == nil {
-		s.log.Info("e-mail address confirmed", "user_id", link.UserID, "purpose", link.Purpose)
-		link.IsLoginUpdatePending = s.notifyConfirmed(ctx, link.UserID)
+	ctx, cancel := detach.FromRequest(ctx, confirmTimeout)
+	defer cancel()
+	tokenHash := linktoken.Hash(token)
+	link, err := s.store.confirm(ctx, tokenHash)
+	if err == nil && link.isReplacementPending {
+		err = s.replaceAddress(ctx, link, keepSession, func(ctx context.Context) error { return s.store.release(ctx, tokenHash) })
 	}
-	return link, err
+	if err != nil {
+		return link, err
+	}
+	s.log.Info("e-mail address confirmed", "user_id", link.UserID, "purpose", link.Purpose)
+	if link.IsAddressChange() {
+		s.closeOtherLinks(ctx, link)
+	}
+	link.IsLoginUpdatePending = s.notifyConfirmed(ctx, link.UserID)
+	return link, nil
 }
 
 // MarkConfirmed confirms the address email of an account without a confirmation link and unlocks a locked login: by

@@ -72,6 +72,7 @@ func (s *suite) testKeycloakVerifiedEmail(t *testing.T, fake *keycloaktest.Serve
 	s.testFreedEmail(t, fake, teamRoleID)
 	s.testUnverifiedIdentityRefused(t, fake, teamRoleID)
 	s.testLongSAddress(t, fake, teamRoleID)
+	s.testEmailTakenMeanwhile(t, fake, teamRoleID)
 	s.exec(t, "DELETE FROM users WHERE email LIKE 'kcbestaetigt%@example.org'")
 }
 
@@ -162,7 +163,7 @@ func (s *suite) testFollowedEmail(t *testing.T, fake *keycloaktest.Server, teamR
 	s.check(t, "Speichern hier scheitert: nur Keycloak hat die neue Adresse, unbestätigt", "409|1|"+newEmail+" false|"+oldEmail+" true", outdated+"|"+member.state(t))
 	changer := s.newOwnEmailChanger(t)
 	authenticate := func(email string) string {
-		_, err := changer.service.Authenticate(context.Background(), email, "passwort123")
+		_, err := changer.service.Authenticate(context.Background(), credentials.LoginAttempt{Email: email, Password: "passwort123"})
 		return outcomeOf(err) + "|" + strings.Join(changer.reported, " ")
 	}
 	s.check(t, "… der nächste Login folgt und meldet die alte Adresse", "ok|"+oldEmail, authenticate(newEmail))
@@ -190,12 +191,13 @@ func (s *suite) testLoginWithOldEmail(t *testing.T, fake *keycloaktest.Server, t
 	changer := s.newOwnEmailChanger(t)
 	loginWithOldEmail := func() string {
 		answer := s.newClient(t).post(t, "/login", formValues("email", member.email, "password", "passwort123"))
-		_, err := changer.service.Authenticate(context.Background(), member.email, "passwort123")
-		return answer.code() + "|" + has(answer.Body, "E-Mail-Adresse oder Passwort ist falsch.") + "|" + outcomeOf(err) + "|" + strings.Join(changer.reported, " ")
+		_, err := changer.service.Authenticate(context.Background(), credentials.LoginAttempt{Email: member.email, Password: "passwort123"})
+		return answer.code() + "|" + has(answer.Body, wrongLoginText) + "|" + outcomeOf(err) + "|" + strings.Join(changer.reported, " ")
 	}
-	refused := "401|1|" + outcomeOf(credentials.ErrIncompleteIdentity) + "|"
+	refused := "401|1|" + outcomeOf(credentials.ErrInvalidCredentials) + "|"
 
 	s.check(t, "Login mit der alten Adresse: abgewiesen, nichts gemeldet", refused, loginWithOldEmail())
+	s.check(t, "… im Log der Grund", "1", has(appLog.String(), `msg="keycloak identity without matching e-mail address" subject=`+member.subject))
 	s.check(t, "… Konto unverändert", newEmail+" false|"+newEmail+" false", member.state(t))
 	fake.SetEmail(member.subject, keycloakEmail)
 	s.check(t, "… ebenso, wenn Keycloak inzwischen eine dritte Adresse hat", refused, loginWithOldEmail())
@@ -239,7 +241,7 @@ func (s *suite) testUnverifiedIdentityRefused(t *testing.T, fake *keycloaktest.S
 	const strangerEmail, memberEmail = "kcbestaetigt-niemand@example.org", "kcbestaetigt-frei@example.org"
 	login := func(email, password string) string {
 		answer := s.newClient(t).post(t, "/login", formValues("email", email, "password", password))
-		return answer.code() + "|" + has(answer.Body, "E-Mail-Adresse oder Passwort ist falsch.")
+		return answer.code() + "|" + has(answer.Body, wrongLoginText)
 	}
 	fake.AddUser(keycloaktest.User{Email: strangerEmail, Password: "keycloak123", IsEnabled: true})
 	s.check(t, "Unbestätigt, kein Konto hier: abgewiesen, keines angelegt", "401|1|0",

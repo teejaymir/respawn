@@ -204,7 +204,7 @@ func (s *suite) testPaymentsOthersPage(t *testing.T) {
 	s.check(t, "Kostenloses Event: Weiterleitung auf die Event-Seite mit Hinweis", "303 /events/"+freeID+"|1", freeAnswer.codeAndRedirect()+"|"+
 		has(buyer.client.get(t, "/events/"+freeID).Body, "Für dieses Event ist kein Eintritt zu zahlen."))
 	s.check(t, "Kostenloses Event: POST ebenso", "303 /events/"+freeID, buyer.client.post(t, "/events/"+freeID+"/payment/others", nil).codeAndRedirect())
-	orga.postHTMX(t, "/management/events", curlForm(t, "name=Listenende 2020&starts_at=2020-09-10T18:00&ends_at=2020-09-12T14:00&max_participants=10&min_age=0&max_tournament_tokens=0&entry_fee=5"))
+	orga.postHTMX(t, "/management/events", withEntryFee(curlForm(t, "name=Listenende 2020&starts_at=2020-09-10T18:00&ends_at=2020-09-12T14:00&max_participants=10&min_age=0&max_tournament_tokens=0&entry_fee=5")))
 	endedID := s.queryText(t, "SELECT id FROM events WHERE name='Listenende 2020'")
 	requireID(t, "listenende", endedID)
 	s.check(t, "Vorbei: Weiterleitung auf die Event-Seite mit Hinweis", "303 /events/"+endedID+"|1", buyer.client.get(t, "/events/"+endedID+"/payment/others").codeAndRedirect()+"|"+

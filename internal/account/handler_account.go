@@ -1,4 +1,5 @@
-// "Mein Konto": the page and its forms for profile, e-mail address and password, and the end of an impersonation.
+// "Mein Konto": the page and its forms for profile and password, and the end of an impersonation. The form for the e-mail address is in
+// handler_email.go.
 
 package account
 
@@ -6,8 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
-	"time"
 
 	"respawn/internal/auth"
 	"respawn/internal/credentials"
@@ -26,22 +25,10 @@ type profileForm struct {
 	Errors map[string]string
 }
 
-// emailForm feeds the "E-Mail ändern" form: the previous address and the
-// new one including repetition (shown again on errors).
-type emailForm struct {
-	CurrentEmail string
-	Email        string
-	EmailConfirm string
-	Errors       map[string]string
-	// EmailConfirmedAt is when the current address was confirmed (nil = not confirmed);
-	// CanSendConfirmation shows the button "Bestätigung senden" (mail server on).
-	EmailConfirmedAt    *time.Time
-	CanSendConfirmation bool
-}
-
 // passwordForm feeds the "Passwort ändern" form (fields are never pre-filled).
 type passwordForm struct {
-	Errors map[string]string
+	CanNeedCode bool // shows the field for the one-time code (Service.CanNeedCode)
+	Errors      map[string]string
 }
 
 // accountData feeds the "Mein Konto" page.
@@ -58,6 +45,9 @@ type accountData struct {
 	// Notifications is the block "Benachrichtigungen" (topic × channel); nil while no
 	// channel is active (Discord and mail server off). Filled by renderAccount as well.
 	Notifications *notificationsSection
+	// SecondFactor is the card "Zwei-Faktor-Anmeldung"; nil if the account has no one-time code and none is offered. Filled by
+	// renderAccount as well.
+	SecondFactor *secondFactorCard
 }
 
 // accountOwner is what the account page shows about the own account besides the forms:
@@ -92,15 +82,9 @@ func (h *Handler) newAccountData(currentUser *auth.CurrentUser) accountData {
 		Owner:     newAccountOwner(currentUser.User),
 		Profile:   profileForm{Values: currentUser.Profile},
 		Email:     h.newEmailForm(currentUser.User),
+		Password:  passwordForm{CanNeedCode: h.service.CanNeedCode(currentUser.User)},
 		ColorMode: currentUser.ColorMode,
 	}
-}
-
-// newEmailForm returns the empty "E-Mail ändern" form for the stored state of user,
-// including the confirmation status of the address.
-func (h *Handler) newEmailForm(user auth.User) emailForm {
-	return emailForm{CurrentEmail: user.Email, EmailConfirmedAt: user.EmailConfirmedAt,
-		CanSendConfirmation: h.service.CanSendConfirmation()}
 }
 
 // showAccount (GET /account) shows profile, email, roles and the password form
@@ -110,10 +94,16 @@ func (h *Handler) showAccount(w http.ResponseWriter, r *http.Request) {
 }
 
 // renderAccount shows the account page (on errors without HTMX with status 422) together
-// with the Discord section and the notification preferences of the logged-in account.
+// with the noted e-mail address, the one-time code, the Discord section and the notification preferences of the logged-in account.
 func (h *Handler) renderAccount(w http.ResponseWriter, r *http.Request, status int, data accountData) {
 	currentUser := auth.CurrentUserFrom(r.Context())
 	discordSection, notificationsSection, err := h.service.loadSections(r.Context(), currentUser)
+	if err == nil {
+		data.Email.Noted, err = h.service.LoadNotedEmail(r.Context(), currentUser)
+	}
+	if err == nil {
+		data.SecondFactor, err = h.service.loadSecondFactorCard(r.Context(), currentUser)
+	}
 	if err != nil {
 		h.render.Fail(w, r, err)
 		return
@@ -196,59 +186,43 @@ func (h *Handler) respondAccountForm(w http.ResponseWriter, r *http.Request, cur
 	http.Redirect(w, r, "/account", http.StatusSeeOther)
 }
 
-// changeEmail (POST /account/email, locked during an impersonation: 403) changes the own email address, with which
-// one logs in (Service.ChangeEmail). With HTMX only the form is replaced (then with the new address as the
-// current one), without HTMX a redirect follows.
-func (h *Handler) changeEmail(w http.ResponseWriter, r *http.Request) {
-	currentUser := auth.CurrentUserFrom(r.Context())
-	form := h.newEmailForm(currentUser.User)
-	form.Email = strings.TrimSpace(r.PostFormValue("email"))
-	form.EmailConfirm = strings.TrimSpace(r.PostFormValue("email_confirm"))
-
-	err := h.service.ChangeEmail(r.Context(), currentUser, emailChange{Email: form.Email, EmailConfirm: form.EmailConfirm,
-		CurrentPassword: r.PostFormValue("current_password")})
-	fieldErrors, errorStatus, err := splitChangeError(err)
-	if err != nil {
-		h.render.Fail(w, r, err)
-		return
-	}
-	form.Errors = fieldErrors
-
-	// A new address is not confirmed any more (auth.Store.ChangeOwnEmail)
-	h.respondAccountForm(w, r, currentUser, accountFormResponse{
-		fieldErrors: form.Errors, errorStatus: errorStatus, partialName: "account_email_form", submittedForm: form,
-		showSubmittedForm: func(data *accountData) { data.Email = form },
-		successMessage:    messages.Text("account.email_changed"),
-		savedForm:         emailForm{CurrentEmail: form.Email, CanSendConfirmation: form.CanSendConfirmation},
-	})
-}
-
 // changePassword (POST /account/password) changes the own password (Service.ChangePassword). Locked during an
 // impersonation (403).
 func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) {
 	currentUser := auth.CurrentUserFrom(r.Context())
-	err := h.service.ChangePassword(r.Context(), currentUser, passwordChange{CurrentPassword: r.PostFormValue("current_password"),
+	savedForm := passwordForm{CanNeedCode: h.service.CanNeedCode(currentUser.User)}
+	err := h.service.ChangePassword(r.Context(), currentUser, passwordChange{Current: readCurrentPassword(r),
 		NewPassword: r.PostFormValue("password"), PasswordConfirm: r.PostFormValue("password_confirm")})
-	fieldErrors, errorStatus, err := splitChangeError(err)
+	fieldErrors, errorStatus, err := splitChangeError(err, savedForm.CanNeedCode)
 	if err != nil {
 		h.render.Fail(w, r, err)
 		return
 	}
-	form := passwordForm{Errors: fieldErrors}
+	form := savedForm
+	form.Errors = fieldErrors
 	h.respondAccountForm(w, r, currentUser, accountFormResponse{
 		fieldErrors: form.Errors, errorStatus: errorStatus, partialName: "account_password_form", submittedForm: form,
 		showSubmittedForm: func(data *accountData) { data.Password = form },
-		successMessage:    messages.Text("account.password_changed"), savedForm: passwordForm{},
+		successMessage:    messages.Text("account.password_changed"), savedForm: savedForm,
 	})
 }
 
+// readCurrentPassword reads what the forms for password and e-mail address ask for before they change anything.
+func readCurrentPassword(r *http.Request) credentials.CurrentPassword {
+	return credentials.CurrentPassword{Password: r.PostFormValue("current_password"), Code: r.PostFormValue("code")}
+}
+
 // splitChangeError takes the result of ChangeEmail and ChangePassword apart: the messages next to the fields with
-// the status of the page without HTMX, or an error that belongs to no field. Both nil: changed.
-func splitChangeError(err error) (fieldErrors web.FieldErrors, status int, remaining error) {
+// the status of the page without HTMX, or an error that belongs to no field. Both nil: changed. canNeedCode: the form has a field for the
+// one-time code.
+func splitChangeError(err error, canNeedCode bool) (fieldErrors web.FieldErrors, status int, remaining error) {
 	if errors.As(err, &fieldErrors) {
 		return fieldErrors, http.StatusUnprocessableEntity, nil
 	}
-	if message, status := describeOwnPasswordError(err); message != "" {
+	if errors.Is(err, errTooManyAddressLookups) { // only from ChangeEmail
+		return web.FieldErrors{"email": messages.Text("account.address_lookups_limited")}, http.StatusTooManyRequests, nil
+	}
+	if message, status := describeOwnPasswordError(err, canNeedCode); message != "" {
 		return web.FieldErrors{"current_password": message}, status, nil
 	}
 	return nil, 0, err
@@ -256,14 +230,18 @@ func splitChangeError(err error) (fieldErrors web.FieldErrors, status int, remai
 
 // describeOwnPasswordError returns the message below the field of the current password and the status of the
 // page without HTMX; an empty message if err has nothing to do with the current password.
-func describeOwnPasswordError(err error) (message string, status int) {
+func describeOwnPasswordError(err error, canNeedCode bool) (message string, status int) {
 	switch {
 	case errors.Is(err, credentials.ErrNoPassword):
 		return messages.Text("account.no_password"), http.StatusUnprocessableEntity
+	case errors.Is(err, credentials.ErrInvalidCredentials) && canNeedCode:
+		return messages.Text("account.current_password_or_code_wrong"), http.StatusUnprocessableEntity
 	case errors.Is(err, credentials.ErrInvalidCredentials):
 		return messages.Text("account.current_password_wrong"), http.StatusUnprocessableEntity
 	case errors.Is(err, ratelimit.ErrTooManyRunning): // before ErrTooManyAttempts, which it wraps
 		return messages.Text("account.password_check_running"), http.StatusTooManyRequests
+	case errors.Is(err, ratelimit.ErrTooManyBusy): // likewise
+		return messages.Text("account.too_many_busy_attempts"), http.StatusTooManyRequests
 	case errors.Is(err, ratelimit.ErrTooManyAttempts):
 		return messages.Text("account.too_many_attempts"), http.StatusTooManyRequests
 	}

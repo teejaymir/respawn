@@ -29,7 +29,7 @@ type eventSummary struct {
 	LocationWebsiteURL string // http(s) website of the location; empty = none, the name is not a link then
 	StatusLabel        string // "angemeldet", "bezahlt" or "Orga"
 	PaidByNickname     string // who paid the viewer's entry fee when somebody else did; empty = nobody or the viewer
-	IsUnpaid           bool   // registered but not paid: seat selection and tournaments wait for the payment
+	IsUnpaid           bool   // registered but not paid, never in a free event: seat selection and tournaments wait for the payment
 }
 
 // newEventSummary builds the head of the page from the event loaded for the viewer.
@@ -37,7 +37,12 @@ func newEventSummary(event events.Event) *eventSummary {
 	return &eventSummary{ID: event.ID, Name: event.Name, StartsAt: event.StartsAt, EndsAt: event.EndsAt,
 		IsRunning: event.IsRunning(), LocationName: event.LocationName, LocationWebsiteURL: event.LocationWebsiteURL,
 		StatusLabel: attendance.StatusLabel(event.ViewerStatus), PaidByNickname: event.PaidByNickname,
-		IsUnpaid: event.ViewerStatus == attendance.StatusRegistered}
+		IsUnpaid: isPaymentMissing(event)}
+}
+
+// isPaymentMissing reports whether the viewer is registered but still has to pay the entry fee; never in a free event.
+func isPaymentMissing(event events.Event) bool {
+	return event.ViewerStatus == attendance.StatusRegistered && !event.IsFree()
 }
 
 // ---------- Seat ----------
@@ -45,9 +50,9 @@ func newEventSummary(event events.Event) *eventSummary {
 // How the viewer stands with their seat (seatCard.Situation); the template picks the words.
 const (
 	seatHasSeat         = "has_seat"         // the viewer has a seat
-	seatCanChoose       = "can_choose"       // paid, the selection is open: pick a seat now
-	seatOpensLater      = "opens_later"      // paid, the selection opens at OpensAtLabel
-	seatNeedsPayment    = "needs_payment"    // registered: picking a seat needs the payment
+	seatCanChoose       = "can_choose"       // may choose, the selection is open: pick a seat now
+	seatOpensLater      = "opens_later"      // may choose, the selection opens at OpensAtLabel
+	seatNeedsPayment    = "needs_payment"    // registered, and the entry fee is not paid: picking a seat needs it
 	seatOrgaAssigns     = "orga_assigns"     // no selection for the viewer: the orga places them
 	seatSelectionClosed = "selection_closed" // the selection is over and the viewer has no seat
 )
@@ -85,7 +90,7 @@ func newSeatCard(event events.Event, now time.Time, location *time.Location) *se
 		card.Situation = seatOrgaAssigns
 	case phase == seats.PhaseClosed:
 		card.Situation = seatSelectionClosed
-	case !attendance.CanChooseOwnSeat(event.ViewerStatus):
+	case !event.Rules().CanChooseOwnSeat(event.ViewerStatus):
 		card.Situation = seatNeedsPayment
 	case phase == seats.PhasePending:
 		card.Situation = seatOpensLater

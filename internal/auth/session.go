@@ -57,9 +57,10 @@ func hashSessionToken(token string) string {
 // Login starts a new session (always with a fresh token) and sets the cookie. A session
 // the browser still holds is deleted first: the new cookie replaces it, so nobody could use
 // it any more, but it would stay valid in the database and in the session list for 30 days.
-// proof is that of the password somebody has logged in with, waived for the first session of a new account.
-// ErrNotFound if the account may not log in any more, see CreateSession.
-func (sessions *Sessions) Login(w http.ResponseWriter, r *http.Request, userID int64, proof PasswordProof) error {
+// proof is that of the password somebody has logged in with, waived for the first session of a new account; secondFactor
+// says how the second factor was proven at this login; a code is used up with the session.
+// ErrNotFound if the account may not log in any more, ErrSecondFactorChanged if it takes another second factor by now, see CreateSession.
+func (sessions *Sessions) Login(w http.ResponseWriter, r *http.Request, userID int64, proof PasswordProof, secondFactor SecondFactorProof) error {
 	ctx := r.Context()
 	if cookie, err := r.Cookie(sessionCookieName); err == nil && cookie.Value != "" {
 		if err := sessions.store.DeleteSession(ctx, hashSessionToken(cookie.Value)); err != nil {
@@ -79,7 +80,7 @@ func (sessions *Sessions) Login(w http.ResponseWriter, r *http.Request, userID i
 	userAgent := textcheck.Truncate(textcheck.MakeStorable(r.UserAgent()), maxUserAgentLength)
 	// The address is for the session list; behind a reverse proxy it is the proxy's, unless the
 	// proxy is named in APP_TRUSTED_PROXIES (see clientip)
-	if err := sessions.store.CreateSession(ctx, hashSessionToken(token), userID, proof, expiresAt, userAgent, clientip.From(r)); err != nil {
+	if err := sessions.store.CreateSession(ctx, hashSessionToken(token), userID, proof, secondFactor, expiresAt, userAgent, clientip.From(r)); err != nil {
 		return err
 	}
 
@@ -150,7 +151,21 @@ type Guard struct {
 	// AdministratorsOnly is called by RequireAdministrator when the user has the permissions but is
 	// no administrator.
 	AdministratorsOnly http.HandlerFunc
+	// IsSecondFactorRequired reports whether an area is only open to sessions that have proven a second factor
+	// (internal/secondfactor); nil = no area is.
+	IsSecondFactorRequired func(area Area) bool
+	// SecondFactorMissing is called when the user may enter the area, but the session has proven no second factor.
+	SecondFactorMissing func(w http.ResponseWriter, r *http.Request, area Area)
 }
+
+// Area is a part of the site that can ask for a second factor.
+type Area string
+
+// The two areas. The values are also those of the address that leads to setting up a code.
+const (
+	AreaAdmin      Area = "admin"
+	AreaManagement Area = "management"
+)
 
 // RequireLogin only requires a login, no specific permission.
 func (guard Guard) RequireLogin(next http.HandlerFunc) http.HandlerFunc {
@@ -175,10 +190,22 @@ func (guard Guard) Require(next http.HandlerFunc, permissions ...Permission) htt
 	}
 }
 
-// RequireAdmin requires access to the admin area (admin.access) and all
-// given permissions – the usual check for routes under /admin.
+// requireArea is Require for the routes of an area. The second factor comes after the permissions: whoever may not enter anyway does not
+// learn that one is asked for. It belongs to the session, so during an impersonation that of the real user counts.
+func (guard Guard) requireArea(area Area, next http.HandlerFunc, permissions ...Permission) http.HandlerFunc {
+	return guard.Require(func(w http.ResponseWriter, r *http.Request) {
+		if guard.IsSecondFactorRequired != nil && guard.IsSecondFactorRequired(area) && !CurrentUserFrom(r.Context()).HasSecondFactor() {
+			guard.SecondFactorMissing(w, r, area)
+			return
+		}
+		next(w, r)
+	}, permissions...)
+}
+
+// RequireAdmin requires access to the admin area (admin.access), all
+// given permissions and, if the area asks for one, a second factor – the usual check for routes under /admin.
 func (guard Guard) RequireAdmin(next http.HandlerFunc, permissions ...Permission) http.HandlerFunc {
-	return guard.Require(next, append([]Permission{PermAdminAccess}, permissions...)...)
+	return guard.requireArea(AreaAdmin, next, append([]Permission{PermAdminAccess}, permissions...)...)
 }
 
 // RequireAdministrator is RequireAdmin for what only administrators may do, whatever other
@@ -195,12 +222,12 @@ func (guard Guard) RequireAdministrator(next http.HandlerFunc, permissions ...Pe
 	}, permissions...)
 }
 
-// RequireManagement requires access to the management area (management.access)
-// and all given permissions – the usual check for routes under /management.
+// RequireManagement requires access to the management area (management.access),
+// all given permissions and, if the area asks for one, a second factor – the usual check for routes under /management.
 // It does not require admin.access: event helpers may manage events without
 // seeing the admin area.
 func (guard Guard) RequireManagement(next http.HandlerFunc, permissions ...Permission) http.HandlerFunc {
-	return guard.Require(next, append([]Permission{PermManagementAccess}, permissions...)...)
+	return guard.requireArea(AreaManagement, next, append([]Permission{PermManagementAccess}, permissions...)...)
 }
 
 // RequireAny requires a login and at least one of the given permissions.

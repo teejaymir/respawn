@@ -39,7 +39,9 @@ type Client struct {
 	httpClient *http.Client
 
 	verifier     *oidc.IDTokenVerifier
-	oauthConfig  oauth2.Config
+	clientID     string
+	clientSecret string
+	tokenURL     string
 	tokenSource  oauth2.TokenSource // service account, renews its token itself
 	adminBaseURL string             // .../admin/realms/<realm>
 }
@@ -52,6 +54,9 @@ type Identity struct {
 	PreferredUsername string
 	GivenName         string
 	FamilyName        string
+	// HasProvenCode: this login sent a one-time code, and Keycloak says that it has checked it (amr, hasCodeMethod). That alone proves nothing: with
+	// the reference values at the wrong steps of the flow Keycloak says so at every login. The account must have a code there as well (LoginMethods).
+	HasProvenCode bool
 }
 
 // HasExactEmail is AdminUser.HasExactEmail for somebody who has just logged in.
@@ -106,32 +111,32 @@ func newClient(ctx context.Context, settings Settings, httpClient *http.Client) 
 		return nil, fmt.Errorf("%w: discovery document lacks token_endpoint or jwks_uri", ErrUnavailable)
 	}
 
-	// 3. Provider, verifier and OAuth configuration. The context only carries the HTTP
+	// 3. Provider, verifier and service account. The context only carries the HTTP
 	//    client and is detached from the request: the key set and the token source keep it.
 	clientContext := oidc.ClientContext(context.WithoutCancel(ctx), httpClient)
 	provider := providerConfig.NewProvider(clientContext)
-	endpoint := provider.Endpoint()
-	endpoint.AuthStyle = oauth2.AuthStyleInHeader // no probing: one request per token
 
 	client := &Client{
-		log:        slog.Default(),
-		httpClient: httpClient,
-		verifier:   provider.Verifier(&oidc.Config{ClientID: settings.ClientID}),
-		oauthConfig: oauth2.Config{
-			ClientID:     settings.ClientID,
-			ClientSecret: settings.ClientSecret,
-			Endpoint:     endpoint,
-			Scopes:       []string{oidc.ScopeOpenID, "email", "profile"},
-		},
+		log:          slog.Default(),
+		httpClient:   httpClient,
+		verifier:     provider.Verifier(&oidc.Config{ClientID: settings.ClientID}),
+		clientID:     settings.ClientID,
+		clientSecret: settings.ClientSecret,
+		tokenURL:     provider.Endpoint().TokenURL,
 		adminBaseURL: adminBaseURL(baseURL),
 	}
-	client.tokenSource = (&clientcredentials.Config{
-		ClientID:     settings.ClientID,
-		ClientSecret: settings.ClientSecret,
-		TokenURL:     endpoint.TokenURL,
-		AuthStyle:    oauth2.AuthStyleInHeader,
-	}).TokenSource(clientContext)
+	client.tokenSource = client.tokenConfig().TokenSource(clientContext)
 	return client, nil
+}
+
+// tokenConfig is the request for a token of the service account. Authenticate turns it into the login of a user.
+func (c *Client) tokenConfig() *clientcredentials.Config {
+	return &clientcredentials.Config{
+		ClientID:     c.clientID,
+		ClientSecret: c.clientSecret,
+		TokenURL:     c.tokenURL,
+		AuthStyle:    oauth2.AuthStyleInHeader, // no probing: one request per token
+	}
 }
 
 // adminBaseURL derives the Admin REST API address from the realm URL: Keycloak serves

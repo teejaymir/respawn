@@ -1,12 +1,15 @@
 {{/* GET/POST /account/confirm-email – page behind the link of a confirmation mail: the masked
-     address and a button (GET changes nothing), after the POST the success. The token appears
-     only in the hidden field. Data: emailconfirm.confirmPageData */}}
+     address and a button (GET changes nothing), after the POST the success. With .ReplacesAddress it is a new one
+     that replaces the one of the account. The token appears only in the hidden field. Data: emailconfirm.confirmPageData */}}
 {{define "content"}}
 {{with .Data}}
 <section class="card auth-card">
   <h1 class="auth-card__title">E-Mail-Adresse bestätigen</h1>
   {{if .IsConfirmed}}
-  <p class="alert alert--info" role="status">Danke! Deine E-Mail-Adresse ist bestätigt.</p>
+  <p class="alert alert--info" role="status">Danke! Deine {{if .ReplacesAddress}}neue {{end}}E-Mail-Adresse ist bestätigt.</p>
+  {{if .ReplacesAddress}}
+  <p class="auth-card__alt">Melde dich ab jetzt mit ihr an. Auf allen anderen Geräten wurdest du abgemeldet.</p>
+  {{end}}
   {{if .IsLoginUpdatePending}}
   <p class="auth-card__alt">Bis du dich anmelden kannst, kann es noch ein paar Minuten dauern.</p>
   {{end}}
@@ -17,9 +20,15 @@
   {{end}}
   {{else if .Error}}
   <p class="alert alert--error" role="alert">{{.Error}}</p>
-  <p class="auth-card__alt">{{if .IsLoggedIn}}Eine neue Mail forderst du unter <a href="/account">Mein Konto</a> an.{{else}}Eine neue Mail bekommst du über die <a href="/login">Anmeldung</a>.{{end}}</p>
+  {{if not .IsAccountLocked}}
+  <p class="auth-card__alt">{{if .IsAddressChange}}Welche Adresse für dein Konto gilt, siehst du unter <a href="/account">Mein Konto</a>.{{else if .IsLoggedIn}}Eine neue Mail forderst du unter <a href="/account">Mein Konto</a> an.{{else}}Eine neue Mail bekommst du über die <a href="/login">Anmeldung</a>.{{end}}</p>
+  {{end}}
   {{else}}
   <p class="auth-card__lead">Bestätige, dass die Adresse <strong>{{.MaskedEmail}}</strong> dir gehört.</p>
+  {{if .ReplacesAddress}}
+  <p class="auth-card__alt">Sie ersetzt dann die bisherige Adresse deines Kontos, und du wirst auf allen anderen Geräten abgemeldet. Wenn du
+    keine neue Adresse angefordert hast, schließe diese Seite einfach.</p>
+  {{end}}
   <form class="form" action="/account/confirm-email" method="post">
     <input type="hidden" name="token" value="{{.Token}}">
     <button class="btn btn--primary btn--block" type="submit">Adresse bestätigen</button>

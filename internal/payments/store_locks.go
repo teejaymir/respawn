@@ -22,7 +22,8 @@ func lockPayment(ctx context.Context, tx pgx.Tx, paymentID int64) (Payment, erro
 // the transaction; ErrEventNotFound if it does not exist. The new payment needs that lock anyway.
 // Taken before the registrations, a deletion of the event that already holds the event is waited
 // for here and not while the payment holds registrations the deletion needs. Registrations,
-// completions and other payments of the event are not blocked.
+// completions and other payments of the event are not blocked. Saving the event waits, so the entry fee stays
+// as it is, too: a refund decides with it whether the person keeps the seat.
 func lockEventForPayment(ctx context.Context, tx pgx.Tx, eventID int64) error {
 	var lockedID int64
 	err := tx.QueryRow(ctx, `SELECT id FROM events WHERE id = $1 FOR KEY SHARE`, eventID).Scan(&lockedID)

@@ -11,6 +11,7 @@ import (
 	"respawn/internal/activity"
 	"respawn/internal/discord/gateway"
 	"respawn/internal/messages"
+	"respawn/internal/security"
 	"respawn/web"
 )
 
@@ -75,18 +76,30 @@ func unreadableSecretCard(title, linkURL string) Card {
 
 // ---------- Sicherheit ----------
 
-// buildSecurityCard: green without an active block, yellow with one.
-func buildSecurityCard(activeBlocks, blocks, botRejections, cspViolations int) Card {
+// buildSecurityCard: green without an active block, yellow with one. Published credentials come before it, because they stay until
+// somebody acts, while a block runs out: red if a visitor could use them, otherwise yellow. Red as well, and before everything that is
+// only yellow: visitors arrive from a trusted address, so blocks may not stop anybody. The active blocks are still in their row.
+// An address that all visitors share comes last: it makes blocks worse, but the block is what somebody has to deal with now.
+func buildSecurityCard(figures security.OverviewFigures, knownCredentials security.KnownCredentials, sharedAddress security.SharedAddress) Card {
 	card := Card{Title: messages.Text("overview.title_security"), LinkURL: securityPageURL, State: StateOK,
 		StateLabel: messages.Text("overview.state_security_quiet"),
 		Rows: []Row{
-			{Label: messages.Text("overview.row_active_blocks"), Value: number(activeBlocks)},
-			{Label: messages.Text("overview.row_blocks"), Value: number(blocks)},
-			{Label: messages.Text("overview.row_bot_rejections"), Value: number(botRejections)},
-			{Label: messages.Text("overview.row_csp_violations"), Value: number(cspViolations)},
+			{Label: messages.Text("overview.row_active_blocks"), Value: number(figures.ActiveBlocks)},
+			{Label: messages.Text("overview.row_blocks"), Value: number(figures.Blocks)},
+			{Label: messages.Text("overview.row_bot_rejections"), Value: number(figures.BotRejections)},
+			{Label: messages.Text("overview.row_csp_violations"), Value: number(figures.CSPViolations)},
 		}}
-	if activeBlocks > 0 {
+	switch {
+	case knownCredentials.IsUsableFromOutside():
+		card.State, card.StateLabel = StateError, messages.Text("overview.state_known_credentials")
+	case sharedAddress.Cause == security.CauseTrustedProxy:
+		card.State, card.StateLabel = StateError, messages.Text("overview.state_trusted_proxy")
+	case knownCredentials.IsAny():
+		card.State, card.StateLabel = StateWarning, messages.Text("overview.state_known_credentials")
+	case figures.ActiveBlocks > 0:
 		card.State, card.StateLabel = StateWarning, messages.Text("overview.state_security_blocks")
+	case sharedAddress.NeedsAction():
+		card.State, card.StateLabel = StateWarning, messages.Text("overview.state_shared_address")
 	}
 	return card
 }

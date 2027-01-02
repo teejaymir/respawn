@@ -102,10 +102,10 @@ func (s *Service) ConfirmEmailInKeycloak(ctx context.Context, userID int64) erro
 
 // ChangePassword changes the password of a logged-in user after checking the current one
 // and ends the user's other sessions (keepSession stays). Errors: ErrInvalidCredentials
-// (current password wrong), ErrNoPassword (there is none), ErrPasswordRejected, ErrUnavailable, ErrBusy.
-func (s *Service) ChangePassword(ctx context.Context, user auth.User, currentPassword, newPassword, keepSession string) error {
+// (current password wrong, or its one-time code), ErrNoPassword (there is none), ErrAccountNotReady, ErrPasswordRejected, ErrUnavailable, ErrBusy.
+func (s *Service) ChangePassword(ctx context.Context, user auth.User, current CurrentPassword, newPassword, keepSession string) error {
 	return s.withCurrentLink(ctx, user, func(user auth.User) error {
-		return s.changePassword(ctx, user, currentPassword, newPassword, keepSession)
+		return s.changePassword(ctx, user, current, newPassword, keepSession)
 	})
 }
 
@@ -126,7 +126,7 @@ func (s *Service) withCurrentLink(ctx context.Context, user auth.User, change fu
 }
 
 // changePassword is ChangePassword for user as loaded; auth.ErrLinkChanged if it is linked to another Keycloak user by now, or to none.
-func (s *Service) changePassword(ctx context.Context, user auth.User, currentPassword, newPassword, keepSession string) error {
+func (s *Service) changePassword(ctx context.Context, user auth.User, current CurrentPassword, newPassword, keepSession string) error {
 	// 1. A linked account: hash first, then check and change the password in Keycloak with nothing in between. Keycloak
 	// takes no condition, so a password set there by somebody else meanwhile would be overwritten
 	if s.usesKeycloak(user) {
@@ -134,107 +134,18 @@ func (s *Service) changePassword(ctx context.Context, user auth.User, currentPas
 		if err != nil {
 			return err
 		}
-		if _, err := s.requirePassword(ctx, user, currentPassword); err != nil {
+		if _, err := s.requirePassword(ctx, user, current); err != nil {
 			return err
 		}
 		return s.setPasswordInKeycloak(ctx, user, newPassword, newCopy, keepSession, "keycloak refused a new password")
 	}
 
 	// 2. A local one: check, hash, and write only if the checked password is still the current one
-	proof, err := s.requirePassword(ctx, user, currentPassword)
+	proof, err := s.requirePassword(ctx, user, current)
 	if err != nil {
 		return err
 	}
 	return s.setLocalPassword(ctx, user, newPassword, proof, keepSession)
-}
-
-// requirePassword is verifyPassword for a change that needs the current password: a wrong one is
-// ErrInvalidCredentials. The change is written with the proof.
-func (s *Service) requirePassword(ctx context.Context, user auth.User, password string) (auth.PasswordProof, error) {
-	proof, isCorrect, err := s.verifyPassword(ctx, user, password)
-	if err == nil && !isCorrect {
-		return auth.PasswordProof{}, ErrInvalidCredentials
-	}
-	return proof, err
-}
-
-// verifyPassword checks the password of an account the same way the login does (rule steps 2 and 3):
-// locally, or for a linked account in Keycloak with the local password as the fallback when Keycloak has none yet or
-// cannot be reached. Errors: ErrUnavailable if neither can answer, ErrNoPassword for an account without a password and without a link,
-// and auth.ErrLinkChanged if the local password of user as loaded is gone – only a login that links the account and moves the password
-// to Keycloak removes it – or if Keycloak calls an account disabled that is being released.
-func (s *Service) verifyPassword(ctx context.Context, user auth.User, password string) (auth.PasswordProof, bool, error) {
-	if !s.usesKeycloak(user) {
-		proof, isCorrect, err := s.verifyLocalPassword(ctx, user.ID, password)
-		switch {
-		case err != nil || proof.HasLocalPassword():
-			return proof, isCorrect, err
-		case user.HasLocalPassword:
-			return proof, false, auth.ErrLinkChanged
-		case user.KeycloakSubject == "":
-			return proof, false, ErrNoPassword
-		}
-		return proof, false, nil // linked, but Keycloak is switched off
-	}
-	client, err := s.keycloakClient(ctx)
-	if err != nil {
-		return s.verifyCopyIfPresent(ctx, user, password, err)
-	}
-	proof, err := s.loadCopyProof(ctx, user)
-	if err != nil {
-		return auth.PasswordProof{}, false, err
-	}
-	identity, err := client.Authenticate(ctx, user.Email, password)
-	switch {
-	case err == nil:
-		// Same subject check as at the login
-		return proof, identity.Subject == user.KeycloakSubject, nil
-	case errors.Is(err, keycloak.ErrInvalidCredentials) && user.HasLocalPassword:
-		return s.verifyAfterRefusal(ctx, client, user, password)
-	case errors.Is(err, keycloak.ErrInvalidCredentials):
-		return auth.PasswordProof{}, false, nil
-	case errors.Is(err, keycloak.ErrAccountDisabled):
-		return auth.PasswordProof{}, false, s.refuseWhileReleased(ctx, user)
-	case errors.Is(err, keycloak.ErrAccountNotReady):
-		return auth.PasswordProof{}, false, ErrUnavailable
-	}
-	s.log.Warn("keycloak: verifying the password failed", "user_id", user.ID, "error", err)
-	return s.verifyCopyIfPresent(ctx, user, password, ErrUnavailable)
-}
-
-// refuseWhileReleased returns auth.ErrLinkChanged if user, as loaded, has been released from Keycloak meanwhile or is about to be. Its
-// Keycloak account is disabled for that, which says nothing against the password. Nil if somebody has disabled it there by hand.
-func (s *Service) refuseWhileReleased(ctx context.Context, user auth.User) error {
-	current, err := s.users.GetUser(ctx, user.ID)
-	if err != nil {
-		return err
-	}
-	if current.KeycloakSubject != user.KeycloakSubject || !current.BelongsInKeycloak() {
-		return auth.ErrLinkChanged
-	}
-	return nil
-}
-
-// verifyAfterRefusal is verifyPassword after a no from Keycloak while there is a local password (see checkAfterRefusal). The
-// password stays where it is: the caller changes it anyway, or the next login moves it.
-func (s *Service) verifyAfterRefusal(ctx context.Context, client *keycloak.Client, user auth.User, password string) (auth.PasswordProof, bool, error) {
-	proof, identity, err := s.checkAfterRefusal(ctx, client, user, password)
-	switch {
-	case errors.Is(err, ErrInvalidCredentials):
-		return auth.PasswordProof{}, false, nil
-	case err != nil:
-		return auth.PasswordProof{}, false, err
-	}
-	return proof, identity == nil || identity.Subject == user.KeycloakSubject, nil
-}
-
-// verifyCopyIfPresent checks the local copy of the password if there is one; without a
-// copy it returns fallbackError.
-func (s *Service) verifyCopyIfPresent(ctx context.Context, user auth.User, password string, fallbackError error) (auth.PasswordProof, bool, error) {
-	if !user.HasLocalPassword {
-		return auth.PasswordProof{}, false, fallbackError
-	}
-	return s.verifyLocalPassword(ctx, user.ID, password)
 }
 
 // ---------- Administration ----------
@@ -459,8 +370,9 @@ func (s *Service) setPasswordInKeycloak(ctx context.Context, user auth.User, new
 }
 
 // replaceCopyAndEndSessions follows a new password in Keycloak: it stores or removes the local copy (saveLocalCopy) and ends all
-// sessions of the user except keepSession, because other devices have to log in again. The password is valid already, so the
-// sessions end whatever happens to the copy, with time of their own: waiting for the row may have used up that of ctx.
+// sessions of the user except keepSession, because other devices have to log in again. The password is valid already, so an error with the
+// copy does not keep the sessions alive, and they get time of their own. Both steps lock the row of the account, though: while somebody else
+// holds it, both wait, and if that takes longer than restoreTimeout as well, the sessions stay and the error says so.
 func (s *Service) replaceCopyAndEndSessions(ctx context.Context, user auth.User, newCopy localCopy, keepSession string) error {
 	copyError := s.saveLocalCopy(ctx, user, newCopy)
 	ctx, cancel := detach.FromRequest(ctx, restoreTimeout)

@@ -632,6 +632,7 @@
     const sourceField = copyButton && document.getElementById(copyButton.dataset.copyTarget);
     if (!sourceField) return;
     const selectForManualCopy = () => {
+      sourceField.classList.remove("visually-hidden"); // the recovery codes: nobody can copy by hand what they cannot see
       sourceField.focus();
       sourceField.select();
       showToast("info", clientMessage("copy_selected"));
@@ -747,6 +748,24 @@
     location.replace(currentAddress());
   });
 
+  // A form without HTMX that must not be sent twice (data-submit-once), such as the login: a one-time code is valid only
+  // once, so the second click of a double click would be a failed login. The lock ends when the page is shown again: Firefox keeps a
+  // locked button even when the page is loaded anew, so not only for a page from the cache. It also ends after ten seconds, because
+  // the page is not shown again if somebody stops loading (Esc).
+  document.addEventListener("submit", (event) => {
+    if (event.defaultPrevented || !event.target.matches("[data-submit-once]")) return;
+    const buttons = submitOnceButtons(event.target);
+    buttons.forEach((button) => (button.disabled = true));
+    setTimeout(() => buttons.forEach((button) => (button.disabled = false)), 10000);
+  });
+  window.addEventListener("pageshow", () => submitOnceButtons(document).forEach((button) => (button.disabled = false)));
+
+  // submitOnceButtons returns the submit buttons of the forms that are only sent once: in container or container itself.
+  function submitOnceButtons(container) {
+    const buttons = [...container.querySelectorAll('button[type="submit"]')];
+    return buttons.filter((button) => button.form?.matches("[data-submit-once]"));
+  }
+
   // A page brought back by "back" or "forward" from the browser's cache keeps its state: the icon must
   // not go on turning there, and a form that was sent and led to another page must be usable again.
   window.addEventListener("pageshow", (event) => {
@@ -854,6 +873,43 @@
     }
   });
 
+  // ---------- Questions in a dialog of the page ----------
+  //
+  // A page with the fragment confirm_dialog gets the questions of hx-confirm there, any other page in
+  // the browser's own dialog. That one leaves full screen (check-in desk), and browsers let people
+  // switch it off after a few times – choosing a seat would then silently do nothing. Questions of admin
+  // and management stay in the browser's dialog on every page except the desk.
+
+  const confirmDialog = document.querySelector("[data-confirm-dialog]");
+  if (confirmDialog) setUpConfirmDialog(confirmDialog);
+
+  function setUpConfirmDialog(dialog) {
+    // The desk is recognised by its search field, which no theme can write (themes must not contain
+    // <input>). The address is not enough: a theme's own error page appears under it, too.
+    const isCheckInDesk = document.querySelector("input[data-check-in-query]") !== null;
+
+    document.body.addEventListener("htmx:confirm", (event) => {
+      const { question, path, issueRequest } = event.detail;
+      if (!question) return;
+      // A theme can put buttons of admin and management on a public page, and its theme.css can hide
+      // what this dialog says. Those keep the browser's dialog, which no theme can change.
+      const isDeskAction = isCheckInDesk && path.startsWith("/management/check-in/");
+      if (!isDeskAction && /^\/(admin|management)\//.test(path)) return;
+
+      event.preventDefault();
+      dialog.querySelector("[data-confirm-question]").textContent = question;
+      dialog.returnValue = ""; // Esc leaves it empty
+      dialog.addEventListener(
+        "close",
+        () => {
+          if (dialog.returnValue === "confirm") issueRequest(true);
+        },
+        { once: true },
+      );
+      dialog.showModal();
+    });
+  }
+
   // ---------- Check-in desk ----------
   //
   // The desk (Verwaltung → Check-in) is worked with a card reader, which types the number of a
@@ -909,25 +965,7 @@
       focusSearch();
     });
 
-    // 4. The questions of hx-confirm in a dialog of the page: the browser's own dialog would
-    // leave full screen
-    const confirmDialog = desk.querySelector("[data-confirm-dialog]");
-    document.body.addEventListener("htmx:confirm", (event) => {
-      if (!event.detail.question) return;
-      event.preventDefault();
-      confirmDialog.querySelector("[data-confirm-question]").textContent = event.detail.question;
-      confirmDialog.returnValue = ""; // Esc leaves it empty
-      confirmDialog.addEventListener(
-        "close",
-        () => {
-          if (confirmDialog.returnValue === "confirm") event.detail.issueRequest(true);
-        },
-        { once: true },
-      );
-      confirmDialog.showModal();
-    });
-
-    // 5. Full screen (the browser hides its own bars); Esc leaves it
+    // 4. Full screen (the browser hides its own bars); Esc leaves it
     const fullScreenButton = desk.querySelector("[data-full-screen-toggle]");
     if (document.fullscreenEnabled) document.documentElement.classList.add("can-full-screen");
     fullScreenButton.addEventListener("click", () => {

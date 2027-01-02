@@ -75,10 +75,11 @@ Tabellen je Bereich und Einzelheiten: [docs/entwicklung/datenbank.md](../../docs
 | Event löschen | Zahlungen, Teamplanung, Turniere, Tickets (je Bereich `LockForEventDeletionInTx`) → `events` → dieselben Vorsperren noch einmal, ohne zu warten → `event_attendees` |
 | Konto löschen | Zahlungen, Turniere, Tickets (auch die, die es sich einmal selbst zugewiesen hatte), News, Artikel (alle, weil das Sortieren alle hält), Versionen, Rundmails, Anmeldungen (`internal/userdeletion/locks.go`) → `users` → dieselben Vorsperren noch einmal, ohne zu warten → `DELETE` → Bild-Tags (Teamfoto). Das Aufräumen unbestätigter Konten prüft nach dem Sperren von `users` noch einmal, ob seine Bedingung gilt |
 | Zahlung abschließen | `event_payments` → `events` (`FOR NO KEY UPDATE`) → `event_attendees` |
-| Zahlung erstatten | `event_payments` → `event_attendees` → `users` (wer erstattet, Fremdschlüssel) → `event_seats` |
+| Zahlung erstatten | `event_payments` → `events` (`FOR KEY SHARE`, sonst gilt für den Platz der Eintritt von vor dem Umstellen) → `event_attendees` → `users` (wer erstattet, Fremdschlüssel) → `event_seats` |
 | In PayPal erstattet eintragen | `event_payments` → `events` (`FOR KEY SHARE`, weil mehrere Plätze frei werden können und „Alle Plätze freigeben“ das Event hält) → `event_attendees` aller Personen (aufsteigend) → `users` (wer einträgt, in der Anweisung) → `event_seats` |
 | Zahlung beginnen | `events` (`FOR KEY SHARE`) → `event_attendees` → `users` (wer zahlt, `FOR NO KEY UPDATE`), erst danach die Versuche zählen |
-| Event speichern | `events` (`FOR UPDATE`) → `event_lifted_plan_blocks` → Location und Sitzplan (Fremdschlüssel) → `roles` (`FOR KEY SHARE`, aufsteigend) → `event_visible_roles` |
+| Event speichern | `events` (`FOR UPDATE`) → `event_lifted_plan_blocks` → Location und Sitzplan (Fremdschlüssel) → `roles` (`FOR KEY SHARE`, aufsteigend) → `event_visible_roles` → `event_seats` (was nach dem neuen Eintritt niemandem mehr zusteht). Danach in einer zweiten Transaktion alle offenen Turniere des Events (aufsteigend) und ihre Einträge |
+| Zum Event anmelden | `events` (`FOR KEY SHARE`, liest den Eintritt; ohne Eintritt danach `FOR NO KEY UPDATE`, zählt die Plätze) → `users` (Fremdschlüssel) → neue Zeile in `event_attendees` |
 | Konto speichern | Advisory-Sperre der Administratoren → `users` (`FOR NO KEY UPDATE`) → `roles` (`FOR KEY SHARE`, aufsteigend) → `user_roles` |
 | Konto anlegen | neue Zeile in `users`, auf die noch niemand wartet → `roles` (`FOR KEY SHARE`, aufsteigend) → `user_roles` |
 | Rolle speichern | `roles` (`FOR NO KEY UPDATE`) → `role_permissions` |
@@ -98,7 +99,7 @@ Tabellen je Bereich und Einzelheiten: [docs/entwicklung/datenbank.md](../../docs
 | Alle Plätze freigeben, Sitzplan wechseln | `events` (`FOR UPDATE`) → `event_lifted_plan_blocks` → `event_seats` |
 | Sitzplan speichern | alle `events` mit dem Plan (`FOR KEY SHARE`, aufsteigend) → `seating_plans` (`FOR NO KEY UPDATE`) → `event_lifted_plan_blocks` |
 | Location löschen | ihre `events` (`FOR KEY SHARE`, aufsteigend) → `locations` → `seating_plans` (Kaskade) |
-| Status einer Anmeldung ändern | `event_attendees` (`FOR NO KEY UPDATE`) → `event_seats` → `team_presence` → `shift_assignments` |
+| Status einer Anmeldung ändern | `events` (`FOR KEY SHARE`, aus demselben Grund wie beim Erstatten) → `event_attendees` (`FOR NO KEY UPDATE`) → `event_seats` → `team_presence` → `shift_assignments` |
 | Support | Ticket → `users` (Grenzen je Konto); beim Anlegen Event (`FOR KEY SHARE`) → `users`; Einordnung ändern: Ticket → Kategorie und Event in einer Anweisung → `users` (Verlauf) |
 | News anlegen | `users` (`FOR KEY SHARE`) → neue Zeilen, auf die noch niemand wartet → Bilder |
 | News ändern, Version wiederherstellen | `news` (`FOR NO KEY UPDATE`) → Version (Advisory-Sperre je Eintrag) → `users` (`FOR KEY SHARE`) → Bilder |
@@ -118,8 +119,15 @@ Tabellen je Bereich und Einzelheiten: [docs/entwicklung/datenbank.md](../../docs
 | Alte Nachrichten löschen | nur Nachrichten, wartet nie (`FOR UPDATE SKIP LOCKED`): Die Kaskaden beim Löschen von Events und Konten erreichen dieselben Zeilen in keiner festen Reihenfolge |
 | Benachrichtigungs-Schalter speichern | `users` (`FOR KEY SHARE`) → `notification_preferences` (nach Thema und Kanal) |
 | Team-Änderung einreihen | `tournaments` (`FOR NO KEY UPDATE`, damit zwei Änderungen nacheinander laufen) → `users` der Empfänger (`FOR KEY SHARE`, aufsteigend) → ihre wartenden Nachrichten → neue Zeilen |
-| Anmelden (Sitzung anlegen) | `users` (`FOR SHARE`, prüft in derselben Anweisung Passwort-Hash und „aktiv“) → neue Zeile in `sessions`, auf die noch niemand wartet. Wer das Konto stärker sperrt und danach seine Sitzungen beendet (Passwort setzen, sperren, löschen), wartet auf sie oder verhindert sie |
-| E-Mail bestätigen | `users` → Token → Versandzeile |
+| Anmelden (Sitzung anlegen) | `users` (`FOR SHARE`, prüft in derselben Anweisung Passwort-Hash und „aktiv“) → in eigener Anweisung `user_second_factors` (Schritt merken) oder der benutzte Ersatzcode (löschen) → neue Zeile in `sessions`, auf die noch niemand wartet. Zwei Anmeldungen mit demselben Code treffen sich an der Zeile, die ihn verbraucht. Wer das Konto stärker sperrt und danach seine Sitzungen beendet (Passwort setzen, sperren, löschen, Einmal-Code ändern), wartet auf sie oder verhindert sie |
+| Eigenen Einmal-Code einrichten | `users` (`FOR NO KEY UPDATE`, prüft in derselben Anweisung Passwort-Nachweis und Verknüpfung) → neue Zeilen in `user_second_factors` und `user_recovery_codes` → `sessions` (andere beenden, die eigene belegen) |
+| Eigenen Einmal-Code entfernen | `users` (ebenso) → `user_second_factors` (Kaskade: Ersatzcodes) → `sessions`. Der Code steht im `WHERE` des `DELETE`: Ihn vorher zu verbrauchen schriebe die Zeile zweimal |
+| Neue Ersatzcodes | `users` (ebenso) → `user_second_factors` (Schritt merken) oder der benutzte Ersatzcode → die übrigen `user_recovery_codes` |
+| Einmal-Code eines anderen Kontos entfernen | `users` (`FOR NO KEY UPDATE`) → `user_second_factors` → alle `sessions` des Kontos |
+| Alle (anderen) Sitzungen eines Kontos beenden | `users` (`FOR NO KEY UPDATE`) → `sessions`. Ohne die Sperre verklemmt es sich mit dem Einrichten eines Einmal-Codes, wenn jeder die Sitzung behält, die der andere beendet |
+| E-Mail bestätigen | `users` (`FOR UPDATE`) → Token. Ersetzt der Link die Adresse, ist das eine eigene Transaktion, danach `users` → `sessions` wie beim Ändern der eigenen Adresse |
+| Bestätigungsmail buchen, neue Adresse vormerken | `users` (`FOR UPDATE`, beim Vormerken mit dem Passwort-Nachweis) → beim Vormerken offene Links einer anderen Adresse (aufsteigend nach `token_hash`) → Advisory-Sperre der Adresse → neue Versandzeile → neuer Token |
+| Vorgemerkte Adresse verwerfen oder mit einem neuen Passwort beenden, nach dem Klick die übrigen Links zu ihr schließen | `users` (`FOR KEY SHARE`) → ihre `email_confirmation_tokens` (aufsteigend nach `token_hash`), nur nicht abgelaufene: Der Ticker löscht nur längst abgelaufene |
 | Offene Passwort-Links beenden | `users` (`FOR KEY SHARE`) → `password_reset_tokens` (aufsteigend nach `token_hash`) |
 | Galerie: Album speichern, Bilder hinzufügen, entfernen, Titelbild | Album (`FOR NO KEY UPDATE`) → `gallery_items` → `media` (`FOR KEY SHARE`, aufsteigend) → Bild-Tags |
 | Galerie: Bilder sortieren | Album (`FOR KEY SHARE`) → alle `gallery_items` des Albums (`FOR UPDATE`, aufsteigend), erst danach die Reihenfolge lesen |

@@ -247,8 +247,8 @@ func (s *Service) recordBehindGate(ctx context.Context, client *paypal.Client, a
 }
 
 // recordPayPalRefundInTx decides and writes what RecordPayPalRefund records. The locks have the order payment → event →
-// registrations → account of actor → seats. The event is locked although a refund through Respawn does without it: here
-// several people may lose their seats, and "Alle Plätze freigeben" holds the event while it takes them away.
+// registrations → account of actor → seats. The event is locked because several people may lose their seats, and "Alle
+// Plätze freigeben" holds it while it takes them away; and because its entry fee decides whether they do (see refundInTx).
 func (s *Service) recordPayPalRefundInTx(ctx context.Context, tx pgx.Tx, actor *auth.CurrentUser, input PayPalRefundInput, refunds paypal.CaptureRefunds) (RecordedPayPalRefund, error) {
 	// 1. Lock, then read: whoever waited sees what somebody else recorded meanwhile
 	payment, err := lockPayment(ctx, tx, input.PaymentID)
@@ -350,8 +350,8 @@ type RegistrationReset struct {
 	ReleasedSeat *seats.Seat
 }
 
-// resetRegistration sets a paid registration back to "registered" after its money went back. "registered" holds no
-// seat – freed in the same transaction, so no reservation slips in.
+// resetRegistration sets a paid registration back to "registered" after its money went back. With an entry fee that
+// status holds no seat – freed in the same transaction, so no reservation slips in. The caller holds the event.
 func resetRegistration(ctx context.Context, tx pgx.Tx, eventID, userID int64) (RegistrationReset, error) {
 	isReset, err := setAttendeeRegistered(ctx, tx, eventID, userID)
 	if err != nil {

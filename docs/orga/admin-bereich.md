@@ -20,6 +20,8 @@ Den Menüpunkt **Verwaltung** siehst du nur mit dem Recht „Verwaltung öffnen�
 Recht des Bereichs (z. B. „Events verwalten“); ein Klick öffnet die erste Seite, die du öffnen darfst.
 Den Menüpunkt **Admin** siehst du nur mit dem Recht „Admin-Bereich öffnen“. Teilnehmer haben beide nicht.
 
+Kommt statt des Bereichs die Seite **Zwei-Faktor-Anmeldung**, verlangt er [einen zweiten Faktor](zwei-faktor-pflicht.md#jemand-kommt-nicht-in-den-bereich).
+
 Alte Lesezeichen und Links (z. B. auf `/admin/news` oder `/admin/events`) führen automatisch zur neuen
 Adresse.
 
@@ -49,7 +51,7 @@ Seite öffnen darfst. Ein Klick auf den Titel öffnet die Seite dazu.
 
 | Karte | Zeigt | Recht |
 |---|---|---|
-| Sicherheit | aktive Sperren, Sperren, abgewiesene Bots und CSP-Verstöße der letzten 24 Stunden; gelb, solange eine Sperre besteht | `security.manage` |
+| Sicherheit | aktive Sperren, Sperren, abgewiesene Bots und CSP-Verstöße der letzten 24 Stunden; gelb, solange eine Sperre besteht. Administratoren sehen dort auch [bekannte Zugangsdaten](sicherheit.md#bekannte-zugangsdaten): rot bei Testkonten oder dem Client-Secret von Keycloak, gelb beim Passwort der Datenbank. Gelb auch, wenn fast alle unter einer [gemeinsamen Adresse](sicherheit.md#gemeinsame-adresse) ankommen, außer bei einer öffentlichen. Rot mit „vertraute Adresse prüfen“, wenn sich mehrere Konten unter Adressen angemeldet haben, die unter `APP_TRUSTED_PROXIES` stehen | `security.manage` |
 | Gerade aktiv | angemeldete Konten und Gäste der letzten 5 Minuten – nur Zahlen, keine Namen | – |
 | Discord | Bot verbunden oder nicht, letzter Abgleich, wartende und verworfene Nachrichten | `discord.manage` |
 | Web-Push | Geräte, wartende und verworfene Nachrichten, Zeitpunkt des letzten Fehlers | `push.manage` |
@@ -63,7 +65,7 @@ Die Marke neben dem Titel sagt, wie es steht: grün = in Ordnung, gelb = schau b
 Bot noch), rot = etwas ist ausgefallen, grau = ausgeschaltet. Bei einem Fehler zeigt die Karte nur **wann** er
 auftrat; was genau schiefging, steht auf der Seite der Anbindung.
 
-**Gerade aktiv ist eine Näherung.** Gäste haben kein Konto und kein Cookie; sie werden an Adresse und Browser
+**Gerade aktiv ist eine Näherung.** Gäste sind nicht angemeldet; sie werden an Adresse und Browser
 erkannt. Zwei Besucher hinter derselben Adresse mit demselben Browser zählen einmal, und wer unterwegs die Adresse
 wechselt, kann doppelt zählen. Gemerkt wird nur ein Kürzel, das sich nicht zurückrechnen lässt, und nur im Speicher
 dieses Servers: Nach einem Neustart beginnt die Zählung bei null. Laufen mehrere Instanzen, zeigt jede nur ihre
@@ -109,6 +111,7 @@ sichtbaren Punkt fällt weg.
 | System | Discord | Discord verwalten | [Discord](discord.md) |
 | System | Keycloak | Keycloak verwalten | [Keycloak](../betrieb/keycloak.md) |
 | System | Sicherheit | Sicherheit verwalten | [Sicherheit](sicherheit.md) |
+| System | Zwei-Faktor-Anmeldung | Sicherheit verwalten, die Seite öffnen nur Administratoren | [Zweiten Faktor verlangen](zwei-faktor-pflicht.md) |
 | System | AGPL | Darstellung verwalten | [AGPL](agpl.md) |
 
 Die Einstellungen der Gruppe System liegen unter `/admin/settings/…`, die Seite Sicherheit unter `/admin/security`.

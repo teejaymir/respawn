@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the relative links and images in README.md, CLAUDE.md, the rules and agents for Claude Code
+# Checks the relative links and images in README.md, CLAUDE.md, SECURITY.md, the rules and agents for Claude Code
 # (.claude/rules, .claude/agents) and the wiki (docs/**/*.md): every target must exist as a file or folder.
 #
 # - Checked are Markdown links [text](target) and images ![alt](target).
@@ -60,7 +60,7 @@ checkFile() {
 
 while IFS= read -r markdown_file; do
 	checkFile "$markdown_file"
-done < <({ printf '%s\n' README.md CLAUDE.md; find .claude/rules .claude/agents docs -name '*.md' | sort; })
+done < <({ printf '%s\n' README.md CLAUDE.md SECURITY.md; find .claude/rules .claude/agents docs -name '*.md' | sort; })
 
 if ((broken_link_count > 0)); then
 	echo "$broken_link_count broken link(s)" >&2

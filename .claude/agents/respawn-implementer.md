@@ -60,7 +60,7 @@ Diese Regeln aus der CLAUDE.md gelten wörtlich:
   Wegwerf-Instanz starten und danach entfernen:
   ```sh
   podman run -d --rm --name respawn-e2e -e POSTGRES_USER=respawn -e POSTGRES_PASSWORD=respawn \
-    -e POSTGRES_DB=respawn -p 25432:5432 docker.io/library/postgres:18-alpine
+    -e POSTGRES_DB=respawn -p 127.0.0.1:25432:5432 docker.io/library/postgres:18-alpine
   ```
   Auch Volumes, Images und Container aus Tests wieder aufräumen.
 - **Den Dev-Stack des Users nie anfassen.** Live-Tests mit `compose.dev.yaml` laufen immer unter einem

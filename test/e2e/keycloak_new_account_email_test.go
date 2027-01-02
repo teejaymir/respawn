@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"respawn/internal/credentials"
 	"respawn/internal/keycloak/keycloaktest"
 )
 
@@ -247,7 +248,7 @@ func (s *suite) testCreationHalfDone(t *testing.T, fake *keycloaktest.Server, te
 			defer abort()
 			service := s.newOwnEmailChanger(t).service
 			interruption.set(http.MethodPost, "/users", true, abort)
-			if _, err := service.Authenticate(requestContext, member.email, "passwort123"); err != nil && !errors.Is(err, context.Canceled) {
+			if _, err := service.Authenticate(requestContext, credentials.LoginAttempt{Email: member.email, Password: "passwort123"}); err != nil && !errors.Is(err, context.Canceled) {
 				t.Fatal(err)
 			}
 			s.check(t, "Vorbereitung: Der Login war schon abgebrochen", "context canceled", fmt.Sprint(requestContext.Err()))

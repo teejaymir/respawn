@@ -5,8 +5,8 @@
 // Who sees what: everyone sees the map with free, occupied and blocked seats; logged-in viewers also
 // see who sits where (nickname only, nothing else of the account) and why a seat is blocked – guests
 // only "belegt" and "gesperrt".
-// Paid participants pick a seat while the selection is open; the orga's members are placed by
-// the orga, registered participants pick once they have paid.
+// Participants pick a seat while the selection is open – with an entry fee once they have paid, in a free event
+// as soon as they are registered (attendance.Rules); the orga's members are placed by the orga.
 
 package seats
 
@@ -69,6 +69,10 @@ type seatMap struct {
 	// HidesOwnSeatLegend leaves "dein Platz" out of the legend: on the maps of the orga nobody is "me"
 	// (mapOptions.hidesOwnSeatLegend)
 	HidesOwnSeatLegend bool
+	// ChooseURL is where a click on a free seat sends it after a question (mapOptions.chooseURL);
+	// empty = the surrounding form sends it at once
+	ChooseURL  string
+	ViewerSeat string // the viewer's own seat, which a change frees; empty = none
 }
 
 // mapCell is a field of the map; for seats with their state and who sits there.
@@ -93,6 +97,7 @@ type mapOptions struct {
 	// hidesOwnSeatLegend: nobody sits "here" from the viewer's point of view (the maps of the orga that
 	// show the seats or block one), so the legend has no entry for the own seat
 	hidesOwnSeatLegend bool
+	chooseURL          string // the participants' own choice: where the free seats send it (seatMap.ChooseURL)
 }
 
 // buildSeatMap combines the plan with the occupied seats (Store.LoadOccupancy: people and blocks of
@@ -108,7 +113,7 @@ func buildSeatMap(plan locations.SeatingPlan, reservations []Reservation, option
 	// 2. The cells with their state
 	view := locations.NewPlanView(plan)
 	occupancy := seatMap{Width: view.Width, Height: view.Height, Cells: make([]mapCell, len(view.Cells)), IsAssigning: options.assigneeID != 0,
-		HidesOwnSeatLegend: options.hidesOwnSeatLegend && options.assigneeID == 0}
+		HidesOwnSeatLegend: options.hidesOwnSeatLegend && options.assigneeID == 0, ChooseURL: options.chooseURL}
 	var freeSeats []Seat
 	for i, viewCell := range view.Cells {
 		cell := mapCell{ViewCell: viewCell}
@@ -131,6 +136,7 @@ func buildSeatMap(plan locations.SeatingPlan, reservations []Reservation, option
 				}
 			case options.viewerID != 0 && *reservation.UserID == options.viewerID:
 				cell.State, cell.Nickname = seatStateOwn, reservation.Nickname
+				occupancy.ViewerSeat = seat.Label()
 			case options.assigneeID != 0 && *reservation.UserID == options.assigneeID:
 				cell.State, cell.Nickname = seatStateCurrent, reservation.Nickname
 			default:
@@ -167,8 +173,9 @@ type EventSeats struct {
 	OpensAtLabel  string // "13.11.2026, 18:00 Uhr"; empty when off
 	ClosesAtLabel string // empty = until the end of the event
 	IsLoggedIn    bool
-	ViewerStatus  string // attendance.Status…; empty = not registered
-	ViewerSeat    string // the viewer's seat label; empty = none
+	ViewerStatus  string           // attendance.Status…; empty = not registered
+	Rules         attendance.Rules // what a status allows in this event
+	ViewerSeat    string           // the viewer's seat label; empty = none
 	Map           seatMap
 	FreeSeats     []Seat
 	Occupied      []Reservation // who sits where and blocked seats with their reason – only for logged-in viewers
@@ -181,23 +188,23 @@ func (seats EventSeats) IsOff() bool { return seats.Phase == PhaseOff }
 // IsPending reports whether the seat selection opens later.
 func (seats EventSeats) IsPending() bool { return seats.Phase == PhasePending }
 
-// IsOpen reports whether paid participants pick their seats now.
+// IsOpen reports whether participants pick their seats now.
 func (seats EventSeats) IsOpen() bool { return seats.Phase == PhaseOpen }
 
 // IsClosed reports whether the seat selection is over (the seats are fixed).
 func (seats EventSeats) IsClosed() bool { return seats.Phase == PhaseClosed }
 
-// CanChoose reports whether the viewer picks a seat now: paid and the selection is open.
+// CanChoose reports whether the viewer picks a seat now: their status allows it and the selection is open.
 func (seats EventSeats) CanChoose() bool {
-	return seats.IsOpen() && attendance.CanChooseOwnSeat(seats.ViewerStatus)
+	return seats.IsOpen() && seats.Rules.CanChooseOwnSeat(seats.ViewerStatus)
 }
 
 // IsViewerOrga reports whether the viewer takes part as orga (the orga places them).
 func (seats EventSeats) IsViewerOrga() bool { return seats.ViewerStatus == attendance.StatusOrga }
 
-// IsViewerUnpaid reports whether the viewer is registered but has not paid yet.
+// IsViewerUnpaid reports whether the viewer is registered but still has to pay the entry fee.
 func (seats EventSeats) IsViewerUnpaid() bool {
-	return seats.ViewerStatus == attendance.StatusRegistered
+	return seats.ViewerStatus == attendance.StatusRegistered && !seats.Rules.IsFree
 }
 
 // LoadEventSeats loads the section for the event page; nil if the event has no seating plan, or
@@ -219,7 +226,7 @@ func (h *Handler) LoadEventSeats(ctx context.Context, eventID int64, currentUser
 	}
 
 	// 2. The viewer
-	section := &EventSeats{EventID: eventID, Phase: phase, IsLoggedIn: currentUser != nil}
+	section := &EventSeats{EventID: eventID, Phase: phase, IsLoggedIn: currentUser != nil, Rules: event.Rules()}
 	var viewerID int64
 	if currentUser != nil {
 		viewerID = currentUser.ID
@@ -232,7 +239,8 @@ func (h *Handler) LoadEventSeats(ctx context.Context, eventID int64, currentUser
 
 	// 3. The map; who sits where and why a seat is blocked only for logged-in viewers
 	section.Map, section.FreeSeats = buildSeatMap(plan, reservations, mapOptions{
-		viewerID: viewerID, showsDetails: currentUser != nil, canSelectFreeSeat: section.CanChoose()})
+		viewerID: viewerID, showsDetails: currentUser != nil, canSelectFreeSeat: section.CanChoose(),
+		chooseURL: web.EventURL(eventID) + "/seat"})
 	for _, reservation := range reservations {
 		if reservation.UserID != nil && *reservation.UserID == viewerID {
 			section.ViewerSeat = reservation.Label()
@@ -248,7 +256,7 @@ func (h *Handler) LoadEventSeats(ctx context.Context, eventID int64, currentUser
 // ---------- Choosing and releasing ----------
 
 // chooseOwnSeat (POST /events/{id}/seat, field seat = "A-07", login required) puts the viewer
-// on a free seat; a seat they had before becomes free. Only paid participants while the
+// on a free seat; a seat they had before becomes free. Only who may choose their own seat, while the
 // selection is open (Store.Reserve checks it under locks). With HTMX the section comes back
 // with a toast – also after an error (seat just taken, window closed): the map then shows the
 // current state. Without HTMX: flash and redirect to the event page, errors with their status

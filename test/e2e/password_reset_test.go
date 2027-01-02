@@ -48,7 +48,7 @@ func (s *suite) testPasswordReset(t *testing.T) {
 	defer fake.Close()
 
 	// mailForm schaltet den Mailserver auf den Fake; requiresConfirmation setzt den Schalter
-	// „Neue Konten müssen ihre E-Mail-Adresse bestätigen“
+	// „E-Mail-Adressen müssen bestätigt werden“
 	mailForm := func(isEnabled, requiresConfirmation bool) url.Values {
 		form := formValues("host", fake.Host(), "port", strconv.Itoa(fake.Port()), "encryption", "none",
 			"from_address", "respawn@respawn.test", "from_name", "Respawn E2E")
@@ -56,7 +56,7 @@ func (s *suite) testPasswordReset(t *testing.T) {
 			form.Set("is_enabled", "on")
 		}
 		if requiresConfirmation {
-			form.Set("requires_registration_confirmation", "on")
+			form.Set("requires_confirmed_addresses", "on")
 		}
 		return form
 	}

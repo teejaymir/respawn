@@ -45,6 +45,7 @@ func (h *Handler) Register(mux web.Router) {
 	mux.HandleFunc("POST /admin/users/{id}/internal-note", requireAdmin(h.updateInternalNote, auth.PermUsersManage))
 	mux.HandleFunc("POST /admin/users/{id}/logout", requireAdmin(h.logoutUser, auth.PermUsersManage))
 	mux.HandleFunc("POST /admin/users/{id}/email-confirmed", requireAdmin(h.markEmailConfirmed, auth.PermUsersManage))
+	mux.HandleFunc("POST /admin/users/{id}/second-factor/remove", requireAdmin(h.removeSecondFactor, auth.PermUsersManage))
 	mux.HandleFunc("POST /admin/users/{id}/impersonate", requireAdmin(h.startImpersonation, auth.PermUsersImpersonate))
 	mux.HandleFunc("DELETE /admin/users/{id}", requireAdmin(h.deleteUser, auth.PermUsersManage))
 

@@ -1,0 +1,24 @@
+{{/* POST /login – second step of the login: the password was right, and the account has set up a one-time code in Respawn. Data: account.loginCodeData */}}
+{{define "content"}}
+{{with .Data}}
+<section class="card auth-card">
+  <h1 class="auth-card__title">Code eingeben</h1>
+  {{with .Error}}<p class="alert alert--error" role="alert">{{.}}</p>{{end}}
+  <p class="auth-card__lead">Anmeldung als <strong>{{.Email}}</strong></p>
+
+  <form class="form" action="/login" method="post" data-submit-once>
+    <input type="hidden" name="return_to" value="{{.ReturnTo}}">
+    <input type="hidden" name="login_step" value="{{.LoginStep}}">
+    <div class="field">
+      <label for="one-time-code">Code aus der App oder ein Ersatzcode</label>
+      {{/* Digits of an app or a recovery code with letters, so no numeric keyboard. What was typed never comes back, a code is valid only once */}}
+      <input id="one-time-code" name="code" type="text" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="64" aria-describedby="one-time-code-hint" required autofocus>
+      <p class="field__hint" id="one-time-code-hint">Gefragt ist der Code, den du unter „Mein Konto“ eingerichtet hast. Jeder gilt nur einmal.</p>
+    </div>
+    <button class="btn btn--primary btn--block" type="submit">Anmelden</button>
+  </form>
+
+  <p class="auth-card__alt"><a href="/login?return_to={{.ReturnTo}}">Zurück zur Anmeldung</a></p>
+</section>
+{{end}}
+{{end}}

@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"respawn/internal/attendance"
 	"respawn/internal/database"
 )
 
@@ -63,13 +64,16 @@ func (s *Store) GetEventInfo(ctx context.Context, eventID int64) (EventInfo, err
 // getEventInfo reads the event data inside or outside a transaction.
 func getEventInfo(ctx context.Context, connection database.Querier, eventID int64) (EventInfo, error) {
 	var event EventInfo
+	var entryFeeCents int
 	err := connection.QueryRow(ctx, `
-		SELECT id, name, starts_at, ends_at, max_tournament_tokens, can_orga_join_tournaments
+		SELECT id, name, starts_at, ends_at, max_tournament_tokens, entry_fee_cents, can_orga_join_tournaments
 		FROM events WHERE id = $1`, eventID).
-		Scan(&event.ID, &event.Name, &event.StartsAt, &event.EndsAt, &event.MaxTournamentTokens, &event.CanOrgaJoin)
+		Scan(&event.ID, &event.Name, &event.StartsAt, &event.EndsAt, &event.MaxTournamentTokens, &entryFeeCents,
+			&event.Rules.CanOrgaJoinTournaments)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return EventInfo{}, ErrEventNotFound
 	}
+	event.Rules.IsFree = attendance.IsFree(entryFeeCents)
 	return event, err
 }
 

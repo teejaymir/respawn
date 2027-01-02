@@ -39,7 +39,7 @@ Auf der Karte oben steht:
 - der **Zeitraum** (Beginn und Ende),
 - der **Ort** mit Adresse (falls angegeben); hat der Ort eine Website, ist sein Name ein Link dorthin (Anfahrt, Parken,
   Hausordnung) und öffnet in einem neuen Tab,
-- die **Plätze**: wie viele angemeldet sind und wie viele der Plätze schon bezahlt sind,
+- die **Plätze**: wie viele angemeldet sind und wie viele der Plätze schon bezahlt sind, bei freiem Eintritt wie viele Plätze belegt sind,
 - der **Eintritt** (z. B. „Eintritt 25,00 €“ oder „Eintritt frei“),
 - das **Mindestalter** (z. B. „ab 18 Jahren“),
 - falls die Anmeldung noch nicht offen ist: ab wann sie beginnt,
@@ -64,6 +64,9 @@ Regeln:
 - Du musst **zu Beginn des Events** das **Mindestalter** erreicht haben.
 - **Ausgebucht** heißt: Alle Plätze sind bezahlt. Anmelden kannst du dich trotzdem – du stehst dann
   ohne festen Platz auf der Liste.
+- **Eintritt frei:** Hier belegt schon deine Anmeldung einen Platz, und du darfst sofort an Turnieren teilnehmen und einen Sitzplatz
+  wählen. Ist das Event ausgebucht, kannst du dich nicht mehr anmelden („Ausgebucht – im Moment ist kein Platz frei.“). Sieh
+  später wieder nach: Meldet sich jemand ab, bekommt den Platz, wer zuerst kommt.
 - Hast du schon **bezahlt**, kannst du dich nicht mehr selbst abmelden – auch nicht nach einer Zahlung per
   PayPal. Das gilt auch, solange PayPal deine Zahlung noch prüft („PayPal prüft deine Zahlung noch“). Wende
   dich dann an die Orga; nur sie kann dir den Eintritt erstatten.
@@ -113,7 +116,7 @@ Gut zu wissen:
 - **PayPal zeigt eine Abbuchung, von der Respawn nichts weiß** (die Meldung sagt „abgelaufen“ oder „Es wurde nichts abgebucht“): Bezahl nicht noch
   einmal, sondern melde dich bei der Orga. Sie sieht im PayPal-Konto nach und erstattet das Geld oder trägt dich als bezahlt ein.
 - **Zahlung erstattet:** Erstattet die Orga deinen Eintritt, geht das Geld auf demselben Weg zurück, du bist
-  wieder **angemeldet** (ohne festen Platz, auch dein Platz im Sitzplan ist wieder frei) und bekommst
+  wieder **angemeldet** (bei einem Event mit Eintritt ohne festen Platz, auch dein Platz im Sitzplan ist dann wieder frei) und bekommst
   die Mail **„Zahlung erstattet“**. Hat jemand anderes für dich bezahlt, nennt die Mail den Zahler: Das Geld
   geht an ihn zurück, und er bekommt die Mail **„Erstattung an dich“**. Die Orga erstattet je Person, die
   anderen der gemeinsamen Zahlung bleiben bezahlt. Behält die Orga einen Teil ein, nennt die Mail beide
@@ -175,14 +178,18 @@ und Nummer (z. B. **A-12**) siehst du, wenn du mit der Maus darüber fährst.
 
 So wählst du deinen Platz:
 
-1. Bezahle deinen Eintritt – nur wer **bezahlt** ist, wählt selbst.
+1. Bezahle deinen Eintritt – nur wer **bezahlt** ist, wählt selbst. Ist der Eintritt frei, genügt die Anmeldung.
 2. Warte auf den Beginn der Platzwahl. Vorher steht dort „Platzwahl ab …“.
 3. Klicke im Plan auf einen **grünen** Platz – oder wähle ihn unter dem Plan aus der Liste der freien
    Plätze und klicke auf **Platz wählen**.
-4. Danach steht dort „Dein Platz: A-12“, auch auf der Karte oben und auf der Startseite.
+4. Respawn fragt nach: „Platz A-12 nehmen?“, bei der Liste „Den gewählten Platz nehmen?“. Erst mit
+   **Bestätigen** gehört der Platz dir. Bis dahin kann ihn noch jemand anders nehmen.
+5. Danach steht dort „Dein Platz: A-12“, auch auf der Karte oben und auf der Startseite.
 
 Solange die Platzwahl läuft, kannst du jederzeit **wechseln** (einfach einen anderen freien Platz
-wählen – der alte wird frei) oder deinen Platz über **Platz freigeben** abgeben.
+wählen – der alte wird frei) oder deinen Platz über **Platz freigeben** abgeben. Auch dabei fragt Respawn vorher.
+
+![Rückfrage beim Wechseln: „Von Platz B-06 auf A-05 wechseln? B-06 wird dann frei.“](../bilder/event-platzwahl-rueckfrage.png)
 
 Regeln:
 
@@ -194,12 +201,14 @@ Regeln:
 - Steht dort „Die Plätze vergibt die Orga.“, gibt es keine Platzwahl: Die Orga setzt dich auf deinen
   Platz.
 - **Orga-Mitglieder** wählen nicht selbst, sie bekommen ihren Platz von der Orga.
-- Wirst du **abgemeldet**, **entfernt** oder bekommst du deinen **Eintritt erstattet**, ist dein Platz
-  wieder frei. Setzt die Orga deinen Status auf „angemeldet“ zurück, ebenso.
+- Wirst du **abgemeldet** oder **entfernt**, ist dein Platz wieder frei. Kostet das Event Eintritt, gilt das auch, wenn du deinen
+  **Eintritt erstattet** bekommst oder die Orga deinen Status auf „angemeldet“ zurücksetzt. Bei freiem Eintritt behältst du ihn dann.
+- Führt die Orga bei einem freien Event nachträglich einen Eintritt ein, verlierst du deinen Platz, solange dein Status „angemeldet“ ist. Du
+  bekommst eine Nachricht, bezahlst und wählst neu.
 - Ohne Login siehst du nur, welche Plätze frei, belegt und gesperrt sind – nicht, wer wo sitzt und warum ein
   Platz gesperrt ist. Eingeloggt siehst du beides unter **Wer sitzt wo**, aus den Konten aber nur die Nicknames.
 
-**Mails zur Platzwahl:** Beginnt die Platzwahl und hast du bezahlt, aber noch keinen Platz, bekommst du die
+**Mails zur Platzwahl:** Beginnt die Platzwahl und hast du bezahlt (bei freiem Eintritt: bist du angemeldet), aber noch keinen Platz, bekommst du die
 Mail **„Platzwahl geöffnet“** mit einem Link zum Sitzplan. Setzt dich die Orga auf einen Platz, um oder gibt
 deinen Platz frei, kommt **„Dein Platz: …“** bzw. **„Platz freigegeben“** – wenn die Orga einen **Grund** angegeben
 hat, steht er als Zeile „Grund“ in der Mail und in der Push-Nachricht. Mails gehen nur an eine bestätigte
@@ -210,16 +219,16 @@ Adresse, Push an deine [freigeschalteten Geräte](konto.md#push-auf-deinen-gerä
 
 | Status | Bedeutung | Wer setzt ihn? |
 |---|---|---|
-| **angemeldet** | Du hast dich angemeldet, aber noch nicht bezahlt. Du belegst noch keinen Platz. | du selbst, beim Anmelden |
+| **angemeldet** | Du hast dich angemeldet, aber noch nicht bezahlt. Du belegst noch keinen Platz. Ist der Eintritt frei, hast du damit schon einen festen Platz, darfst an Turnieren teilnehmen und deinen Platz im Sitzplan wählen. | du selbst, beim Anmelden |
 | **bezahlt** | Du hast bezahlt und hast einen festen Platz. Du darfst an Turnieren teilnehmen und deinen Platz im Sitzplan wählen. | Respawn nach einer PayPal-Zahlung (von dir oder von jemand anderem für dich) oder die Orga |
 | **Orga** | Du gehörst bei diesem Event zum Team. Du siehst die [Teamplanung](teamplanung.md). | die Orga |
 
-Nur Plätze mit Status **bezahlt** zählen gegen die maximale Teilnehmerzahl.
+Nur Plätze mit Status **bezahlt** zählen gegen die maximale Teilnehmerzahl, bei freiem Eintritt auch **angemeldet**.
 
 ## Tokens für Turniere
 
 Jedes Event hat ein **Token-Budget** je Person (z. B. 10). Turniere kosten Tokens – das steht bei jedem
-Turnier („1 Token“, „3 Tokens“). Mit Status *bezahlt* siehst du über der Turnierliste
+Turnier („1 Token“, „3 Tokens“). Darfst du mitspielen, siehst du über der Turnierliste
 „Deine Tokens: 3 von 10 frei“.
 
 - Die Kosten werden beim Anmelden, Gründen oder Beitreten abgezogen.

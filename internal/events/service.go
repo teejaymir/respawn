@@ -11,13 +11,13 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"respawn/internal/attendance"
 	"respawn/internal/auth"
 	"respawn/internal/credentials"
 	"respawn/internal/eventaccess"
 	"respawn/internal/hooks"
 	"respawn/internal/locations"
 	"respawn/internal/payments"
+	"respawn/internal/seats"
 	"respawn/internal/teamplan"
 	"respawn/internal/tournaments"
 )
@@ -29,6 +29,7 @@ type Service struct {
 	accounts    *auth.Store          // accounts the orga registers and the desk shows, and the roles that see a restricted event
 	credentials *credentials.Service // names, birth date and LAN card the desk corrects (also in Keycloak)
 	locations   *locations.Service   // choice and check of location and seating plan in the form
+	seats       *seats.Service       // telling people whose seat went because the event costs an entry fee now
 	teamplan    *teamplan.Service    // whether the event has a team planning
 	payments    *payments.Service    // money PayPal holds for a registration, refunds, whether paying online works
 	tournaments *tournaments.Service // tournaments of an event, removing entries when someone may no longer take part
@@ -46,6 +47,7 @@ type Dependencies struct {
 	Accounts    *auth.Store
 	Credentials *credentials.Service
 	Locations   *locations.Service
+	Seats       *seats.Service
 	Teamplan    *teamplan.Service
 	Payments    *payments.Service
 	Tournaments *tournaments.Service
@@ -56,7 +58,7 @@ type Dependencies struct {
 // NewService creates the service.
 func NewService(dependencies Dependencies) *Service {
 	return &Service{store: NewStore(dependencies.DB), accounts: dependencies.Accounts,
-		credentials: dependencies.Credentials, locations: dependencies.Locations, teamplan: dependencies.Teamplan,
+		credentials: dependencies.Credentials, locations: dependencies.Locations, seats: dependencies.Seats, teamplan: dependencies.Teamplan,
 		payments: dependencies.Payments, tournaments: dependencies.Tournaments, timeZone: dependencies.TimeZone,
 		log:        dependencies.Log,
 		Registered: hooks.New[Registration]("registered for event", dependencies.Log)}
@@ -132,14 +134,14 @@ func (s *Service) ListTournaments(ctx context.Context, eventID int64) ([]tournam
 
 // LoadTournaments returns the tournaments of an event for its page. Whether the viewer (nil = not logged in) may
 // take part is decided by their status in the event, which must have been loaded for them, with the same rule as
-// entering a tournament (attendance.IsEligibleForTournament).
+// entering a tournament (attendance.Rules).
 func (s *Service) LoadTournaments(ctx context.Context, event Event, viewer *auth.CurrentUser) (EventTournaments, error) {
 	eventTournaments, err := s.tournaments.ListTournaments(ctx, event.ID)
 	if err != nil || len(eventTournaments) == 0 {
 		return EventTournaments{}, err
 	}
 	loaded := EventTournaments{Tournaments: eventTournaments}
-	if viewer != nil && attendance.IsEligibleForTournament(event.ViewerStatus, event.CanOrgaJoinTournaments) {
+	if viewer != nil && event.Rules().CanPlay(event.ViewerStatus) {
 		spentTokens, maxTokens, err := s.tournaments.TokenBalance(ctx, event.ID, viewer.ID)
 		if err != nil {
 			return EventTournaments{}, err

@@ -30,7 +30,8 @@
    counts are correct too. Past events have no buttons.
 
    Rules of self-registration (checked in the handler, only shown here):
-   - "Ausgebucht" only counts paid seats – registering is still possible.
+   - With an entry fee "Ausgebucht" only counts who has paid – registering is still possible. In a free event
+     everybody registered takes a place, and a full one shows a note instead of the button (IsRegistrationFull).
    - Before the registration start and for people who are too young, a note appears instead of the button.
    - Anyone who has paid, or whose payment PayPal still checks, cannot withdraw themselves (CanViewerCancel).
    - Registered people pay an entry fee with PayPal once it is available (CanPayOnline);
@@ -47,7 +48,8 @@
     </p>
         {{/* Location public with address; the seating plan appears on the event page (event_seats) */}}
     {{if .HasLocation}}<p class="event-card__location">{{template "event_location_name" .}} · {{.LocationStreet}}, {{.LocationPostalCode}} {{.LocationCity}}</p>{{end}}
-    <p class="meta">{{.ParticipantCount}} angemeldet · {{.PaidCount}} von {{.MaxParticipants}} Plätzen bezahlt
+    <p class="meta">{{if .IsFree}}{{.TakenPlaces}} von {{.MaxParticipants}} Plätzen belegt
+      {{- else}}{{.ParticipantCount}} angemeldet · {{.PaidCount}} von {{.MaxParticipants}} Plätzen bezahlt{{end}}
       {{- if .IsFull}} <span class="badge badge--muted">Ausgebucht</span>{{end}}</p>
     <p class="meta event-card__entry-fee">{{if .EntryFeeCents}}Eintritt {{formatEuro .EntryFeeCents}}{{else}}Eintritt frei{{end}}</p>
     {{if .MinAge}}<p class="meta">ab {{.MinAge}} Jahren</p>{{end}}
@@ -85,6 +87,8 @@
       {{end}}
     {{else if .IsRegistrationPending}}
       <p class="event-card__note">Anmeldung ab {{formatDate .RegistrationOpensAt}}</p>
+    {{else if .IsRegistrationFull}}
+      <p class="event-card__note">Ausgebucht – im Moment ist kein Platz frei.</p>
     {{else if not $.IsLoggedIn}}
             {{/* Without login: after logging in, back to the event's page */}}
       <a class="btn btn--primary" href="/login?return_to=/events/{{.ID}}">Einloggen zum Anmelden</a>

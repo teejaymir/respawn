@@ -73,14 +73,35 @@ Gut zu wissen:
 ## Eintritt im Event
 
 Im Formular eines Events (Verwaltung → Events → **Bearbeiten**, siehe [Events](events.md#event-anlegen-oder-bearbeiten))
-trägst du unter **Eintritt in €** den Betrag ein, z. B. `25` oder `12,50`. Leer oder `0` heißt
-**Eintritt frei** – dann gibt es nichts zu bezahlen. Erlaubt sind 0 bis 1000 €, höchstens zwei
-Nachkommastellen. Es gibt einen Preis je Event, keine Frühbucher- oder Gruppenpreise und keinen Aufschlag:
+wählst du **Kostet Eintritt** und trägst den Betrag ein, z. B. `25` oder `12,50`. Mit **Eintritt frei** gibt es
+nichts zu bezahlen. Erlaubt sind 0,01 bis 1000 €, höchstens zwei Nachkommastellen. Es gibt einen Preis je Event, keine Frühbucher- oder Gruppenpreise und keinen Aufschlag:
 Die PayPal-Gebühr trägt der Veranstalter. Der Preis gilt **je Person**; wer für mehrere Personen in einer
 Zahlung bezahlt, zahlt einfach das Vielfache (siehe unten).
 
 Jede Zahlung merkt sich ihren eigenen Betrag. Änderst du den Eintritt später, gilt der neue Preis nur für
-Zahlungen, die danach beginnen.
+Zahlungen, die danach beginnen. Was beim Umstellen zwischen frei und kostenpflichtig mit Sitzplätzen und Turnieren
+geschieht, steht unter [Mit oder ohne Eintritt](events.md#mit-oder-ohne-eintritt).
+
+### Eintritt nachträglich abschaffen
+
+Stellst du ein Event auf **Eintritt frei** um, erstattet Respawn nichts von selbst. Eine Zahlung, die jemand schon begonnen hat, läuft zu Ende
+und wird abgebucht. So gibst du das Geld zurück:
+
+1. Stell **zuerst** das Event um. Erstattest du vorher, verlieren die Leute ihren Sitzplatz und ihre Turniere in der Anmeldephase.
+   Sag den Leuten am besten vorher mit einer [Rundmail](rundmails.md) Bescheid, denn von selbst verschickt Respawn beim Umstellen nichts.
+2. [Erstatte](#erstatten) danach in der Teilnehmerliste jede Person mit dem Zeichen **PayPal 25,00 €**. Sie steht dann auf **angemeldet** und behält alles, weil das bei einem
+   freien Event genügt (Status **Orga** bleibt Orga). Das steht auch in der Mail „Zahlung erstattet“, die sie dazu bekommt. Steht dort **PayPal prüft noch**, warte, bis PayPal entschieden hat.
+3. Wer nicht mehr in der Teilnehmerliste steht, fehlt dir in Schritt 2. Filtere deshalb die [Zahlungsliste](#zahlungen-ansehen) des Events nach **bezahlt**. Zahlungen, die erst
+   **teilweise erstattet** sind, stehen dort mit dabei. Ist das Konto der Person gelöscht, erstattest du dort in ihrer Zeile. Ist sie nur nicht mehr angemeldet,
+   erstatte ihren Betrag in PayPal und trag es [danach ein](#in-paypal-erstattet-eintragen), auch wenn in ihrer Zeile „Erstattung über die Teilnehmerliste“ steht.
+4. Wer bar bezahlt hat, bekommt das Geld von dir zurück. Setz die Person danach in der Teilnehmerliste auf **angemeldet**, sonst kann sie sich nicht selbst abmelden.
+5. Sieh nach drei Tagen noch einmal in die [Zahlungsliste](#zahlungen-ansehen): So lange kann eine begonnene Zahlung noch ankommen. Ist eine dazugekommen, erstatte sie ebenso.
+
+Fertig bist du, wenn die Zahlungsliste zu diesem Event weder **bezahlt** noch **teilweise erstattet** oder **PayPal prüft noch** zeigt, an keiner Zeile
+[„Geld eingezogen, bitte in PayPal erstatten“](#status-einer-zahlung) steht und in der Teilnehmerliste niemand mehr auf **bezahlt** steht. Vorher lässt sich das Event auch nicht löschen.
+
+Rät dir diese Seite weiter unten, jemanden wieder auf **bezahlt** zu setzen oder Platz und Turniere neu einzutragen, entfällt das bei einem freien Event: Dort genügt
+**angemeldet**, und durch das Erstatten geht nichts verloren.
 
 ## Was Teilnehmende sehen
 
@@ -359,12 +380,12 @@ nichts, sonst bekäme der Zahler es doppelt ([Meldung „Es wurde nichts überwi
   dem er bezahlt hat. Bei einer Zahlung für mehrere Personen erstattest du **je Person**; die anderen
   bleiben bezahlt, und die Zahlung steht bis zur letzten Erstattung auf **teilweise erstattet**. Kommt die Person
   nicht und du behältst einen Teil ein, erstatte ihr den Rest direkt in PayPal und trag ihn [danach ein](#in-paypal-erstattet-eintragen).
-  Kommt sie und bekommt nur einen Rabatt, trag nichts ein, sonst verliert sie Platz und Turniere
+  Kommt sie und bekommt nur einen Rabatt, trag nichts ein, sonst verliert sie bei einem Event mit Eintritt Platz und Turniere
   ([„Betrag weicht ab“](#status-einer-zahlung)).
 - Die Person steht in der Zahlungsliste auf **erstattet** (mit Zeit und dem Konto, von dem die Erstattung kam).
-- Die Anmeldung geht von **bezahlt** zurück auf **angemeldet** und gibt den Platz frei. Wie bei jedem
+- Die Anmeldung geht von **bezahlt** zurück auf **angemeldet**. Bei einem Event mit Eintritt gibt das den Platz frei. Wie bei jedem
   Statuswechsel wird die Person aus Turnieren **in der Anmeldephase** ausgetragen und bekommt ihre Tokens
-  zurück ([Status](events.md#status-angemeldet-bezahlt-orga)).
+  zurück ([Status](events.md#status-angemeldet-bezahlt-orga)). Bei einem Event ohne Eintritt behält sie beides.
 - Die Person bekommt die Mail „Zahlung erstattet“ (mit dem Hinweis, dass das Geld an den Zahler zurückgeht,
   wenn jemand anderes bezahlt hat); der Zahler bekommt zusätzlich die Mail „Erstattung an dich“.
 
@@ -380,7 +401,7 @@ der nächste Klick, dass nichts überwiesen wurde, und du trägst die Erstattung
 Stammt die Zahlung aus dem anderen Modus (eine Sandbox-Zahlung, während Live eingestellt ist, oder umgekehrt),
 fragt Respawn PayPal gar nicht erst und meldet „Diese Zahlung lief über den anderen PayPal-Modus …“ – zum
 Erstatten stellst du unter Admin → PayPal auf den Modus der Zahlung um.
-Nach einer Erstattung kann die Person erneut bezahlen, etwa wenn sie doch kommt.
+Nach einer Erstattung kann die Person erneut bezahlen, etwa wenn sie doch kommt. Ist das Event inzwischen frei, gibt es nichts mehr zu bezahlen, und sie kommt einfach.
 
 ### Meldung „Es wurde nichts überwiesen“
 
@@ -432,9 +453,9 @@ eingeschaltet sein und auf den Modus und das Konto der Zahlung eingestellt.
 ![Seite „In PayPal erstattet“: 20 € gingen zurück, das Feld für den Betrag und die Warnung, dass es nicht für den ganzen Eintritt reicht](../bilder/admin-event-in-paypal-erstattet.png)
 
 Danach steht die Person in der Zahlungsliste auf „in PayPal erstattet, eingetragen <Zeit> von <Nickname>“. Sonst geschieht dasselbe wie nach
-**Erstatten**: Ihre Anmeldung geht von **bezahlt** auf **angemeldet**, ihr Platz wird frei, sie fliegt aus Turnieren in der Anmeldephase, und sie
+**Erstatten**: Ihre Anmeldung geht von **bezahlt** auf **angemeldet**. Bei einem Event mit Eintritt wird ihr Platz frei, und sie fliegt aus Turnieren in der Anmeldephase. Sie
 und der Zahler bekommen die Mails „Zahlung erstattet“ und „Erstattung an dich“. Stand sie auf **Orga** oder ist sie nicht mehr angemeldet,
-bleibt das so. Kommt sie nicht, melde sie ab. Kommt sie doch, kann sie neu bezahlen.
+bleibt das so. Kommt sie nicht, melde sie ab. Kommt sie doch, kann sie neu bezahlen, bei einem freien Event braucht sie nichts weiter.
 
 **Hat sie inzwischen bar bezahlt** und stand deshalb schon wieder auf **bezahlt**, setzt das Eintragen sie trotzdem auf **angemeldet**. Setz sie
 danach von Hand wieder auf **bezahlt**, und sag ihr Bescheid: In der Mail steht, dass sie nicht mehr bezahlt hat. Ihren Platz und ihre Turniere muss sie neu wählen, oder du trägst beides ein.

@@ -31,8 +31,7 @@ func TestBelongsInKeycloak(t *testing.T) {
 	}
 }
 
-// TestCanHashPassword checks the one limit a password taken over from Keycloak must meet:
-// bcrypt's 72 bytes. The rules for new passwords (minimum length) do not apply to it.
+// TestCanHashPassword checks what a password taken over from Keycloak must meet: bcrypt's 72 bytes and no NUL byte. The rules for new passwords (minimum length) do not apply to it.
 func TestCanHashPassword(t *testing.T) {
 	testCases := []struct {
 		name     string
@@ -43,6 +42,8 @@ func TestCanHashPassword(t *testing.T) {
 		{"72 bytes", strings.Repeat("a", 72), true},
 		{"73 bytes", strings.Repeat("a", 73), false},
 		{"37 two-byte characters", strings.Repeat("ä", 37), false},
+		{"NUL byte in between", "passwort123\x00passwort123", false},
+		{"other control characters", "passwort\t123\x01", true},
 		{"empty", "", false},
 	}
 	for _, testCase := range testCases {

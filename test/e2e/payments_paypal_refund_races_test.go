@@ -101,6 +101,7 @@ func (s *suite) testPayPalRefundRaces(t *testing.T) {
 	s.testPayPalRefundSlots(t)
 	s.testPayPalRefundGates(t)
 	s.testPayPalRefundLockOrder(t)
+	s.testRefundWhileStartingToCost(t)
 
 	// 6. Zuletzt, weil es alle Zahlungen dieses Events mitnimmt: Das Event wird gerade gelöscht
 	orderID, firstID, _ = payForTwo("RennenEvent")

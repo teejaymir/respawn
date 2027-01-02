@@ -1,0 +1,9 @@
+{{/* GET /account/second-factor – the own one-time code: set up an app, recovery codes, remove it. Data: account.secondFactorData */}}
+{{define "content"}}
+<a class="back-link" href="/account">Mein Konto</a>
+<header class="page-header">
+  <h1 class="page-title">Zwei-Faktor-Anmeldung</h1>
+  <p class="page-lead">Beim Anmelden fragt {{siteTitle}} dann neben dem Passwort nach einem Code aus einer App auf deinem Handy. Wer nur dein Passwort kennt, kommt damit nicht mehr in dein Konto.</p>
+</header>
+{{with .Data}}{{template "second_factor_content" .}}{{end}}
+{{end}}

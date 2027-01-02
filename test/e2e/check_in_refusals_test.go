@@ -13,6 +13,7 @@ import (
 	"respawn/internal/credentials"
 	"respawn/internal/events"
 	"respawn/internal/payments"
+	"respawn/internal/seats"
 	"respawn/internal/tournaments"
 )
 
@@ -111,9 +112,9 @@ func (s *suite) testCheckInRefusals(t *testing.T, helper *client, eventID, regis
 func (s *suite) testCheckInServiceEnded(t *testing.T, eventID, unpaidUserID, checkedInUserID, newcomerID string) {
 	ctx, accounts := context.Background(), auth.NewStore(s.db)
 	service := events.NewService(events.Dependencies{DB: s.db, Accounts: accounts,
-		Credentials: credentials.NewService(accounts, nil, nil, nil, s.appLogger),
+		Credentials: credentials.NewService(accounts, nil, nil, nil, nil, s.appLogger),
 		Payments:    payments.NewService(s.db, accounts, nil, nil, nil, s.appLogger), Tournaments: tournaments.NewService(s.db, s.appLogger),
-		TimeZone: s.appConfig.Location, Log: s.appLogger})
+		Seats: seats.NewService(s.db, s.appLogger), TimeZone: s.appConfig.Location, Log: s.appLogger})
 	reportedCount := 0
 	service.Registered.Add(func(context.Context, events.Registration) error {
 		reportedCount++

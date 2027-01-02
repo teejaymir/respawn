@@ -9,21 +9,22 @@ der Ordner neu laden, Dateien lassen sich dort nicht hochladen oder bearbeiten.
 > [!CAUTION]
 > **Ein Theme bestimmt, was auf den Seiten steht – nur aus vertrauenswürdiger Quelle einbinden.**
 >
-> Wer eine Seite bedient, handelt mit **seinen eigenen Rechten**. Ein manipuliertes Template könnte
-> einen Administrator sonst dazu bringen, ohne es zu merken Rollen zu vergeben, Nutzer zu löschen oder
-> Zahlungen zu erstatten – die Rechteprüfung des Servers hilft dagegen nicht, die Anfrage ist ja erlaubt.
-> Respawn setzt deshalb [feste Regeln](#was-ein-theme-darf) durch: Admin-Bereich und Verwaltung lassen
-> sich nicht überschreiben, und Theme-Templates dürfen **keine Formulare** und keine Aktionen enthalten,
-> die Daten ändern. Ein Theme, das dagegen verstößt, wird gar nicht geladen.
+> Wer eine Seite bedient, handelt mit **seinen eigenen Rechten**. Ein manipuliertes Theme kann einen
+> Administrator dazu bringen, etwas auszulösen, ohne es zu merken. Die Rechteprüfung des Servers hilft
+> dagegen nicht, die Anfrage ist ja erlaubt.
 >
-> Was bleibt: `theme.css` kann Knöpfe optisch verändern oder umbeschriften (auch im Admin-Bereich), und
-> das Layout des Themes umrahmt auch die Admin-Seiten. Deshalb:
+> Respawn setzt [feste Regeln](#was-ein-theme-darf) durch: Admin-Bereich und Verwaltung lassen sich nicht
+> überschreiben, und Theme-Templates dürfen **keine Formulare** und keine htmx-Attribute zum Ändern enthalten.
+> Ein Theme, das dagegen verstößt, wird gar nicht geladen.
 >
-> Das gilt für **jedes Theme im Ordner**, auch für ungenutzte: Wer „Darstellung verwalten“ darf, kann jedes
-> davon im Browser einschalten.
+> **Ganz verhindern die Regeln es nicht.** [Bekannt sind mehrere Wege](#was-die-regeln-nicht-verhindern): Es genügt, etwas
+> mit der Maus zu ziehen, ein Bild in ein Textfeld einzufügen oder auf einen umgestalteten Knopf zu klicken. So lässt sich zum Beispiel eine
+> Zahlung erstatten oder jemand auf allen Geräten abmelden. Deshalb:
 >
 > - **Theme-Dateien wie Programmcode behandeln:** nur aus vertrauenswürdiger Quelle, vor dem Einspielen
 >   lesen, Änderungen nachvollziehbar halten (z. B. in einem Git-Repository).
+> - **Das gilt für jedes Theme im Ordner**, auch für ungenutzte: Wer „Darstellung verwalten“ darf, kann jedes
+>   davon im Browser einschalten.
 > - **Den Ordner nur lesend einhängen** (`:ro`) und nur Personen schreiben lassen, die ohnehin vollen
 >   Zugriff auf den Server haben.
 
@@ -276,7 +277,7 @@ des Themes in Kraft und umgekehrt.
 - **htmx-Attribute:** Im Seitenrahmen (`templates/layouts/`) ist kein `hx-…` erlaubt, weil er auch den Admin-Bereich umgibt und
   dort Formulare verändern könnte. In `partials/` und `pages/` sind die zum Laden und Anzeigen erlaubt: `hx-get`, `hx-target`,
   `hx-swap`, `hx-swap-oob`, `hx-trigger`, `hx-select`, `hx-select-oob`, `hx-push-url`, `hx-replace-url`, `hx-indicator` und
-  `hx-disabled-elt`.
+  `hx-disabled-elt`. Welche Adresse `hx-get` lädt, prüft Respawn nicht ([was daraus folgt](#was-die-regeln-nicht-verhindern)).
 - Respawn prüft jeden Weg durch `{{if}}`, `{{with}}` und `{{range}}` einzeln. Ein Attributname gehört deshalb ganz in einen
   Zweig, und ein Block muss jedes Tag schließen, das er öffnet. Höchstens acht `{{range}}` liegen ineinander.
 - Außerhalb von `{{define}} … {{end}}` dürfen nur Kommentare stehen, und Blocknamen enthalten kein `$`.
@@ -628,11 +629,19 @@ auch, welche Blöcke und Seiten das aktive Theme ersetzt und ob `theme.css` eing
 
 ## Nach einem Update
 
+**Die Event-Seite fragt in einem eigenen Dialog nach (ab 0.8.0):** Ein Theme mit eigener Seite `pages/event_show.html` ruft dafür am Ende einmal `{{template "confirm_dialog"}}` auf, außerhalb der anderen Blöcke. Ohne die Zeile
+fragt der Browser mit seinem eigenen Fenster, zum Beispiel beim Wählen eines Platzes. Ein Theme, das nur Blöcke der Seite ersetzt, muss nichts tun. Das Aussehen ändert `theme.css` über `.confirm-dialog`.
+Hast du bisher den Dialog der Kasse über `.check-in-confirm` gestaltet, heißt die Klasse jetzt auch dort `.confirm-dialog`.
+
 **Die Fußzeile hat einen Link zum Quellcode bekommen:** Ein Theme mit eigenem `site_footer` oder einem `base` ohne die eingebaute
 Fußzeile zeigt ihn nicht, ohne dass Respawn das meldet. Ergänze dort `{{template "source_link" .}}`, klicke auf **Neu laden** und
 sieh in der Fußzeile nach. Wann der Link Pflicht ist, steht unter [AGPL](../orga/agpl.md#muss-ich-etwas-tun). Wer eine Kopie von
 Signal nutzt, kopiert `theme.css` neu oder übernimmt, wenn eigene Änderungen darin stehen, die beiden Regeln für
 `.site-footer a:hover`: Der Link und die Artikel-Links sind dort beim Darüberfahren jetzt gut lesbar.
+
+**Events ohne Eintritt zählen ihre Plätze anders (ab 0.8.0):** Dort belegt jede Anmeldung einen Platz, auch ohne Zahlung. Ein Theme mit eigener `event_card` oder eigener Event-Seite, das `.PaidCount` zeigt, nennt bei
+solchen Events eine zu kleine Zahl. Nimm stattdessen `.TakenPlaces`: Es zählt bei Events mit Eintritt die Bezahlten und ohne Eintritt alle Angemeldeten außer der Orga. Ob ein Event frei ist, sagt `.IsFree`, und `.IsFull`
+stimmt für beide Arten. `.IsRegistrationFull` heißt: Das freie Event ist voll, niemand kann sich mehr selbst anmelden. Dort zeigt die eingebaute Karte „Ausgebucht – im Moment ist kein Platz frei.“
 
 **Regeltexte gibt es nur noch auf der Turnierseite:** `.Tournament.Version.RulesHTML` funktioniert auf der öffentlichen Turnierseite
 (`tournament_show`) wie bisher. In Listen und Fragmenten wie `event_tournaments` und `tournament_participation` fehlen die Regeln jetzt, weil sie
@@ -645,11 +654,16 @@ Betrachter. Setzplatz, Losnummer, Gruppe, bezahlte Tokens und `.Name` fehlen; st
 verlassen“ und „Abmelden“ darf ein Theme nicht schreiben ([Regeln](#was-ein-theme-darf)): Wer den Block ersetzt, verliert sie. Sollen die
 Teilnehmer sich auf der Seite weiter an- und abmelden, ruft das Theme den eingebauten Block auf, statt ihn zu ersetzen, und ändert das Aussehen über `theme.css`.
 
-**Eine eigene Seite „Mein Konto“ braucht einen Block mehr:** Die Knöpfe „Bestätigung senden“ (Block `account_email_form`) und „erneut
-senden“ (Block `account_notifications`) gehören zu einem eigenen leeren Formular. Ersetzt ein Theme `pages/account.html`, ruft es dafür einmal
+**Eine eigene Seite „Mein Konto“ braucht einen Block mehr:** Die Knöpfe „Bestätigung senden“ und, bei einer vorgemerkten neuen Adresse, „erneut
+senden“ und „verwerfen“ (Block `account_email_form`) sowie „erneut senden“ (Block `account_notifications`) gehören zu eigenen leeren Formularen. Ersetzt ein Theme `pages/account.html`, ruft es dafür einmal
 `{{template "account_confirm_email_form"}}` auf, außerhalb der anderen Blöcke, sonst tun die Knöpfe nichts. Die Blöcke mit Formularen selbst
 (`account_profile_form`, `account_email_form`, `account_password_form`, `account_notifications` …) ruft es auf, statt sie zu ersetzen: Ein eigener Block
 darf kein Formular enthalten ([Regeln](#was-ein-theme-darf)), die Funktion ginge verloren.
+
+**Zwei-Faktor-Anmeldung unter „Mein Konto“ (ab 0.8.0):** Eine eigene Seite `pages/account.html` ruft auch den neuen Block auf: `{{with .Data.SecondFactor}}{{template "account_second_factor" .}}{{end}}`. Sonst findet dort niemand den Weg zum
+Einrichten, die Seite `/account/second-factor` gibt es trotzdem. Sie heißt `pages/second_factor.html`, ihr Inhalt ist der Block `second_factor_content`. Rufe ihn auf, statt ihn zu ersetzen: Er enthält Formulare,
+und nur in ihm stehen einmal die Ersatzcodes. Verlangt Admin oder Verwaltung einen zweiten Faktor, steht dort auch der Grund und der Weg zurück; ohne den Block weiß niemand, warum er auf dieser Seite gelandet ist. Der QR-Code hat eigene Farben (`--color-qr-code`, `--color-qr-ground`). Lass ihn dunkel auf hell, sonst lesen ihn manche Apps nicht. Die neue Mail
+`second_factor_changed` folgt wie alle dem eigenen Mail-Layout.
 
 **Die Prüfung der Templates ist strenger:** htmx-Attribute im Seitenrahmen und solche wie `hx-confirm` oder `hx-vals` überall sind
 nicht mehr erlaubt, ebenso `ping=`, `<noscript>` und Text außerhalb von `{{define}}` ([alle Regeln](#was-ein-theme-darf)). Ein Theme, das sie nutzt, wird nicht geladen; Admin → Darstellung nennt
@@ -706,18 +720,15 @@ und gehört in dein eigenes Backup bzw. in ein Git-Repository.
 - **Was der Server schützt:** Jede Route prüft ihre Rechte selbst, und Templates bekommen nur Daten, die
   der Betrachter sehen darf (fremde Passwörter, Anschriften, LAN-Cards oder interne Notizen stehen gar
   nicht erst in `.Data`). Die Menüs sind schon gefiltert. Ein Theme kann also **nichts zeigen**, was der
-  Nutzer nicht sehen darf, und niemandem mehr Rechte verschaffen, als er hat.
+  Nutzer nicht sehen darf. Und was jemand auslöst, gelingt nur, wenn die Person das Recht dazu hat.
 - **Was die Regeln zusätzlich schützen:** Ein Theme bestimmt, welche Knöpfe und Formulare eine Seite
   hat – wer sie bedient, handelt mit seinen eigenen Rechten. Deshalb sind Admin-Bereich und Verwaltung
-  gesperrt und Theme-Templates enthalten [keine Formulare](#was-ein-theme-darf). Ein Theme kann also
-  niemanden zu einer Aktion verleiten, die nicht ohnehin auf der Seite angeboten wird.
+  gesperrt und Theme-Templates enthalten [keine Formulare](#was-ein-theme-darf).
   Auch ein Block, der in einem Attributwert aufgerufen wird, kann ihn nicht mehr beenden und weitere Attribute
   schreiben (etwa `hx-post` mit `hx-trigger="load"`, das ohne Klick mit der Sitzung des Betrachters abgeschickt
   würde); Respawn prüft jeden Aufruf an seiner Stelle, auch eingebaute Blöcke, die ein Theme ersetzt.
-- **Was bleibt:** `theme.css` kann Knöpfe optisch verändern oder umbeschriften, auch im Admin-Bereich.
-  Links sind in Theme-Templates erlaubt, andere Attribute ohne verbotene Wörter prüft Respawn nicht
-  inhaltlich, und Theme-Templates können eingebaute Blöcke mit Formularen an anderer Stelle aufrufen.
-  Deshalb gilt der [Warnhinweis oben](#theme-ordner): nur Themes aus vertrauenswürdiger Quelle.
+- **Was bleibt:** Ein Theme kann jemanden mit Rechten trotzdem etwas auslösen lassen, siehe
+  [Was die Regeln nicht verhindern](#was-die-regeln-nicht-verhindern).
 - **Mails:** Ein Mail-Layout darf nichts nachladen, sieht keine Daten der Mail (auch keine Links mit Token)
   und kann den Hinweis in der Fußzeile nicht ersetzen ([Regeln](#regeln-für-das-mail-layout)). Den Rahmen und
   die Texte um den Inhalt bestimmt es aber – auch deshalb nur vertrauenswürdige Themes.
@@ -726,12 +737,49 @@ und gehört in dein eigenes Backup bzw. in ein Git-Repository.
 - **Nur HTML kommt in die Seite:** Holt ein Theme-Template mit `hx-get` eine andere Datei, etwa aus `assets/`, verwirft der
   Browser die Antwort und zeigt „Unerwartete Antwort des Servers“. So kommt aus Dateien kein ungeprüftes Markup in die Seite.
 - **Nur lesend einhängen** (`:ro`) und den Ordner nur Personen mit Zugriff auf den Server geben: Wer
-  Templates schreiben kann, bestimmt, was in den öffentlichen Seiten steht: Texte, Links und welche der eingebauten Formulare dort erscheinen. Eigene
-  Formulare und den Admin-Bereich lassen die [Regeln](#was-ein-theme-darf) nicht zu.
+  Templates schreiben kann, bestimmt den Rahmen aller Seiten, auch im Admin-Bereich, und was in den öffentlichen steht: Texte, Links und welche der
+  eingebauten Formulare dort erscheinen. Eigene Formulare lassen die [Regeln](#was-ein-theme-darf) nicht zu, den Inhalt der Admin-Seiten auch nicht.
 - **Nur geprüfte Themes hineinlegen:** Jeden Unterordner kann einschalten, wer „Darstellung verwalten“ darf.
   Die festen Regeln oben gelten für jedes Theme.
 - Der Ordner wird mit `os.Root` geöffnet: Weder `..` noch Symlinks führen aus ihm heraus. Als Theme zählt nur
   ein direkter Unterordner mit gültigem Namen; die Auswahl im Browser nimmt nur gefundene Namen an.
+
+### Was die Regeln nicht verhindern
+
+Themes spielt nur ein, wer Zugriff auf den Server hat. Deshalb ist das bewusst so belassen, und deshalb kommt es auf die Quelle an.
+
+**Bekannt** sind diese Wege. Es kann weitere geben:
+
+| Was die Person tut | Was das Theme dafür enthält | Rückfrage |
+|---|---|---|
+| etwas mit der Maus ziehen, auch im Admin-Bereich | eine Liste, deren `data-sort-url` auf eine fremde Aktion zeigt | keine |
+| ein Bild einfügen oder hineinziehen, auf jeder Seite mit einem mehrzeiligen Textfeld, auch im Admin-Bereich | `data-upload-url` mit so einer Adresse am Rahmen der Seite | keine |
+| auf einen Knopf klicken | auf einer öffentlichen Seite ein `hx-get`, das einen echten Knopf aus Admin-Bereich oder Verwaltung nachlädt | nur, wenn der Knopf selbst eine hat |
+
+- **Was sich so auslösen lässt:** beim Ziehen und Einfügen alles, was außer der Adresse keine weiteren Angaben braucht, beim Klick auch ganze Formulare mit ihren schon ausgefüllten Feldern.
+  Immer nur, was die Person darf. Zum Beispiel eine Zahlung erstatten, ein Konto auf allen Geräten abmelden oder übernehmen und jemanden einchecken.
+- **`theme.css` kann nachhelfen:** Es kann Knöpfe umbeschriften, verschieben und unsichtbar über andere legen, auch im Admin-Bereich.
+- **Eingebaute Formulare** kann ein Theme an einer anderen Stelle aufrufen, als man sie erwartet.
+
+**Bevor du ein fremdes Theme einspielst,** lies alle Dateien. Achte besonders auf `data-sort-url`, `data-upload-url`, `data-save-url` und auf `hx-get` mit einer Adresse unter
+`/admin` oder `/management`. (`data-save-url` gehört zum Sitzplan-Editor. Dass es sich ebenso missbrauchen lässt, ist wahrscheinlich, aber nicht
+ausprobiert.) Eine Suche nach diesen Wörtern genügt nicht, denn ein Name lässt sich mit `{{if}}` zerteilen. Was du nicht verstehst, spielst du nicht ein.
+
+**Du hast den Verdacht, dass ein Theme so etwas tut:**
+
+1. Verschiebe auf dem Server **nur den Unterordner dieses Themes** an einen Ort außerhalb des Theme-Ordners und starte die App neu (`podman compose restart app`). Den
+   Theme-Ordner selbst lässt du stehen, ohne ihn startet die App nicht. Respawn läuft dann mit dem eingebauten Aussehen, im Log steht `chosen theme not found`. Schalte nicht vorher im
+   Browser um: Auch diese Seite steckt im Rahmen des Themes.
+2. Bitte alle, die Respawn offen haben, die Seite neu zu laden. Offene Seiten enthalten das Theme noch.
+3. Wähle unter Admin → Darstellung **Eingebautes Theme (kein Ordner)** und klicke auf **Übernehmen**, auch wenn es dort schon ausgewählt ist. Sonst gilt das Theme wieder, sobald sein Ordner
+   zurück ist.
+4. Sieh im [Log der App](fehlersuche.md#logs-lesen) nach Zeilen `request` mit `method=POST` oder `method=DELETE`, die niemand erklären kann. Sie nennen Zeit, Aktion (`path`)
+   und Netzadresse (`client`), aber nicht das Konto. Manche Aktionen haben zusätzlich eine eigene Zeile, in der `by` das Konto nennt, zum Beispiel `event payment refunded`,
+   `account logged out everywhere` und `user impersonated`. Der Neustart löscht das Log nicht. Nach `podman compose down` oder `up -d --force-recreate` steht das alte
+   höchstens noch [im Journal](fehlersuche.md#zeilen-vor-dem-letzten-update).
+5. Prüfe, was davon noch zu ändern ist, zuerst die Zahlungen: Die [Zahlungsliste](../orga/paypal.md#zahlungen-ansehen) des Events nennt jede Erstattung. Zurücknehmen lässt sie sich
+   nicht. Wer **bezahlt** war, steht danach wieder auf **angemeldet**, hat keinen Platz mehr und ist aus Turnieren in der Anmeldephase entfernt. Sag der Person Bescheid: Sie muss
+   neu bezahlen und danach Platz und Turniere neu wählen.
 
 ---
 

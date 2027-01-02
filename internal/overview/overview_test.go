@@ -30,18 +30,52 @@ func rowValue(card Card, label string) string {
 	return ""
 }
 
-// TestSecurityCard: green and quiet without an active block, a warning with one, all four numbers.
+// TestSecurityCard: green and quiet without an active block, a warning with one, all four numbers. Published credentials decide the
+// state, only a trusted address that hides visitors is worse than a published database password. An address that all visitors share counts only
+// if there is nothing else, and the active blocks stay in their row.
 func TestSecurityCard(t *testing.T) {
-	quiet := buildSecurityCard(0, 3, 2, 1)
+	quiet := buildSecurityCard(security.OverviewFigures{Blocks: 3, BotRejections: 2, CSPViolations: 1}, security.KnownCredentials{}, security.SharedAddress{})
 	if quiet.State != StateOK || rowValue(quiet, "Aktive Sperren") != "0" || rowValue(quiet, "Sperren (24 Std.)") != "3" ||
 		rowValue(quiet, "Abgewiesene Bots (24 Std.)") != "2" || rowValue(quiet, "CSP-Verstöße (24 Std.)") != "1" {
 		t.Errorf("quiet card = %+v", quiet)
 	}
-	if blocked := buildSecurityCard(2, 0, 0, 0); blocked.State != StateWarning || rowValue(blocked, "Aktive Sperren") != "2" {
+	if blocked := buildSecurityCard(security.OverviewFigures{ActiveBlocks: 2}, security.KnownCredentials{}, security.SharedAddress{}); blocked.State != StateWarning || rowValue(blocked, "Aktive Sperren") != "2" {
 		t.Errorf("card with blocks = %+v, want a warning", blocked)
 	}
 	if quiet.StateLabel != "keine Sperre" || quiet.LinkURL != "/admin/security" {
 		t.Errorf("link = %q", quiet.LinkURL)
+	}
+	hidden := security.SharedAddress{Address: "10.89.0.3", Cause: security.CausePortForwarding}
+	trusted := security.SharedAddress{Address: "10.89.0.3", Cause: security.CauseTrustedProxy}
+	for _, test := range []struct {
+		name             string
+		knownCredentials security.KnownCredentials
+		sharedAddress    security.SharedAddress
+		activeBlocks     int
+		wantState        State
+		wantLabel        string
+	}{
+		{"nothing", security.KnownCredentials{}, security.SharedAddress{}, 0, StateOK, "keine Sperre"},
+		{"only a block", security.KnownCredentials{}, security.SharedAddress{}, 1, StateWarning, "Sperren aktiv"},
+		{"sample account", security.KnownCredentials{ActiveSampleAccounts: 1}, security.SharedAddress{}, 0, StateError, "bekannte Zugangsdaten"},
+		{"client secret", security.KnownCredentials{IsKeycloakSecretKnown: true}, security.SharedAddress{}, 0, StateError, "bekannte Zugangsdaten"},
+		{"database password", security.KnownCredentials{IsDatabasePasswordKnown: true}, security.SharedAddress{}, 0, StateWarning, "bekannte Zugangsdaten"},
+		{"all of them", security.KnownCredentials{ActiveSampleAccounts: 31, IsKeycloakSecretKnown: true, IsDatabasePasswordKnown: true}, security.SharedAddress{}, 0, StateError, "bekannte Zugangsdaten"},
+		{"sample account and a block", security.KnownCredentials{ActiveSampleAccounts: 1}, security.SharedAddress{}, 1, StateError, "bekannte Zugangsdaten"},
+		{"database password and a block", security.KnownCredentials{IsDatabasePasswordKnown: true}, security.SharedAddress{}, 1, StateWarning, "bekannte Zugangsdaten"},
+		{"shared address", security.KnownCredentials{}, hidden, 0, StateWarning, "gemeinsame Adresse"},
+		{"shared address that may be normal", security.KnownCredentials{}, security.SharedAddress{Address: "203.0.113.7", Cause: security.CausePublic}, 0, StateOK, "keine Sperre"},
+		{"shared address and a block", security.KnownCredentials{}, hidden, 1, StateWarning, "Sperren aktiv"},
+		{"shared address and a database password", security.KnownCredentials{IsDatabasePasswordKnown: true}, hidden, 0, StateWarning, "bekannte Zugangsdaten"},
+		{"trusted address", security.KnownCredentials{}, trusted, 0, StateError, "vertraute Adresse prüfen"},
+		{"trusted address and a block", security.KnownCredentials{}, trusted, 1, StateError, "vertraute Adresse prüfen"},
+		{"trusted address and a database password", security.KnownCredentials{IsDatabasePasswordKnown: true}, trusted, 0, StateError, "vertraute Adresse prüfen"},
+		{"trusted address and a sample account", security.KnownCredentials{ActiveSampleAccounts: 1}, trusted, 0, StateError, "bekannte Zugangsdaten"},
+	} {
+		card := buildSecurityCard(security.OverviewFigures{ActiveBlocks: test.activeBlocks}, test.knownCredentials, test.sharedAddress)
+		if card.State != test.wantState || card.StateLabel != test.wantLabel || rowValue(card, "Aktive Sperren") != number(test.activeBlocks) {
+			t.Errorf("%s: %+v, want %s „%s“", test.name, card, test.wantState, test.wantLabel)
+		}
 	}
 }
 
@@ -186,8 +220,8 @@ func newTestService(sources ...source) *Service {
 }
 
 // loaderOf returns a source function that gives the card.
-func loaderOf(card Card) func(context.Context, time.Time) (Card, error) {
-	return func(context.Context, time.Time) (Card, error) { return card, nil }
+func loaderOf(card Card) func(context.Context, *auth.CurrentUser, time.Time) (Card, error) {
+	return func(context.Context, *auth.CurrentUser, time.Time) (Card, error) { return card, nil }
 }
 
 // TestCardsFilterByPermission: everybody gets the cards without permission and the system card, the
@@ -227,7 +261,9 @@ func TestCardsFilterByPermission(t *testing.T) {
 // TestCardsShowAFailedCardAndGoOn: a source that fails becomes a card that says so, the others are unaffected.
 func TestCardsShowAFailedCardAndGoOn(t *testing.T) {
 	service := newTestService(
-		source{title: "Broken", load: func(context.Context, time.Time) (Card, error) { return Card{}, errors.New("database down") }},
+		source{title: "Broken", load: func(context.Context, *auth.CurrentUser, time.Time) (Card, error) {
+			return Card{}, errors.New("database down")
+		}},
 		source{title: "Fine", load: loaderOf(Card{Title: "Fine", State: StateOK})},
 	)
 	cards := service.Cards(context.Background(), auth.NewCurrentUser(auth.User{ID: 1, Roles: []auth.Role{{ID: 1, IsSuperuser: true}}}, nil, ""))

@@ -1,5 +1,5 @@
-{{/* GET /admin/security – active blocks of the rate limiters with "Entsperren" and the security
-   incidents; the filter form replaces only the incidents via HTMX. Data: security.pageData */}}
+{{/* GET /admin/security – for administrators the published credentials in use, the address that all visitors share, active blocks of the rate limiters with
+   "Entsperren" and the security incidents; the filter form replaces only the incidents via HTMX. Data: security.pageData */}}
 {{define "content"}}
 <div class="admin">
   {{template "admin_nav" .}}
@@ -9,6 +9,10 @@
     </header>
     <p>Wen Respawn gerade abweist und was zuletzt aufgefallen ist. Sperren laufen von selbst ab; hier kannst du sie
       vorzeitig aufheben. Sperren des vorgeschalteten Proxys (z. B. Bans von BunkerWeb) stehen hier nicht.</p>
+
+    {{template "admin_security_known_credentials" .Data.KnownCredentials}}
+
+    {{template "admin_security_shared_address" .Data.SharedAddress}}
 
     {{template "admin_security_blocks" .}}
 

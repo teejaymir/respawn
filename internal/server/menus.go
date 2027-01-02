@@ -89,6 +89,8 @@ func adminMenu() []web.MenuSection {
 				RequiresAll: []auth.Permission{keycloak.PermManage}},
 			{Name: "security", Label: messages.Text("menu.admin_security"), URL: "/admin/security",
 				RequiresAll: []auth.Permission{security.PermManage}},
+			{Name: "second-factor", Label: messages.Text("menu.admin_second_factor"), URL: "/admin/settings/second-factor",
+				RequiresAll: []auth.Permission{security.PermManage}, IsForAdministrators: true},
 			{Name: "agpl", Label: messages.Text("menu.admin_agpl"), URL: "/admin/settings/agpl",
 				RequiresAll: []auth.Permission{site.PermManage}},
 		}},

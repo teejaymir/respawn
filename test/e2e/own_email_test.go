@@ -17,6 +17,7 @@ import (
 	"respawn/internal/keycloak/keycloaktest"
 	"respawn/internal/mail"
 	"respawn/internal/mail/mailtest"
+	"respawn/internal/secondfactor"
 	"respawn/internal/secrets"
 )
 
@@ -52,7 +53,8 @@ func (s *suite) newOwnEmailChanger(t *testing.T) *ownEmailChanger {
 		t.Fatalf("mailserver laden: %v", err)
 	}
 	changer := &ownEmailChanger{accounts: auth.NewStore(s.db)}
-	changer.service = credentials.NewService(changer.accounts, keycloakService, nil, nil, s.appLogger)
+	codes := secondfactor.NewService(changer.accounts, box, mailService, func() string { return "Test-LAN" }, s.appLogger)
+	changer.service = credentials.NewService(changer.accounts, codes, keycloakService, nil, nil, s.appLogger)
 	changer.confirmation = emailconfirm.NewService(s.db, changer.accounts, mailService, s.appLogger)
 	changer.service.EmailChanged.Add(func(ctx context.Context, change credentials.EmailChange) error {
 		changer.reported = append(changer.reported, change.OldEmail)
@@ -69,7 +71,7 @@ func (changer *ownEmailChanger) change(t *testing.T, email, password, newEmail, 
 	if err != nil {
 		t.Fatalf("konto %s: %v", email, err)
 	}
-	return outcomeOf(changer.service.ChangeOwnEmail(context.Background(), user, password, newEmail, keepSession))
+	return outcomeOf(changer.service.ChangeOwnEmail(context.Background(), user, credentials.CurrentPassword{Password: password}, newEmail, keepSession))
 }
 
 // testOwnEmailChange prüft ein lokales Konto, der Mailserver ist danach aus. mailForm schaltet ihn, waitForMails wartet auf Mails.

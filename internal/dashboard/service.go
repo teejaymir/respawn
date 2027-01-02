@@ -6,7 +6,6 @@ import (
 	"context"
 	"time"
 
-	"respawn/internal/attendance"
 	"respawn/internal/auth"
 	"respawn/internal/eventaccess"
 	"respawn/internal/events"
@@ -92,7 +91,7 @@ func (s *Service) Load(ctx context.Context, viewer *auth.CurrentUser, now time.T
 
 // loadTournamentsCard loads the card for the event; nil when the event has no tournaments at
 // all. The free tokens only appear for people who may take part (same rule as the event page,
-// attendance.IsEligibleForTournament).
+// attendance.Rules).
 func (s *Service) loadTournamentsCard(ctx context.Context, event events.Event, userID int64) (*tournamentsCard, error) {
 	eventTournaments, err := s.tournaments.ListTournaments(ctx, event.ID)
 	if err != nil || len(eventTournaments) == 0 {
@@ -102,11 +101,11 @@ func (s *Service) loadTournamentsCard(ctx context.Context, event events.Event, u
 	if err != nil {
 		return nil, err
 	}
-	card := &tournamentsCard{EventID: event.ID, IsViewerUnpaid: event.ViewerStatus == attendance.StatusRegistered}
+	card := &tournamentsCard{EventID: event.ID, IsViewerUnpaid: isPaymentMissing(event)}
 	for _, ownTournament := range ownTournaments {
 		card.Rows = append(card.Rows, newTournamentRow(ownTournament, s.timeZone))
 	}
-	if attendance.IsEligibleForTournament(event.ViewerStatus, event.CanOrgaJoinTournaments) {
+	if event.Rules().CanPlay(event.ViewerStatus) {
 		spentTokens, maxTokens, err := s.tournaments.TokenBalance(ctx, event.ID, userID)
 		if err != nil {
 			return nil, err

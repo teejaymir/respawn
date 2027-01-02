@@ -1,7 +1,8 @@
 # Keycloak
 
 Respawn kann optional an einen **Keycloak**-Server angebunden werden. Die Nutzer merken davon nichts:
-Sie melden sich weiter mit E-Mail und Passwort an. Ein Keycloak-Konto bekommen nur **Team-Mitglieder**,
+Sie melden sich weiter mit E-Mail und Passwort an, dazu mit einem Code, wenn sie
+in Keycloak einen [eingerichtet haben](#zweiter-faktor-in-keycloak). Ein Keycloak-Konto bekommen nur **Team-Mitglieder**,
 Teilnehmer bleiben in Respawn. Diese Seite zeigt, wie du Keycloak dafür vorbereitest und die Verbindung
 in Respawn einträgst.
 
@@ -16,6 +17,7 @@ in Respawn einträgst.
 - [Verbindung testen](#verbindung-testen)
 - [Nutzerverwaltung](#nutzerverwaltung)
 - [Anmeldung und Konten](#anmeldung-und-konten)
+- [Zweiter Faktor in Keycloak](#zweiter-faktor-in-keycloak)
 - [Nutzer nach Keycloak übertragen](#nutzer-nach-keycloak-übertragen)
 - [Nutzer aus Keycloak übernehmen](#nutzer-aus-keycloak-übernehmen)
 - [Rollen und Konten in Keycloak](#rollen-und-konten-in-keycloak)
@@ -26,7 +28,8 @@ in Respawn einträgst.
 ## Was die Anbindung macht
 
 - **Transparenter Login:** Respawn prüft E-Mail und Passwort im Hintergrund bei Keycloak
-  (Token-Endpunkt, „Direct Access Grant“). Das normale Anmeldeformular bleibt.
+  (Token-Endpunkt, „Direct Access Grant“). Das normale Anmeldeformular bleibt. Das Passwort läuft also durch Respawn: Auch vor
+  Respawn gehört deshalb [HTTPS](https.md), im LAN ebenso ([warum](lan-betrieb.md#http-oder-https)).
 - **Konten verwalten:** Über die Admin-REST-API von Keycloak legt Respawn die Konten der Team-Mitglieder an,
   setzt Passwörter, ändert E-Mail-Adressen und sperrt die Konten ehemaliger Mitglieder. Dafür nutzt es ein
   **Service-Account** des Clients.
@@ -57,7 +60,7 @@ und Konten, die noch auf die Bestätigung ihrer Adresse warten, kommen erst dazu
 bestätigt sind – für ein gesperrtes Konto legt Respawn nie ein neues Keycloak-Konto an.
 
 **Welches Passwort nach dem Verknüpfen gilt:** Hat das Keycloak-Konto noch keins, wandert das lokale beim
-nächsten Login dorthin. Hat es schon eins, gilt das aus Keycloak. Ein neues Passwort setzt sich trotzdem durch,
+nächsten Login dorthin ([Ausnahme](#codes-auf-beiden-seiten): Codes auf beiden Seiten). Hat es schon eins, gilt das aus Keycloak. Ein neues Passwort setzt sich trotzdem durch,
 wenn es zusammen mit der Team-Rolle gespeichert oder über „Passwort vergessen?“ gesetzt wird: Respawn gibt es
 dann zuerst an Keycloak. Dafür muss die Adresse auf beiden Seiten bestätigt sein; ein eingelöster Link zählt als
 Bestätigung in Respawn.
@@ -118,11 +121,11 @@ Verknüpfung steht zusätzlich als Warnung mit der Nutzer-ID im Log – ohne Ste
 
 ### Neues Mitglied mit unbestätigter Adresse
 
-Unter „Mein Konto“ kann jeder eine beliebige Adresse eintragen, und bei einem Konto, das die Orga anlegt, hat sie noch niemand bestätigt.
+Eine Adresse, die jemand für sein Konto einträgt, muss nicht ihm gehören, und bei einem Konto, das die Orga anlegt, hat sie noch niemand bestätigt.
 In Keycloak steht so eine Adresse deshalb ohne **Email verified**, bis sie in Respawn bestätigt ist: Sonst hielten andere Apps die Person für die Besitzerin eines fremden
 Postfachs.
 
-- **Bei Respawn** meldet sich das Mitglied trotzdem an, außer es hat sich mit [Bestätigungspflicht](../orga/e-mail.md#registrierung-mit-bestätigung) registriert und wartet noch darauf. Apps, die eine bestätigte Adresse verlangen, lassen es so lange nicht hinein.
+- **Bei Respawn** meldet sich das Mitglied trotzdem an, außer es hat sich mit [Bestätigungspflicht](../orga/e-mail.md#bestätigte-e-mail-adressen) registriert und wartet noch darauf. Apps, die eine bestätigte Adresse verlangen, lassen es so lange nicht hinein.
 - **Bestätigen** geht mit dem Link aus der Bestätigungsmail, mit „Passwort vergessen?“ oder mit **Als bestätigt markieren** unter Admin → Nutzer. Klicke
   darauf nur, wenn du weißt, dass die Adresse stimmt. Respawn schaltet dann auch **Email verified** in Keycloak ein.
 - **War Keycloak dabei nicht erreichbar,** holt das mit Steuerung der nächste Abgleich nach, ohne sie der nächste Login der Person bei Respawn. Nur wenn das
@@ -154,7 +157,9 @@ WHERE email ~ '[\u212A\u212B\u2126\u0130\u1E9E\u03F4\u01C5\u01C8\u01CB\u01F2\u01
 1. Frag die Person nach ihrer richtigen Adresse und trag sie unter Admin → Nutzer ein, mit normalen Buchstaben getippt. Bei deinem eigenen Konto geht es nur unter
    „Mein Konto“, und dort kann es jede Person auch selbst tun.
 2. Danach steht dort **nicht bestätigt**, denn bestätigt war das andere Postfach. Ist das Konto verknüpft, ist auch **Email verified** in Keycloak aus.
-3. Lass die Person ihre Adresse bestätigen. Damit steht beides wieder.
+   Hat die Person sie selbst geändert und [müssen Adressen bestätigt werden](../orga/e-mail.md#bestätigte-e-mail-adressen), steht dort noch die alte: Die
+   neue ist erst vorgemerkt.
+3. Lass die Person ihre Adresse bestätigen, eine vorgemerkte mit dem Link in der Mail dorthin. Damit steht beides wieder.
 
 Schalte **Email verified** nicht vorher von Hand aus: Solange die alte Adresse in Respawn bestätigt ist, schaltet der nächste Abgleich es wieder ein.
 
@@ -168,8 +173,8 @@ Schalte **Email verified** nicht vorher von Hand aus: Solange die alte Adresse i
   ```
 
   Den Wert in die `.env` eintragen und die App neu starten. Ohne den Schlüssel lässt sich das
-  Client-Secret nicht speichern. **Den Schlüssel nie ändern**, solange verschlüsselte Werte existieren –
-  sonst muss das Client-Secret neu eingetragen werden.
+  Client-Secret nicht speichern. **Den Schlüssel nicht ändern**, solange verschlüsselte Werte existieren –
+  sonst müssen alle Zugangsdaten neu eingetragen werden. Einzige Ausnahme ist der [Schlüssel des Entwicklungssystems](fehlersuche.md#entwicklungsschlüssel).
 
 ## Realm und Client einrichten
 
@@ -194,12 +199,14 @@ In der Keycloak-Verwaltung, im Realm für Respawn:
        eine Team-Rolle, legt Keycloak dafür kein Konto an: Respawn meldet die Adresse als vergeben oder das Konto
        als Problem im Abgleich (ohne Steuerung nur im Log). Schalte dann **Edit username** kurz ein, ändere den
        Benutzernamen des vorigen Besitzers auf dessen neue Adresse und schalte es wieder aus.
-   - **Verify email:** aus. Ändert ein Team-Mitglied seine Adresse oder kommt jemand mit unbestätigter Adresse neu ins Team, gilt sie
+   - **Verify email:** aus. Trägt die Orga einem Team-Mitglied eine andere Adresse ein, ändert es sie selbst, ohne dass
+     [Adressen bestätigt werden müssen](../orga/e-mail.md#bestätigte-e-mail-adressen), oder kommt jemand mit unbestätigter Adresse neu ins Team, gilt sie
      in Keycloak als unbestätigt, bis sie bestätigt ist. Mit „Verify email“ käme es so lange nicht herein, auch nicht bei Respawn. Aus dieser
      Lage helfen der Link aus der Bestätigungsmail (geht ohne Anmeldung), „Passwort vergessen?“ (bestätigt die
      Adresse) und **Als bestätigt markieren** in der Nutzerverwaltung.
    - Keine **Required actions** wie „E-Mail bestätigen“ oder „Passwort aktualisieren“ für Respawn-Nutzer:
-     Ein Konto mit offenen Aktionen kann sich nicht anmelden („Account is not fully set up“).
+     Ein Konto mit offenen Aktionen kann sich nicht anmelden („Account is not fully set up“). Die Person liest dann „Dein Konto braucht noch einen Schritt, der hier nicht geht.
+     Frag bitte die Orga.“ Das gilt auch für [„Configure OTP“](#zweiter-faktor-in-keycloak).
    - Die **Passwort-Richtlinie** des Realms gilt auch für Passwörter, die Respawn setzt. Wird ein Passwort
      abgelehnt, sehen die Nutzer nur „Dieses Passwort wird nicht akzeptiert“ (der Grund steht im Log,
      damit die Nutzer nichts von Keycloak merken).
@@ -228,9 +235,12 @@ neben Respawn (Werte aus `.env`; Hostname und Zugangsdaten anpassen):
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
 ```
 
-Die Realm-Einstellungen (Client mit Direct Access Grants und Service-Account, Rollen von
-`realm-management`) zeigt als funktionierendes Beispiel `compose.dev.yaml` zusammen mit
-`deploy/keycloak/realm-dev.json`.
+Den Realm legst du an wie unter [Realm und Client einrichten](#realm-und-client-einrichten). Wie die Einstellungen fertig aussehen, zeigt
+`deploy/keycloak/realm-dev.json`, der Realm des Entwicklungssystems.
+
+> **Diese Datei nur zum Nachlesen, nie importieren.** Ihr Client-Secret und die Passwörter ihrer zehn Konten stehen im öffentlichen Quellcode. Wer dein
+> Keycloak erreicht, könnte damit Konten anlegen und Passwörter ändern. Außerdem verlangt der Realm kein HTTPS. Hast du sie schon importiert, siehe
+> [Bekannte Zugangsdaten](fehlersuche.md#3-client-secret-von-keycloak).
 
 ## Verbindung in Respawn eintragen
 
@@ -250,12 +260,30 @@ das Löschen der Passwort-Kopien (`local password copies cleared`).
 | Client-ID | Die ID des Clients, z. B. `respawn`. |
 | Client-Secret | Das Secret aus dem Reiter Credentials. Bleibt das Feld leer, behält Respawn das gespeicherte Secret – außer Issuer-URL, interne URL oder Client-ID ändern sich: Dann verwirft Respawn das gespeicherte Secret, und es muss neu eingegeben werden. |
 | Unbekannte Keycloak-Nutzer dürfen sich anmelden | Wer in Keycloak existiert, aber in Respawn noch kein Konto hat, bekommt beim ersten Login eins (siehe [Anmeldung und Konten](#anmeldung-und-konten)). |
-| Passwörter beim Anmelden lokal speichern | Respawn behält eine bcrypt-Kopie des Passworts, damit der Ausstieg aus Keycloak später möglich bleibt. |
+| Passwörter beim Anmelden lokal speichern | Respawn behält eine bcrypt-Kopie des Passworts, damit der Ausstieg aus Keycloak später möglich bleibt. Was sie sonst noch bewirkt, steht [unten](#was-eine-lokale-kopie-bewirkt). |
 
 **Interne URL und Hostname:** Keycloak nennt in seinen Antworten die Adressen, die es für öffentlich hält
 (`KC_HOSTNAME`). Respawn ersetzt beim Zugriff über die interne URL diese öffentliche Adresse durch die
 interne. Damit Keycloak auch über die interne Adresse die richtigen Endpunkte meldet, setze
 `KC_HOSTNAME` auf die öffentliche Adresse und `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true`.
+
+### Was eine lokale Kopie bewirkt
+
+Ist Keycloak nicht erreichbar, meldet Respawn verknüpfte Konten mit ihrer Kopie an. Das gilt auch dann, wenn sie nicht mehr aktuell ist:
+
+- **Passwort direkt in Keycloak geändert:** Die Kopie enthält weiter das alte, bis sich die Person das nächste Mal mit dem neuen bei Respawn anmeldet. Fällt
+  Keycloak vorher aus, kommt man so lange mit dem alten hinein. Außerdem bleibt angemeldet, wer es in Respawn schon ist. Ändere ein Passwort nach einem Leck
+  deshalb in Respawn: Die Person nimmt „Passwort vergessen?“, oder die Orga setzt unter Admin → Nutzer ein neues. Dann gilt es sofort auf beiden Seiten, und
+  Respawn meldet das Konto überall ab. „Mein Konto“ genügt dafür nicht ganz, dort bleibt die Sitzung bestehen, mit der man es ändert. Ist Keycloak gerade
+  ausgefallen, geht beides nicht: Sperre das Konto dann unter Admin → Nutzer, bis Keycloak wieder da ist.
+- **Konto nur in Keycloak gesperrt:** Während eines Ausfalls kommt die Person mit der Kopie hinein, und mit Steuerung schaltet der nächste Abgleich das Konto in
+  Keycloak wieder ein. Sperre es deshalb unter Admin → Nutzer, das gilt auch während eines Ausfalls. Ohne Steuerung sperre es in Keycloak zusätzlich, sonst
+  bleiben andere Apps offen.
+
+Ist ein Passwort in Keycloak länger als 72 Bytes, kann Respawn keine Kopie davon behalten. Die des vorigen verschwindet dann beim Anmelden.
+
+Schaltest du den Haken aus, verschwindet die Kopie eines Kontos bei seiner nächsten Anmeldung. „Lokale Passwort-Kopien löschen“ entfernt sie auf einmal, außer bei
+Konten, die in Keycloak noch kein Passwort haben ([Keycloak wieder loswerden](#keycloak-wieder-loswerden)).
 
 ## Verbindung testen
 
@@ -283,7 +311,7 @@ deaktiviert, nicht gelöscht. Einzelheiten stehen unter [Nutzer und Rollen](../o
 
 ## Anmeldung und Konten
 
-Das Anmeldeformular, die Registrierung und „Mein Konto“ bleiben für die Nutzer unverändert. Im Hintergrund
+Registrierung und Anmeldung sehen mit und ohne Keycloak gleich aus. Unter „Mein Konto“ haben nur verknüpfte Konten ein Feld für den Code. Im Hintergrund
 gilt:
 
 - **Der erste Admin bleibt immer lokal.** Das Konto aus der Ersteinrichtung wird nie mit Keycloak
@@ -293,7 +321,7 @@ gilt:
   lokale Passwort. Ihr Passwort verlässt Respawn nie. Ohne lokales Passwort hilft „Passwort vergessen?“
   oder die Orga.
 - **Verknüpfte Konten prüft Keycloak.** Ein Konto, das mit einem Keycloak-Nutzer verknüpft ist, meldet sich
-  mit dem Passwort aus Keycloak an. Hat das Keycloak-Konto noch keins, gilt das lokale und wandert dabei
+  mit dem Passwort aus Keycloak an, dazu mit dem [Code](#zweiter-faktor-in-keycloak), wenn dort einer eingerichtet ist. Hat das Keycloak-Konto noch keins, gilt das lokale und wandert dabei
   nach Keycloak. Ändert jemand seine E-Mail-Adresse direkt in Keycloak, folgt Respawn beim ersten Login
   mit der neuen Adresse, statt ein zweites Konto anzulegen (das Konto wird an der Keycloak-Nutzer-ID erkannt).
   Ist die neue Adresse in Keycloak nicht bestätigt, gilt sie auch in Respawn als unbestätigt. Die alte Adresse
@@ -321,9 +349,13 @@ gilt:
   danach verknüpft in Respawn. Ihre Adresse gilt dann auf beiden Seiten als unbestätigt. Heißt es dabei „wird bereits verwendet“, obwohl in Respawn niemand die Adresse hat, siehe
   [Die Adresse gibt es nur in Keycloak](#die-adresse-gibt-es-nur-in-keycloak).
 - **Passwort und E-Mail ändern** („Mein Konto“) wirkt bei verknüpften Konten in Keycloak und in Respawn
-  gleichzeitig, sonst nur in Respawn. Eine geänderte Adresse gilt in beiden als **unbestätigt**, bis sie
-  bestätigt ist. Andere Apps, die eine bestätigte Adresse verlangen, lassen das Mitglied so lange nicht
-  hinein: Sonst könnte sich jemand eine fremde Adresse eintragen und dort als deren Besitzer gelten.
+  gleichzeitig, sonst nur in Respawn. Bei der Adresse hängt es an [Admin → E-Mail](../orga/e-mail.md#bestätigte-e-mail-adressen):
+  - **Müssen Adressen bestätigt werden,** ist die neue zuerst nur vorgemerkt. In Keycloak ändert sich nichts, bis die Person den Link in der Mail
+    bestätigt. Danach steht sie dort gleich als bestätigt. War Keycloak nur für diesen letzten Schritt nicht erreichbar, holt es der nächste Login
+    bei Respawn nach, mit Steuerung auch der nächste Abgleich. Ein Passwort, das jemand direkt in Keycloak ändert, beendet eine vorgemerkte Adresse
+    nicht, eines aus Respawn schon.
+  - **Sonst** gilt die neue sofort, aber in beiden als **unbestätigt**, bis sie bestätigt ist. Andere Apps, die eine bestätigte Adresse verlangen,
+    lassen das Mitglied so lange nicht hinein: Sonst könnte sich jemand eine fremde Adresse eintragen und dort als deren Besitzer gelten.
 - **„Passwort vergessen?“** setzt bei verknüpften Konten das Passwort in Keycloak, bei lokalen in Respawn. Bei einem
   Team-Mitglied, das noch nicht verknüpft ist, setzt es beides, wenn es in Keycloak schon ein Konto mit seiner
   bestätigten Adresse und einem Passwort gibt: Sonst gälte nach dem Verknüpfen das alte.
@@ -335,7 +367,7 @@ gilt:
   das noch nicht verknüpft ist, lehnt Respawn ab (Admin → Nutzer mit bestätigter Adresse, „Passwort vergessen?“),
   weil es Keycloak sonst nie erreicht. Der Passwort-Link ist dann verbraucht. Verknüpfte Konten mit lokaler Kopie
   des Passworts kommen weiter herein, die übrigen sehen „Die Anmeldung ist gerade nicht möglich“.
-  Adressen ohne Respawn-Konto, auch reine Keycloak-Nutzer, sehen „E-Mail-Adresse oder Passwort ist falsch“. Fällt nur
+  Adressen ohne Respawn-Konto, auch reine Keycloak-Nutzer, sehen „E-Mail-Adresse oder Passwort ist falsch, oder es fehlt der Code aus der gemeinsamen Anmeldung.“ Fällt nur
   die Admin-Schnittstelle aus oder fehlen dem Dienstkonto Rechte, zählen falsche Passwörter weiter als Fehlversuche.
 - **Ausstieg aus Keycloak:** Verknüpfte Konten brauchen vorher eine lokale Kopie; die Schritte stehen unter
   [Keycloak wieder loswerden](#keycloak-wieder-loswerden).
@@ -355,6 +387,167 @@ Dann hat sie ein Nutzer in Keycloak. Such sie dort unter „Users“, öffne den
 
 Bei einer Registrierung, deren Standardrolle zum Team gehört, sieht die Person dieselbe Meldung und wendet sich an dich.
 
+**Dieselbe Meldung kommt, wenn ein verknüpftes Konto diese Adresse bekommen soll,** unter „Mein Konto“ oder von der Orga unter Admin → Nutzer. Such den Nutzer
+auch dann in Keycloak. Ist die Adresse nur noch sein Benutzername, gilt der letzte Punkt oben. [Müssen Adressen bestätigt
+werden](../orga/e-mail.md#bestätigte-e-mail-adressen), zeigt sich dieser Fall erst beim Klick auf den Link („gehört inzwischen zu einem anderen Konto“). Der Link
+ist dann verbraucht: Berichtige zuerst den Benutzernamen, danach trägt die Person die Adresse noch einmal ein. Gehört er derselben Person und braucht sie ihn nirgends mehr, lösche ihn dort und trag die Adresse noch einmal ein. Braucht sie ihn noch
+oder gehört er jemand anderem, bleibt es bei der bisherigen Adresse.
+
+## Zweiter Faktor in Keycloak
+
+Wer in Keycloak einen Code aus einer Authenticator-App eingerichtet hat und dessen Konto verknüpft ist, tippt ihn bei Respawn mit ein: bei der Anmeldung unter
+**Code aus der gemeinsamen Anmeldung**, unter „Mein Konto“ im Feld unter dem aktuellen Passwort. Respawn gibt ihn zusammen mit dem Passwort an Keycloak weiter und speichert ihn
+nicht. Mit den [Codes, die Respawn selbst prüft](../teilnehmer/konto.md#zwei-faktor-anmeldung), hat das nichts zu tun.
+
+**Bei der Anmeldung braucht es dafür jedes Mal zwei Anläufe.** Das Feld erscheint erst nach einer gescheiterten Anmeldung, dann für alle, denn Keycloak sagt nicht, ob nur der Code fehlte. Der erste Anlauf ohne Code zählt als Fehlversuch: in Keycloak für das
+Konto, in Respawn für E-Mail-Adresse und Netz, auf [bekannten Geräten](../orga/sicherheit.md#bekannte-geräte) nur für das Konto. Die Anmeldung mit Code löscht ihn bei Adresse und Konto wieder, für das Netz (50 in 10 Minuten) bleibt er stehen.
+
+**Bis Version `0.7.1` geht das nicht:** Respawn gibt den Code nicht weiter, und das Feld fehlt. Wer in Keycloak einen Code hat, liest dort „E-Mail-Adresse oder Passwort ist falsch.“ und kommt nicht hinein. Abhilfe ist ein
+[Update](backup-und-updates.md#update-auf-eine-neue-version).
+
+- **Es braucht nur einen von beiden.** Wer in Keycloak schon einen Code hat, kann in Respawn keinen zweiten einrichten. Respawn meldet dann „Das Passwort ist falsch, oder dein Konto hat schon einen Code in der
+  gemeinsamen Anmeldung“. Soll stattdessen der von Respawn gelten, lösche in Keycloak beim Nutzer unter **Credentials** den Eintrag vom Typ OTP. Danach schützt das Konto in den
+  anderen Apps nur noch das Passwort.
+- **Beide zugleich** können jemanden aussperren, siehe [Codes auf beiden Seiten](#codes-auf-beiden-seiten).
+- **Zum Einrichten in Respawn muss Keycloak antworten,** denn nur mit seinem Ja steht fest, dass dort kein Code eingerichtet ist. Das Entfernen geht bei einem Ausfall mit der lokalen Kopie, falls es eine gibt.
+
+**Was Keycloak antwortet** (nachgemessen mit 26.8.1):
+
+| Konto in Keycloak | nur Passwort | mit richtigem Code | mit falschem Code |
+|---|---|---|---|
+| kein Code eingerichtet | kommt herein | kommt herein, der Code zählt nicht | kommt herein |
+| Code eingerichtet, Ablauf wie ausgeliefert | abgelehnt | kommt herein | abgelehnt |
+| Code eingerichtet, Ablauf `direct grant` fragt nicht danach | kommt herein | kommt herein | kommt herein |
+| offene Aktion „Configure OTP“ | „Dein Konto braucht noch einen Schritt, der hier nicht geht“ | ebenso | ebenso |
+
+Mit falschem Passwort lehnt Keycloak immer ab, ebenso ein deaktiviertes Konto. Die Tabelle gilt für Personen ohne Code **in Respawn**. Mit einem kommt die Person nach dem Ja von Keycloak erst mit ihm hinein
+([Codes auf beiden Seiten](#codes-auf-beiden-seiten)). Auch den Hinweis zur offenen Aktion „Configure OTP“ liest sie erst, wenn sie ihn auf der Seite „Code eingeben“ getippt hat.
+
+- **Ob das Passwort falsch war oder nur der Code fehlte,** sagt Keycloak nicht. Bei der Anmeldung heißt es deshalb für alle „E-Mail-Adresse oder Passwort ist
+  falsch, oder es fehlt der Code aus der gemeinsamen Anmeldung.“
+- **Ein Code gilt genau einmal.** Wer sich gerade damit angemeldet hat und gleich danach das Passwort ändern will, wartet auf den nächsten.
+- **Ein fehlender oder falscher Code zählt in Keycloak als Fehlversuch.** Ist dort der Schutz vor dem Durchprobieren von Passwörtern an, sperren zwei Fehlversuche
+  innerhalb einer Sekunde das Konto dort für eine Minute, auch für andere Apps. Respawn fragt mit demselben Code deshalb höchstens einmal.
+- **Nur Codes aus einer App** gehen hier, sechs oder acht Ziffern. Passkeys und Ersatzcodes (*Recovery codes*) von Keycloak fragt die Anmeldung mit Passwort nicht ab. Wer
+  sein Gerät verloren hat, braucht dich: Lösche in Keycloak beim Nutzer unter **Credentials** den Eintrag vom Typ OTP, danach genügt wieder
+  das Passwort, auch in den anderen Apps. Prüfe vorher, dass wirklich diese Person fragt.
+- **„Configure OTP“ nicht als Standard-Aktion setzen** (Authentication → Required actions, „Set as default action“). Sonst bekommt jedes neue Konto die Aktion und kommt bei
+  Respawn nicht hinein, bis die Person den Code einmal im Browser bei Keycloak eingerichtet hat. Dasselbe gilt, wenn du die Aktion bei einem einzelnen Nutzer einträgst.
+- **Ein Team-Mitglied, das noch nicht verknüpft ist** und in Keycloak schon einen Code hat, kommt mit seinem lokalen Passwort ohne Code herein und bleibt unverknüpft. Im Log steht dann
+  `keycloak: the account needs a one-time code and none was typed, not linking`. Weil nichts scheitert, sieht es das Feld für den Code nie. [So verknüpfst du es](#ein-team-mitglied-mit-code-verknüpfen).
+- **Wer nur in Keycloak existiert,** braucht den Code bei der ersten Anmeldung bei Respawn („Unbekannte Keycloak-Nutzer dürfen sich anmelden“). Gehört keine Standardrolle zum Team, hat er
+  danach ein unverknüpftes Respawn-Konto mit eigenem Passwort und meldet sich **ohne Code** an. Das ist so gewollt: Unverknüpfte Konten sind unabhängig von Keycloak. Soll der Code weiter gelten, gib dem
+  Konto eine Team-Rolle; verknüpft wird es dann wie im Punkt davor.
+- **Mit einer [lokalen Kopie](#was-eine-lokale-kopie-bewirkt)** kommt während eines Ausfalls von Keycloak herein, wer das Passwort kennt, auch ohne den Code aus Keycloak: Prüfen kann ihn dann niemand. Einen in Respawn
+  eingerichteten Code verlangt Respawn auch dann.
+
+### Ein Team-Mitglied mit Code verknüpfen
+
+Unter **Admin → Nutzer** steht beim Zugang noch **Lokal**, in Keycloak hat die Person aber schon einen Code. Mit [Konten-Steuerung](#rollen-und-konten-in-keycloak) verknüpft der Abgleich solche Konten meist von selbst. Sonst machst du es.
+
+**Ohne Team-Rolle und beim ersten Administrator geht es nicht.** Diese Konten melden sich immer mit dem Passwort aus Respawn an. Sie richten ihren Code unter „Mein Konto“ ein, der in Keycloak stört dabei nicht.
+
+1. **Ist es dieselbe Person?** Nach dem Verknüpfen gelten Passwort und Code aus Keycloak für das Team-Konto. Prüfe deshalb, dass die E-Mail-Adresse und das Konto in Keycloak wirklich ihr gehören.
+2. **Ist es dieselbe Adresse?** Steht sie in Keycloak unter einer anderen, legt Respawn dort ein zweites Konto an. Gleiche sie vorher an.
+3. **Hat sie in Respawn schon einen eigenen Code?** Das zeigt die Karte **Zwei-Faktor-Anmeldung** unter Admin → Nutzer, bei dir selbst die unter „Mein Konto“. Dann muss zuerst [einer der beiden weg](#codes-auf-beiden-seiten), sonst kommt sie danach vielleicht nicht mehr
+   hinein.
+4. **Sag ihr Bescheid,** dass ab gleich ihr Passwort aus Keycloak gilt und sie dazu den Code von dort braucht.
+5. Ist in Keycloak **Email verified** aus, schalte es ein. Ist die Adresse in Respawn nicht bestätigt, klicke auf **Als bestätigt markieren**.
+6. Speichere das Konto unter **Admin → Nutzer**, ohne etwas zu ändern. Statt **Lokal** steht dann **Keycloak + Kopie** oder **Keycloak** da. Bleibt es bei **Lokal**, ist das Konto gesperrt oder hat keine Team-Rolle, oder das Log nennt den Grund.
+
+### Codes auf beiden Seiten
+
+Prüft Keycloak das Passwort, gilt für einen Code, der in Respawn eingerichtet ist:
+
+| Code in Respawn | Code in Keycloak | So kommt die Person hinein |
+|---|---|---|
+| nein | nein | mit dem Passwort |
+| nein | ja | mit dem Code aus Keycloak |
+| ja | nein | mit dem Code aus Respawn oder einem Ersatzcode, auf der Seite „Code eingeben“ |
+| ja | ja, und Keycloak [nennt den geprüften Code](#respawn-sagen-dass-der-code-geprüft-wurde) | mit dem Code aus Keycloak. Der von Respawn wird nicht verlangt und bleibt unbenutzt |
+| ja | ja, aber Keycloak nennt ihn nicht | **gar nicht:** Nach dem Code aus Keycloak kommt die Seite „Code eingeben“, gleich mit „Dieser Code stimmt nicht“. Was die Person dort eintippt, geht wieder auch an Keycloak, und das nimmt nur seinen eigenen Code an. Also geht es zurück auf die erste Seite. Jeder Versuch mit dem Code aus Keycloak zählt in Respawn als falscher Code |
+
+Nennt Keycloak den Code, fragt Respawn dort noch nach, ob das Konto wirklich einen eingerichtet hat. Bekommt es darauf keine Antwort, gilt der Code nicht als geprüft: Wer in Respawn keinen hat, kommt trotzdem hinein, mit Codes auf beiden
+Seiten gilt so lange die letzte Zeile. Im Log steht dann `keycloak: checking for a one-time code failed, the login does not count as proven`.
+
+**Liegt in Keycloak ein Code, aber kein Passwort,** prüft Respawn das Passwort selbst. Die Person kommt mit dem Code aus Respawn hinein, und ihr Passwort bleibt hier, statt nach Keycloak zu wandern: Sonst verlangten ab dann beide Seiten ihren
+Code. In den anderen Apps kann sie sich so noch nicht mit einem Passwort anmelden. Bei jeder Anmeldung steht im Log
+`keycloak: the account has a one-time code there and another one here, keeping the password here`. **Ein neues Passwort ändert das:** Über „Passwort vergessen?“, „Mein Konto“ oder die Nutzerverwaltung kommt es nach Keycloak, und danach gelten die
+beiden letzten Zeilen der Tabelle. Entferne deshalb vorher einen der beiden Codes (Abhilfe unten). Mit der nächsten Anmeldung wandert dann auch das Passwort.
+
+Wie es zu zwei Codes kommt:
+
+- Die Person richtet in Respawn einen ein und später noch einen in Keycloak, zum Beispiel weil eine andere App ihn verlangt.
+- Sie hat in Respawn einen, ist noch nicht verknüpft, und ihr Keycloak-Konto hat auch einen. Eine Anmeldung verknüpft die beiden dann nicht. Im Log steht
+  `keycloak: the account has a one-time code there and another one here, not linking`. Andere Wege verknüpfen sie trotzdem: der [Abgleich der Konten](#rollen-und-konten-in-keycloak) (auch gleich nach dem Speichern in der Nutzerverwaltung), das
+  [Übertragen nach Keycloak](#nutzer-nach-keycloak-übertragen) und selten „Passwort vergessen?“: Der Link ging an jemanden, der nur ein Keycloak-Konto hatte, und beim Einlösen gibt es hier ein Team-Konto mit dieser Adresse, aber ohne
+  Passwort. Keiner dieser Wege meldet jemanden an, deshalb fragt auch keiner nach dem Code.
+
+**Abhilfe:** Einer der beiden muss weg. Prüf vorher, dass wirklich diese Person fragt, denn danach schützt nur noch der andere.
+
+1. **Der in Keycloak soll bleiben** (er gilt auch für die anderen Apps): Entferne den von Respawn unter **Admin → Nutzer** ([Schritte](../orga/nutzer-und-rollen.md#jemand-hat-handy-und-ersatzcodes-verloren)). Kommt die Person noch hinein,
+   macht sie es selbst unter „Mein Konto“, mit beiden Codes. Danach meldet sie sich mit dem Code aus Keycloak an.
+2. **Der in Respawn soll bleiben:** Lösche in Keycloak beim Nutzer unter **Credentials** den Eintrag vom Typ OTP. Danach meldet sie sich mit dem Code aus Respawn an, und die anderen Apps schützt nur noch das Passwort.
+
+### Respawn sagen, dass der Code geprüft wurde
+
+Aus der Antwort von Keycloak geht von Haus aus nicht hervor, ob ein Code nur eingetippt oder wirklich geprüft wurde. Mit diesen drei Schritten steht es darin (Claim `amr`), und Respawn merkt es sich an der Sitzung.
+**Wer nur in Keycloak einen Code hat, meldet sich auch ohne sie genauso an.** Eine Folge hat es für Personen mit [Codes auf beiden Seiten](#codes-auf-beiden-seiten): Ohne diese Schritte kommen sie nicht hinein.
+
+1. **Clients → `respawn` → Reiter „Client scopes“ → `respawn-dedicated`.** Ohne Mapper heißt der Knopf „Configure a new mapper“, sonst „Add mapper → By configuration“.
+   Wähle „Authentication Method Reference (AMR)“, Name `amr`, „Add to ID token“ bleibt an, **Save**.
+2. **Authentication → `direct grant`.** Zeile „Password“, Zahnrad: Alias `respawn-pwd`, „Authenticator Reference“ `pwd`, „Authenticator Reference Max Age“ leer, **Save**.
+3. Dort Zeile „OTP“ (unter „Direct Grant - Conditional OTP“): Alias `respawn-otp`, „Authenticator Reference“ `otp`, **Save**.
+
+Heißt dein Client anders, gilt sein Name statt `respawn`. Hat er unter „Advanced → Authentication flow overrides“ einen eigenen Ablauf bei „Direct Grant Flow“, gelten Schritt 2 und 3 für diesen.
+
+**Nachsehen, ob es wirkt:** Dafür braucht es drei Anmeldungen bei Respawn. **Das Feld für den Code steht erst nach einer Ablehnung da.** Melde dich deshalb vor der ersten und der zweiten zuerst absichtlich mit einem falschen Passwort an, warte ein paar Sekunden und
+schick dann Passwort und Code zusammen ab. Vor der dritten steht es noch von der Gegenprobe da. Ohne diesen Schritt kommst du vielleicht allein mit dem Passwort hinein, und die Probe hat nichts gezeigt. Frage nach jeder die Datenbank, die neueste Sitzung steht oben (mit Docker `docker compose` statt
+`podman compose`; Benutzer und Datenbank anpassen, falls du sie in `.env` geändert hast):
+
+```sh
+podman compose exec db psql -U respawn -d respawn -c "SELECT users.nickname, sessions.second_factor, sessions.created_at FROM sessions JOIN users ON users.id = sessions.user_id ORDER BY sessions.created_at DESC LIMIT 5"
+```
+
+1. **Ein verknüpftes Konto mit Code in Keycloak** meldet sich mit diesem Code an. Bei `second_factor` muss `keycloak` stehen. Steht dort `app_code` oder `recovery_code`, hat das Konto auch in Respawn einen Code, nimm ein anderes. Ist das Feld leer,
+   trifft eins davon zu:
+   - Der Mapper oder ein Wert aus den drei Schritten fehlt, oder die Werte stehen im falschen Ablauf (eigener „Direct Grant Flow“ am Client).
+   - Respawn konnte nicht nachsehen, ob dort ein Code eingerichtet ist. Im Log steht `keycloak: checking for a one-time code failed, the login does not count as proven`. Steht in derselben Zeile `service account lacks permissions`, fehlt dem
+     Service-Account eine Rolle ([Realm und Client einrichten](#realm-und-client-einrichten), Schritt 4), sonst hat Keycloak gerade nicht geantwortet.
+   - Das Konto hat in Keycloak keinen Code. Steht dazu `keycloak names a one-time code for an account without one, check the reference values of the login flow` im Log, steht `otp` an der Zeile „Password“ statt an „OTP“: Berichtige Schritt 2 und 3.
+   - Das Konto ist in Respawn nicht verknüpft.
+   - Keycloak war gerade ausgefallen, und die lokale Kopie des Passworts galt.
+   - Der Ablauf `direct grant` fragt nicht nach dem Code, nur der im Browser.
+2. **Gegenprobe: Dasselbe Konto** meldet sich ab und mit dem richtigen Passwort und sechs **falschen** Ziffern an. Es muss abgelehnt werden. Kommt es hinein, fragt der Ablauf `direct grant` nicht nach dem Code, und der Code in Keycloak schützt
+   Respawn nicht. Sieh in der Datenbank nach, was bei dieser Anmeldung steht:
+   - **leer:** Respawn weiß, dass nichts geprüft wurde. Ein in Respawn eingerichteter Code wird weiter verlangt.
+   - **`keycloak`:** Zusätzlich steht `otp` an der falschen Zeile. Dann ersetzen bei Konten mit Code in Keycloak sechs beliebige Ziffern auch den Code aus Respawn. Lösche den Mapper aus Schritt 1 sofort, bis der Ablauf stimmt.
+
+   Abhilfe in beiden Fällen: Unter **Authentication → `direct grant`** muss „Direct Grant - Conditional OTP“ auf „Conditional“ stehen und die Zeile „OTP“ darin auf „Required“. Wiederhole danach alle Anmeldungen.
+
+3. **Zum Schluss** meldet es sich noch einmal mit demselben Passwort und dem nächsten **richtigen** Code an. Klappt das, lag die Ablehnung in der Gegenprobe wirklich am Code. Klappt es nicht, war vielleicht das Passwort falsch, und die Gegenprobe
+   hat nichts gezeigt.
+
+**Was die Proben nicht zeigen:** Die erste gelingt auch mit `otp` an der falschen Zeile. Solange die Gegenprobe abgelehnt wird, schadet das nicht: Ohne den richtigen Code lässt Keycloak niemanden mit Code hinein, und bei Konten ohne Code zählt
+Respawn die Angabe nicht. Jede absichtlich falsche Anmeldung und die Gegenprobe zählen in Keycloak als Fehlversuch. Eine Runde genügt.
+
+### Zweiten Faktor für Admin und Verwaltung verlangen
+
+Administratoren können für beide Bereiche [einen zweiten Faktor verlangen](../orga/zwei-faktor-pflicht.md). Ein Code aus Keycloak zählt dafür nur, wenn die Sitzung `keycloak` trägt, also wenn die erste Probe oben gelingt. Die Reihenfolge:
+
+1. **Zuerst die drei Schritte und alle drei Anmeldungen** von oben. Ohne sie kommt niemand, der nur in Keycloak einen Code hat, in den Bereich, und Respawn lässt ihn auch keinen eigenen einrichten.
+2. **Wer einen Code in Keycloak hat, meldet sich einmal ab und mit ihm wieder an.** Unter **Admin → Zwei-Faktor-Anmeldung** sinkt danach die Zahl der unsicheren Konten ([was die Zahlen sagen](../orga/zwei-faktor-pflicht.md#was-die-zahlen-sagen)).
+3. **Erst dann einschalten.**
+
+Danach gilt:
+
+- **Mapper, Ablauf und Referenzwerte nicht mehr ändern,** ohne die Proben zu wiederholen, auch nicht beim Umzug auf einen anderen Realm oder Client. Fehlen sie, kommen die Betroffenen ab ihrer nächsten Anmeldung nicht mehr in die Bereiche
+  ([Abhilfe](fehlersuche.md#alle-sind-aus-admin-und-verwaltung-ausgesperrt)).
+- **Während eines Ausfalls von Keycloak** zählt eine Anmeldung mit der lokalen Kopie nicht als zweiter Faktor. Wer hinein muss, wenn Keycloak fehlt, etwa auf einer LAN ohne Internet, hat besser einen Code in Respawn und keinen in Keycloak.
+- **Verlangt Keycloak den Code nur im Browser,** nicht im Ablauf `direct grant`, zählt er hier nicht.
+- **Löschst du bei jemandem den Code,** erfährt Respawn es nicht: Eine laufende Anmeldung bleibt bis zu ihrem Ende gültig, höchstens 30 Tage. Muss es sofort sein, melde das Konto unter **Admin → Nutzer** überall ab.
+- **Ist die Anbindung ausgeschaltet,** zählen nur Codes aus Respawn.
+
 ## Nutzer nach Keycloak übertragen
 
 Unter Admin → Keycloak erscheint bei nutzbarer Anbindung die Karte „Nutzer übertragen“ (nur für
@@ -370,7 +563,7 @@ ohne Steuerung bleibt sein Zustand und muss bei Bedarf in Keycloak geändert wer
 - Gibt es eins mit bestätigter E-Mail-Adresse, wird es nur verknüpft.
 - Ist die Adresse in Keycloak **nicht bestätigt**, wird das Konto übersprungen (die Adresse könnte
   jemand anderem gehören). Ebenso, wenn es in Keycloak schon ein Konto gibt, die Adresse **in Respawn**
-  aber nicht bestätigt ist – eine lokale Adresse lässt sich unter „Mein Konto“ ohne Nachweis ändern, und
+  aber nicht bestätigt ist – sie kann jemand anderem gehören (eingetragen von der Orga, bei der Registrierung oder unter „Mein Konto“), und
   beim nächsten Login bekäme das fremde Keycloak-Konto sonst das lokale Passwort. Steht im Bericht „in Respawn nicht bestätigt“, lass die Adresse
   bestätigen oder klicke unter Admin → Nutzer auf „Als bestätigt markieren“. Steht dort „in Keycloak nicht bestätigt“, geh die Schritte unter „Rückkehr ins Team mit unbestätigter Adresse“
   ([Wer ein Keycloak-Konto bekommt](#wer-ein-keycloak-konto-bekommt)).
@@ -379,7 +572,7 @@ ohne Steuerung bleibt sein Zustand und muss bei Bedarf in Keycloak geändert wer
 
 Übersprungene und fehlgeschlagene Konten stehen mit Grund im Bericht (höchstens 50 je Liste); Fehler stehen zusätzlich als Warnung im Log.
 
-Das lokale Passwort bleibt zunächst liegen und wandert beim **nächsten Login** des Mitglieds nach Keycloak. Hat das
+Das lokale Passwort bleibt zunächst liegen und wandert beim **nächsten Login** des Mitglieds nach Keycloak (außer bei [Codes auf beiden Seiten](#codes-auf-beiden-seiten)). Hat das
 Konto dort schon ein Passwort, gilt ab dem Verknüpfen dieses.
 Die Aktion lässt sich gefahrlos wiederholen. Nötig ist das, wenn im Bericht „E-Mail-Adresse wurde gerade geändert“ steht.
 
@@ -513,8 +706,9 @@ Wo ein solcher Name auffällt und was dann gilt:
   für die Registrierung, wenn eine Standardrolle zum Team gehört; dort nennt die Meldung Keycloak nicht.
 - **E-Mail-Adresse ändern:** Keycloak prüft bei jeder Änderung das ganze Konto. Steht dort schon ein ungültiger Name, etwa aus der Zeit vor Keycloak 24, lehnt es auch
   eine neue Adresse ab. Gespeichert wird dann nichts, auch nicht in Respawn. Unter Admin → Nutzer steht „Keycloak nimmt diese Angaben nicht an“, unter „Mein Konto“ „Diese
-  Änderung wird nicht angenommen. Bitte wende dich an die Orga.“ Berichtige den Namen in Keycloak (Users → Nutzer öffnen) und ändere die Adresse dann noch
-  einmal. Mit [Steuerung](#rollen-und-konten-in-keycloak) genügt es, vorher in Respawn einen gültigen Namen zu speichern.
+  Änderung wird nicht angenommen. Bitte wende dich an die Orga.“ [Müssen Adressen bestätigt werden](../orga/e-mail.md#bestätigte-e-mail-adressen), erscheint es
+  erst nach dem Klick auf den Link: „Diese E-Mail-Adresse wird nicht angenommen.“ Der Link ist dann verbraucht. Berichtige den Namen in Keycloak (Users → Nutzer öffnen) und ändere die Adresse dann noch
+  einmal, unter „Mein Konto“ mit einem neuen Link. Mit [Steuerung](#rollen-und-konten-in-keycloak) genügt es, vorher in Respawn einen gültigen Namen zu speichern.
 - **E-Mail-Adresse bestätigen:** In Respawn ist die Adresse danach bestätigt, in Keycloak nicht, und ein dort noch gesperrtes Konto bleibt gesperrt. Nach **Als bestätigt markieren** steht
   dann ebenfalls „Keycloak war nicht erreichbar“. Ob es am Namen liegt, sagt die Log-Zeile `keycloak: enabling the account after the confirmation failed`: Steht dort
   `error-person-name-invalid-character`, warte nicht auf den Abgleich. Berichtige den Namen in Keycloak und schalte dort „Email verified“ ein, oben rechts auch „Enabled“, außer das
@@ -537,6 +731,11 @@ weiter in andere Apps. Das gilt auch ohne Steuerung, solange die Anbindung aktiv
 - ein Proxy vor Keycloak mit „404“ antwortet, obwohl das Konto dort noch da ist,
 - Keycloak das Sperren ablehnt, weil es einen anderen gespeicherten Wert des Kontos heute nicht mehr annimmt (ein ungültiger Name hält es nicht auf). Das Log nennt ihn in der Zeile
   `keycloak sync: disabling the account before deleting it failed` hinter `field`; berichtige ihn in Keycloak und lösche noch einmal.
+
+Auch die E-Mail-Adresse eines verknüpften Kontos ändert sich dann nicht. [Müssen Adressen bestätigt werden](../orga/e-mail.md#bestätigte-e-mail-adressen), lässt
+sich eine neue nicht einmal vormerken. Fällt Keycloak erst beim Klick auf den Link aus, gilt er weiter, und die Person öffnet ihn später noch einmal. Kam in
+diesem Moment nur die Antwort nicht an, hat Keycloak die neue Adresse schon: Meldet sich die Person mit ihr an, übernimmt Respawn sie als unbestätigt, und der
+Link bestätigt sie danach. Mit Steuerung geht das nur bis zum nächsten Abgleich, der dort wieder die bisherige einträgt. Der Link gilt auch dann weiter.
 
 Scheitert das Löschen erst, wenn das Konto in Keycloak schon gesperrt ist, versucht Respawn einmal, es dort wieder zu
 entsperren. Dasselbe tut es, wenn Respawn selbst das Löschen ablehnt (zum Beispiel beim letzten Administrator). War das Konto in Keycloak schon
@@ -671,6 +870,8 @@ Betroffen sind nur verknüpfte Konten, also Team-Mitglieder; alle anderen sind s
    die Orga legt ihn an.
 4. Unter Admin → Nutzer den Filter „Zugang: Ohne Passwort“ prüfen und dort fehlende Passwörter setzen.
 5. Die Anbindung abschalten.
+6. **Wer seinen Code in Keycloak hatte,** richtet jetzt einen in Respawn ein ([Schritte](../teilnehmer/konto.md#einrichten)). Vorher geht es nicht. Bis dahin schützt nur das Passwort das Konto.
+   [Verlangt ein Bereich einen zweiten Faktor](../orga/zwei-faktor-pflicht.md), kommt die Person ab der nächsten Anmeldung erst danach wieder hinein. Mach das also nicht kurz vor einer LAN.
 
 „Lokale Passwort-Kopien löschen“ ist das Gegenstück beim Einstieg: Es entfernt die Kopie nur bei Konten,
 deren Keycloak-Konto ein Passwort hat, damit niemand ausgesperrt wird. Auch ein Konto, zu dem Keycloak einen Fehler meldet, behält

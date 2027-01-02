@@ -207,6 +207,7 @@ func (s *Service) Redeem(ctx context.Context, token, newPassword string) error {
 	}
 
 	// 3. Set the password (account, or Keycloak user without account)
+	ctx = auth.WithPasswordCheckAccount(ctx, link.Email, false)
 	user, err := s.setPassword(ctx, link, newPassword)
 	if errors.Is(err, ErrPasswordRejected) || errors.Is(err, credentials.ErrBusy) {
 		if releaseError := s.store.release(ctx, tokenHash); releaseError != nil {

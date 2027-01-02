@@ -39,12 +39,16 @@ type Config struct {
 	SampleKeycloakInternalURL string
 	// APP_SECRET_KEY: 32 bytes (64 hex characters) that encrypt secrets entered in the admin
 	// area, e.g. the Keycloak client secret (see internal/secrets and the table in docs/betrieb/konfiguration.md).
-	// nil = not configured; features that need it then refuse to store secrets.
+	// nil = not configured; features that need it then refuse to store secrets. Production does not start
+	// with the key of the development system.
 	SecretKey []byte
 	// RegistrationFillTimeOverride replaces the minimum time between showing and submitting the
 	// registration form (internal/account, 3 seconds). Not read from the environment: nil keeps
 	// the default; only the integration tests set 0, so they can register without waiting.
 	RegistrationFillTimeOverride *time.Duration
+	// LoginAnswerStepOverride replaces the step at which a failed login is answered (internal/account, one second). Not read from the
+	// environment: nil keeps the default; only the integration tests set 0, because they fail to log in hundreds of times.
+	LoginAnswerStepOverride *time.Duration
 	// ActivityWindowOverride replaces how long a visit counts as "active" (internal/activity, five
 	// minutes). Not read from the environment: nil keeps the default; only the integration tests set
 	// more than one run takes, so no visitor drops out between two measurements.
@@ -125,6 +129,10 @@ func Load() (Config, error) {
 	if config.SecretKey, err = secretKeyFromEnvironment("APP_SECRET_KEY"); err != nil {
 		return config, err
 	}
+	if !config.IsDevelopment() && isDevelopmentSecretKey(config.SecretKey) {
+		return config, errors.New("APP_SECRET_KEY: this is the development key from the published source code – " +
+			"set a key of your own (openssl rand -hex 32), steps in docs/betrieb/fehlersuche.md")
+	}
 
 	return config, nil
 }
@@ -143,6 +151,16 @@ func secretKeyFromEnvironment(key string) ([]byte, error) {
 		return nil, fmt.Errorf("%s: must be 64 hex characters (openssl rand -hex 32)", key)
 	}
 	return secretKey, nil
+}
+
+// developmentSecretKey is the APP_SECRET_KEY of compose.dev.yaml and of make run. Everybody can read it, so production refuses it
+// (TestPublishedKeysAreRefused compares it with those files).
+const developmentSecretKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+// isDevelopmentSecretKey reports whether secretKey is the published one. It compares the bytes: the same key in upper case is the
+// same key.
+func isDevelopmentSecretKey(secretKey []byte) bool {
+	return hex.EncodeToString(secretKey) == developmentSecretKey
 }
 
 // Values of APP_ENV.

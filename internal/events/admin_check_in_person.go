@@ -61,20 +61,19 @@ func nextCheckInStep(isRegistered bool, attendee CheckInAttendee, entryFeeCents 
 
 // ---------- Full event ----------
 
-// fullEventWarning is the hint of the person panel if all places are paid: before registering
+// fullEventWarning is the hint of the person panel if all places are taken: before registering
 // somebody and before taking their money, so that the orga knows in time. Nothing is blocked. ""
 // for every other step and while places are free.
 func fullEventWarning(event Event, step checkInStep) string {
 	if !event.IsFull() || !(step.IsRegister() || step.IsPay()) {
 		return ""
 	}
-	return allPlacesPaidText(event)
+	return allPlacesTakenText(event)
 }
 
-// allPlacesPaidText says that all places of the event are paid, with the numbers.
-func allPlacesPaidText(event Event) string {
-	return messages.TextWith("events.all_places_paid",
-		map[string]any{"PaidCount": event.PaidCount, "MaxParticipants": event.MaxParticipants})
+// allPlacesTakenText says that all places of the event are taken, with the numbers.
+func allPlacesTakenText(event Event) string {
+	return messages.TextWith("events.all_places_taken", event)
 }
 
 // ---------- Panel ----------

@@ -3,6 +3,7 @@
 {{/* ---------- Page titles ---------- */}}
 
 {{define "account.login_title"}}Anmelden{{end}}
+{{define "account.login_code_title"}}Code eingeben{{end}}
 {{define "account.setup_title"}}Ersteinrichtung{{end}}
 {{define "account.register_title"}}Registrieren{{end}}
 {{define "account.page_title"}}Mein Konto{{end}}
@@ -10,9 +11,28 @@
 {{/* ---------- Sign-in ---------- */}}
 
 {{define "account.too_many_attempts"}}Zu viele Fehlversuche. Bitte versuche es in einigen Minuten erneut.{{end}}
+{{/* A block after many attempts that ended with "Gerade melden sich sehr viele …". Without "du": behind a shared address it may have been somebody else.
+   Also under "Mein Konto" */}}
+{{define "account.too_many_busy_attempts"}}Hier gab es gerade sehr viele Versuche, während der Server ausgelastet war. Bitte versuche es in einigen Minuten erneut.{{end}}
 {{/* Too many logins are being checked at this very moment; no block */}}
 {{define "account.login_crowded"}}Gerade melden sich sehr viele Personen gleichzeitig an. Bitte versuche es gleich noch einmal.{{end}}
-{{define "account.invalid_credentials"}}E-Mail-Adresse oder Passwort ist falsch.{{end}}
+{{/* Data: whether Keycloak is on. It does not tell a missing code from a wrong password, and the page then offers a field for it. The same for every address */}}
+{{define "account.invalid_credentials"}}E-Mail-Adresse oder Passwort ist falsch{{if .}}, oder es fehlt der Code aus der gemeinsamen Anmeldung{{end}}.{{end}}
+{{/* The one-time code is used up, although the login did not come to its end */}}
+{{define "account.changed_after_code"}}Dein Konto wurde gerade geändert. Bitte versuche es mit dem nächsten Code noch einmal.{{end}}
+{{/* The second step of the login. "stimmt nicht" also covers a code that was used already, and every code after too many wrong ones */}}
+{{define "account.login_code_wrong"}}Dieser Code stimmt nicht oder wurde schon benutzt. Nimm den nächsten, den die App zeigt.{{end}}
+{{define "account.login_code_missing"}}Bitte gib den Code ein.{{end}}
+{{define "account.login_step_expired"}}Das hat zu lange gedauert. Bitte melde dich noch einmal an.{{end}}
+{{/* After a login with a recovery code. Data: how many are left. The page of the one-time code gives new ones for the password and any valid code,
+   also for the last recovery code; without any it takes the app or the orga */}}
+{{define "account.recovery_code_used"}}Du hast dich mit einem Ersatzcode angemeldet.
+{{- if eq . 0}} Das war dein letzter. Das nächste Mal kommst du nur noch mit der App hinein. Hol dir jetzt neue unter „Mein Konto“. Hast du die App nicht mehr, kann die Orga den Code entfernen.
+{{- else if eq . 1}} Du hast noch einen. Hol dir jetzt neue unter „Mein Konto“.
+{{- else if eq . 2}} Du hast noch 2. Hol dir jetzt neue unter „Mein Konto“.
+{{- else}} Du hast noch {{.}}.{{end}}{{end}}
+{{/* Keycloak waits for a step of the user, e.g. setting up a code; also under "Mein Konto" */}}
+{{define "account.not_ready"}}Dein Konto braucht noch einen Schritt, der hier nicht geht. Frag bitte die Orga.{{end}}
 {{define "account.user_inactive"}}Dieses Konto ist gesperrt. Wende dich an die Orga.{{end}}
 {{define "account.email_not_confirmed"}}Bitte bestätige zuerst deine E-Mail-Adresse über den Link in der Mail, die wir dir geschickt haben.{{end}}
 {{define "account.login_unavailable"}}Die Anmeldung ist gerade nicht möglich. Bitte versuche es in ein paar Minuten noch einmal.{{end}}
@@ -22,10 +42,15 @@
 
 {{define "account.passwords_differ"}}Die Passwörter stimmen nicht überein.{{end}}
 {{define "account.emails_differ"}}Die E-Mail-Adressen stimmen nicht überein.{{end}}
+{{/* The code from the log that allows to create the first administrator */}}
+{{define "account.setup_code_missing"}}Bitte gib den Einrichtungscode aus dem Log ein.{{end}}
+{{define "account.setup_code_wrong"}}Dieser Einrichtungscode stimmt nicht. Es gilt der letzte im Log.{{end}}
 {{define "account.setup_done"}}Willkommen! Dein Administrator-Konto ist eingerichtet.{{end}}
 {{define "account.password_rejected"}}Dieses Passwort wird nicht akzeptiert. Bitte ein anderes wählen.{{end}}
 {{define "account.register_try_again"}}Bitte versuche es noch einmal.{{end}}
 {{define "account.register_rate_limited"}}Von diesem Anschluss wurden gerade zu viele Konten angelegt. Bitte versuche es später noch einmal.{{end}}
+{{/* Also below the new address under "Mein Konto": both ask whether an address has an account */}}
+{{define "account.address_lookups_limited"}}Von diesem Anschluss wurden gerade zu viele E-Mail-Adressen ausprobiert. Bitte versuche es später noch einmal.{{end}}
 {{define "account.name_refused"}}Dieser Name enthält Zeichen, die nicht erlaubt sind, zum Beispiel Klammern.{{end}}
 {{/* Something Keycloak does not take although the person cannot change it, such as a missing attribute */}}
 {{define "account.register_refused"}}Die Registrierung wird nicht angenommen. Bitte wende dich an die Orga.{{end}}
@@ -44,7 +69,11 @@
 {{define "account.profile_saved"}}Profil gespeichert.{{end}}
 {{define "account.email_unchanged"}}Das ist bereits deine E-Mail-Adresse.{{end}}
 {{define "account.email_changed"}}E-Mail-Adresse geändert. Melde dich künftig mit der neuen Adresse an. Andere Sitzungen wurden abgemeldet.{{end}}
+{{/* Data: the new address */}}
+{{define "account.email_noted"}}Wir haben eine Mail an {{.}} geschickt. Erst wenn du den Link darin bestätigst, gilt die neue Adresse.{{end}}
+{{define "account.email_note_discarded"}}Die neue E-Mail-Adresse ist verworfen, deine bisherige gilt weiter.{{end}}
 {{define "account.current_password_wrong"}}Das aktuelle Passwort ist falsch.{{end}}
+{{define "account.current_password_or_code_wrong"}}Das aktuelle Passwort ist falsch, oder es fehlt ein gültiger Code.{{end}}
 {{/* More checks at the same time than guesses are left; no block */}}
 {{define "account.password_check_running"}}Dein Passwort wird gerade schon geprüft. Bitte versuche es gleich noch einmal.{{end}}
 {{/* The account has no password at all, e.g. released from Keycloak */}}
@@ -52,6 +81,23 @@
 {{define "account.password_changed"}}Passwort geändert. Andere Sitzungen wurden abgemeldet.{{end}}
 {{define "account.locked_during_impersonation"}}Während einer Übernahme nicht möglich.{{end}}
 {{define "account.impersonation_ended"}}Übernahme beendet.{{end}}
+
+{{/* ---------- One-time code (page "Zwei-Faktor-Anmeldung") ---------- */}}
+
+{{define "account.second_factor_title"}}Zwei-Faktor-Anmeldung{{end}}
+{{/* An area asks for a second factor, and the real user has proven none. Data: none */}}
+{{define "account.second_factor_required_impersonation"}}Dieser Bereich verlangt einen zweiten Faktor, und deine Sitzung hat keinen. Beende zuerst die Übernahme und richte ihn unter „Mein Konto“ ein.{{end}}
+{{define "account.second_factor_not_offered"}}Die Zwei-Faktor-Anmeldung gibt es nur für Konten mit Zugang zu Admin oder Verwaltung.{{end}}
+{{define "account.second_factor_exists"}}Für dein Konto ist schon ein Code eingerichtet. Lade die Seite neu.{{end}}
+{{define "account.second_factor_missing"}}Für dein Konto ist kein Code eingerichtet. Lade die Seite neu.{{end}}
+{{/* Another request was faster: it has used the same code, or the orga has set something up anew */}}
+{{define "account.second_factor_changed"}}Dein Code hat sich gerade geändert oder wurde schon benutzt. Lade die Seite neu und nimm den nächsten.{{end}}
+{{define "account.second_factor_setup_expired"}}Dieser QR-Code gilt nicht mehr. Lösch den Eintrag in deiner App und scanne den neuen.{{end}}
+{{define "account.second_factor_new_code_wrong"}}Dieser Code stimmt nicht. Nimm den, den die App jetzt zeigt. Klappt es wieder nicht, vergleiche die Uhrzeit auf deinem Handy mit der hier.{{end}}
+{{/* Keycloak has refused the password, and a one-time code is set up there. It does not tell which of both was the reason */}}
+{{define "account.second_factor_elsewhere"}}Das Passwort ist falsch, oder dein Konto hat schon einen Code in der gemeinsamen Anmeldung. Dann ist es schon geschützt, und du musst hier nichts einrichten.{{end}}
+{{define "account.password_or_second_factor_wrong"}}Das Passwort oder der Code ist falsch.{{end}}
+{{define "account.second_factor_removed"}}Zwei-Faktor-Anmeldung entfernt. Zum Anmelden genügt wieder dein Passwort. Andere Sitzungen wurden abgemeldet.{{end}}
 
 {{/* ---------- Colour mode (card "Farbschema") ---------- */}}
 

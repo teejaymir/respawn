@@ -37,10 +37,11 @@
   <div class="field{{if .Errors.client_secret}} has-error{{end}}">
     <label for="paypal-client-secret">Secret</label>
     <input id="paypal-client-secret" name="client_secret" type="password" maxlength="500" value="" autocomplete="new-password">
-    <p class="field__hint">{{if .HasClientSecret}}gespeichert – leer lassen, um es zu behalten{{else}}nicht gespeichert{{end}}</p>
+    <p class="field__hint">{{if .HasClientSecret}}gespeichert – leer lassen, um es zu behalten{{else if .IsSecretUnreadable}}gespeichert, aber nicht mehr lesbar{{else}}nicht gespeichert{{end}}</p>
     {{with .Errors.client_secret}}<p class="field__error">{{.}}</p>{{end}}
   </div>
-  {{if .HasClientSecret}}
+  {{/* Also for a secret nobody can read any more (APP_SECRET_KEY changed): otherwise the notice stays for good */}}
+  {{if or .HasClientSecret .IsSecretUnreadable}}
   <label class="checkbox">
     <input type="checkbox" name="should_remove_client_secret"{{if .Values.ShouldRemoveClientSecret}} checked{{end}}>
     <span>Gespeichertes Secret entfernen</span>

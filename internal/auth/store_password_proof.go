@@ -75,6 +75,17 @@ func (proof PasswordProof) MatchesPassword(ctx context.Context, password string)
 // HasLocalPassword reports whether the account had a local password at that moment.
 func (proof PasswordProof) HasLocalPassword() bool { return proof.hash != nil }
 
+// LockProvenInTx locks an account for a change outside this package that the checked password permits (a noted address in
+// internal/emailconfirm) and returns its address as it is now. Compared and locked in one statement: a new password either is seen
+// here or waits until the change is saved. ErrPasswordChanged if the proof does not hold any more, ErrNotFound if the account is gone.
+func LockProvenInTx(ctx context.Context, tx pgx.Tx, userID int64, proof PasswordProof) (email string, err error) {
+	err = tx.QueryRow(ctx, `SELECT email FROM users WHERE id = $1 AND `+passwordUnchanged+` FOR UPDATE`, proof.arguments(userID)...).Scan(&email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", explainMissingRow(ctx, tx, userID)
+	}
+	return email, err
+}
+
 // requireProvenRow is requireRow for an UPDATE with passwordUnchanged: without a row the password is another one
 // (ErrPasswordChanged) or the account is gone (ErrNotFound).
 func requireProvenRow(ctx context.Context, db database.Querier, id int64, result pgconn.CommandTag, err error) error {

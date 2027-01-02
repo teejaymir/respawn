@@ -40,9 +40,9 @@ func (s *Store) GetEvent(ctx context.Context, eventID int64) (Event, error) {
 func loadEvent(ctx context.Context, q database.Querier, eventID int64, lockClause string) (Event, error) {
 	event := Event{ID: eventID}
 	err := q.QueryRow(ctx, `
-		SELECT name, starts_at, ends_at, location_id, seating_plan_id, seat_reservation_opens_at, seat_reservation_closes_at
+		SELECT name, starts_at, ends_at, location_id, seating_plan_id, entry_fee_cents, seat_reservation_opens_at, seat_reservation_closes_at
 		FROM events WHERE id = $1 `+lockClause, eventID).
-		Scan(&event.Name, &event.StartsAt, &event.EndsAt, &event.LocationID, &event.SeatingPlanID,
+		Scan(&event.Name, &event.StartsAt, &event.EndsAt, &event.LocationID, &event.SeatingPlanID, &event.EntryFeeCents,
 			&event.Window.OpensAt, &event.Window.ClosesAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Event{}, ErrEventNotFound
@@ -166,7 +166,10 @@ func (s *Store) GetNickname(ctx context.Context, userID int64) (string, error) {
 
 // ---------- People who may hold a seat ----------
 
-// ListSeatHolders returns the registrations of the event that may hold a seat (paid, orga) with
+// seatHolderCondition selects the registrations that may hold a seat; the query joins event_attendees with events.
+var seatHolderCondition = attendance.HoldsSeatCondition("event_attendees.status", "events.entry_fee_cents")
+
+// ListSeatHolders returns the registrations of the event that may hold a seat with
 // their seat, filtered by filter, by nickname – and the total count. Status and seat in SQL, so
 // a page loads only the rows it shows.
 func (s *Store) ListSeatHolders(ctx context.Context, eventID int64, filter SeatHolderFilter) ([]SeatHolder, int, error) {
@@ -175,15 +178,16 @@ func (s *Store) ListSeatHolders(ctx context.Context, eventID int64, filter SeatH
 		       event_attendees.status, COALESCE(event_seats.seat_group, '') AS seat_group,
 		       COALESCE(event_seats.seat_number, 0) AS seat_number, count(*) OVER () AS total
 		FROM event_attendees
+		JOIN events ON events.id = event_attendees.event_id
 		JOIN users ON users.id = event_attendees.user_id
 		LEFT JOIN event_seats ON event_seats.event_id = event_attendees.event_id AND event_seats.user_id = event_attendees.user_id
-		WHERE event_attendees.event_id = $1 AND event_attendees.status = ANY ($2)
-		  AND ($3 = '' OR users.nickname ILIKE $3 OR users.first_name || ' ' || users.last_name ILIKE $3
-		       OR users.clan ILIKE $3)
-		  AND ($4 = '' OR ($4 = 'with') = (event_seats.user_id IS NOT NULL))
+		WHERE event_attendees.event_id = $1 AND `+seatHolderCondition+`
+		  AND ($2 = '' OR users.nickname ILIKE $2 OR users.first_name || ' ' || users.last_name ILIKE $2
+		       OR users.clan ILIKE $2)
+		  AND ($3 = '' OR ($3 = 'with') = (event_seats.user_id IS NOT NULL))
 		ORDER BY lower(users.nickname), users.id
-		LIMIT NULLIF($5, 0) OFFSET $6`,
-		eventID, attendance.SeatHoldingStatuses, database.SearchPattern(filter.Query), filter.Seat, filter.Limit, filter.Offset)
+		LIMIT NULLIF($4, 0) OFFSET $5`,
+		eventID, database.SearchPattern(filter.Query), filter.Seat, filter.Limit, filter.Offset)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -192,8 +196,8 @@ func (s *Store) ListSeatHolders(ctx context.Context, eventID int64, filter SeatH
 
 // GetSeatHolder returns one registration of the event that may hold a seat, with its seat – the
 // person the orga picks a seat for on the map. ErrNotRegistered if they are not registered,
-// ErrNotEligible if their status does not allow a seat (only registered).
-func (s *Store) GetSeatHolder(ctx context.Context, eventID, userID int64) (SeatHolder, error) {
+// ErrNotEligible if their status does not allow a seat in this event.
+func (s *Store) GetSeatHolder(ctx context.Context, event Event, userID int64) (SeatHolder, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT users.id AS user_id, users.nickname, trim(users.first_name || ' ' || users.last_name) AS full_name,
 		       event_attendees.status, COALESCE(event_seats.seat_group, '') AS seat_group,
@@ -201,7 +205,7 @@ func (s *Store) GetSeatHolder(ctx context.Context, eventID, userID int64) (SeatH
 		FROM event_attendees
 		JOIN users ON users.id = event_attendees.user_id
 		LEFT JOIN event_seats ON event_seats.event_id = event_attendees.event_id AND event_seats.user_id = event_attendees.user_id
-		WHERE event_attendees.event_id = $1 AND event_attendees.user_id = $2`, eventID, userID)
+		WHERE event_attendees.event_id = $1 AND event_attendees.user_id = $2`, event.ID, userID)
 	if err != nil {
 		return SeatHolder{}, err
 	}
@@ -211,16 +215,18 @@ func (s *Store) GetSeatHolder(ctx context.Context, eventID, userID int64) (SeatH
 		return SeatHolder{}, ErrNotRegistered
 	case err != nil:
 		return SeatHolder{}, err
-	case !attendance.CanHoldSeat(holder.Status):
+	case !event.Rules().CanHoldSeat(holder.Status):
 		return SeatHolder{}, ErrNotEligible
 	}
 	return holder, nil
 }
 
-// CountSeatHolders counts the registrations of the event that may hold a seat (paid, orga).
+// CountSeatHolders counts the registrations of the event that may hold a seat.
 func (s *Store) CountSeatHolders(ctx context.Context, eventID int64) (int, error) {
 	var holderCount int
-	err := s.db.QueryRow(ctx, `SELECT count(*)::int FROM event_attendees WHERE event_id = $1 AND status = ANY ($2)`,
-		eventID, attendance.SeatHoldingStatuses).Scan(&holderCount)
+	err := s.db.QueryRow(ctx, `
+		SELECT count(*)::int FROM event_attendees
+		JOIN events ON events.id = event_attendees.event_id
+		WHERE event_attendees.event_id = $1 AND `+seatHolderCondition, eventID).Scan(&holderCount)
 	return holderCount, err
 }

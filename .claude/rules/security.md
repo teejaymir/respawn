@@ -56,7 +56,7 @@ Komfort, kein Schutz. Ein Orga-Mitglied darf über keine Lücke zum Administrato
   `/csp-report`. Erste Ausnahme, die etwas speichert: der OAuth2-Rückweg `/account/discord/callback`
   (OAuth2 schreibt GET vor; den CSRF-Schutz übernimmt ein einmaliger, ans Konto gebundener `state` im Cookie).
   `GET /account/confirm-email?token=…` und `GET /account/reset-password?token=…` zeigen nur eine Seite mit
-  Knopf bzw. Formular, erst `POST` bestätigt bzw. setzt das Passwort.
+  Knopf bzw. Formular, erst `POST` bestätigt (und ersetzt dabei eine vorgemerkte Adresse) bzw. setzt das Passwort.
   Zweite Ausnahme: der PayPal-Rückweg `GET /events/{id}/payment/return?token=…` bucht ab, ohne Login (PayPal
   kehrt auf dem Handy oft in einem anderen Browser zurück); erlaubt, weil die Person bei PayPal schon bestätigt
   hat, die Order an Konto und Event gebunden ist und der Abschluss idempotent ist.
@@ -113,14 +113,19 @@ Komfort, kein Schutz. Ein Orga-Mitglied darf über keine Lücke zum Administrato
   nie `auth.Store` direkt, sonst laufen Datenbank und Keycloak auseinander.
   Passwörter nur als bcrypt-Hash (`auth.HashPassword`), Sitzungs- und Team-Token nur
   aus `crypto/rand`, Vergleiche mit `subtle.ConstantTimeCompare`. Passwörter, Token und Cookies nie
-  loggen und nie in URLs tragen (das Request-Log lässt den Query-String bewusst weg). Zugänge nur über
+  loggen und nie in URLs tragen (das Request-Log lässt den Query-String bewusst weg). Einzige Ausnahme ist der Einrichtungscode (`AnnounceSetup`): Vor dem ersten Konto erreicht
+  nur das Log den Betreiber und sonst niemanden, und mit dem ersten Konto ist der Code wertlos. Zugänge nur über
   Umgebungsvariablen oder, wenn Administratoren sie in der Oberfläche pflegen, verschlüsselt über
   `internal/secrets` (AES-GCM, Schlüssel `APP_SECRET_KEY`) – nie im Klartext in der Datenbank, nie wieder an
-  den Browser; `deploy/.env.example` enthält nur Platzhalter.
+  den Browser. Ausnahme ist `known_device_key`: `APP_SECRET_KEY` ist freiwillig, und der Schlüssel meldet niemanden an, er bringt nur 5 eigene Anmeldeversuche für ein Konto (und 15 ohne freien Platz fürs Hashen); in `deploy/.env.example` sind Geheimnisse leer, denn ein Platzhalter wird übernommen. Was im Entwicklungssystem steht, ist öffentlich: Kommt dort ein Geheimnis dazu, lehnt der Betrieb es ab
+  (`config.Load`) oder warnt davor (`internal/security/known_credentials.go`).
 - **Antworten an Angemeldete speichert kein Browser:** `forbidStoring` (`internal/server/middleware.go`) setzt `Cache-Control: no-store` vor jedem Handler, neue Routen brauchen nichts Eigenes,
   außer Seiten, die Gästen einen Token oder persönliche Daten zeigen (Links aus Mails, Vorlage `internal/passwordreset/handler.go`).
   Einen anderen Wert setzt ein Handler nur für Inhalte, die für alle gleich sind (Bilder, Theme-Dateien); hat die Route keinen Platzhalter, steht sie mit Grund in `test/e2e/no_store_test.go`. Grund: Nach dem Abmelden zeigte
   „Zurück“ auf einem gemeinsamen Gerät die Teilnehmerliste.
+- **Antworten, die gleich aussehen sollen, vergleicht ein Test auch in der Dauer, unter Volllast und nach einem Abbruch,** nicht nur im Text. Grund: Bei #301 las jede Adresse dieselbe Meldung. An der Dauer, am 503
+  unter Volllast und daran, ob ein abgebrochener Versuch zählt, sah man trotzdem, ob es ein Konto gab. Eine Anmeldung, die ohne eigenen Hash abgelehnt wird, meldet `errRefusedUnhashed` (`internal/credentials`).
+  Anders aussehen darf nur, was erst nach dem geltenden Passwort kommt: der zweite Schritt für den eigenen Code (`checkAfterRefusal`), danach „gesperrt“ oder „nicht bestätigt“.
 - **Fehler verraten nichts:** Nutzer sehen nur `UserError`-Texte; interne Fehler und Panics werden
   geloggt und generisch als 500 beantwortet – keine Stacktraces, SQL-Texte oder Pfade im Browser.
 - **Abhängigkeiten:** `make vulncheck` (govulncheck) gehört zur Prüfkette; Schwachstellen in erreichtem

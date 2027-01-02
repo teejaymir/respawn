@@ -228,7 +228,9 @@ func sampleMailData() map[string]any {
 		"BodyText": "Zum Event",
 		// the payment mails (notifications.EventPaymentEmailData)
 		"IsOnlyPayer": false, "IsPaidByOther": true, "People": []string{"anna", "bob"}, "Payer": "anna", "Participant": "bob",
-		"PaidAmount": "",
+		"PaidAmount": "", "IsEventFree": false,
+		// the notice about a one-time code (secondfactor.changeNotice)
+		"IsSetUp": false, "IsByOrga": true,
 	}
 }
 
@@ -243,7 +245,8 @@ func TestEveryMailRendersInTheLayout(t *testing.T) {
 	otherBranches := sampleMailData()
 	maps.Copy(otherBranches, map[string]any{"Seat": "", "IsHighscore": true, "IsTest": false,
 		"NewsURL": "", "Location": "", "Author": "",
-		"IsOnlyPayer": true, "IsPaidByOther": false, "Payer": "", "Participant": "", "PaidAmount": "30,00 €"})
+		"IsOnlyPayer": true, "IsPaidByOther": false, "Payer": "", "Participant": "", "PaidAmount": "30,00 €", "IsEventFree": true,
+		"IsSetUp": true, "IsByOrga": false})
 	// A tournament may start without a known first match; next_match always has one
 	withoutMatch := maps.Clone(otherBranches)
 	maps.Copy(withoutMatch, map[string]any{"IsHighscore": false, "Match": nil})
@@ -275,6 +278,9 @@ func TestEveryMailRendersInTheLayout(t *testing.T) {
 		}
 		if name == "tournament_started" {
 			variants["without match"] = LayoutData{SiteTitle: "Respawn", Data: withoutMatch}
+		}
+		if name == "second_factor_changed" {
+			variants["removed by the owner"] = LayoutData{SiteTitle: "Respawn", Data: map[string]any{"IsSetUp": false, "IsByOrga": false}}
 		}
 		for variant, layoutData := range variants {
 			_, _, html, err := renderMail(name, layoutData)

@@ -20,7 +20,7 @@ import (
 // tournamentCleanUpTimeout limits how long a saved change waits for the tournaments it takes somebody out of. An
 // entry holds its tournament while it waits for the registration of the person (tournaments.checkCanEnter), and a
 // payment or refund holds that one during its call to PayPal, up to 20 seconds. The clean-up has to outlast that:
-// after switching off the orga permission nothing repeats it.
+// nothing repeats the one after a status change, and the one after saving an event only runs again with the next save.
 const tournamentCleanUpTimeout = 30 * time.Second
 
 // Registration describes a new registration for an event, reported after it is saved (Service.Registered).
@@ -32,11 +32,11 @@ type Registration struct {
 	ActorUserID int64
 }
 
-// Register registers the acting account with the status "angemeldet" – even if the event is fully booked (seats
-// are only taken by the status "bezahlt") – and returns the event. Whoever is registered already keeps their
-// status, and nothing is reported. ErrNotFound if the event is gone, ErrAccountNotFound if the account is; a
-// *web.UserError if the event is over, the registration has not started yet or the account is younger than the
-// minimum age at the start.
+// Register registers the acting account with the status "angemeldet" and returns the event. An event with an entry
+// fee takes registrations even if it is fully booked, because only paying takes a place; a free one refuses them
+// then (*web.UserError). Whoever is registered already keeps their status, and nothing is reported. ErrNotFound if
+// the event is gone, ErrAccountNotFound if the account is; a *web.UserError if the event is over, the registration has
+// not started yet or the account is younger than the minimum age at the start.
 func (s *Service) Register(ctx context.Context, actor *auth.CurrentUser, eventID int64) (Event, error) {
 	// 1. Check the rules
 	event, err := s.store.Get(ctx, eventID, actor.ID)
@@ -55,6 +55,9 @@ func (s *Service) Register(ctx context.Context, actor *auth.CurrentUser, eventID
 
 	// 2. Register. Only a new registration gets a confirmation
 	isNew, err := s.store.AddAttendee(ctx, event.ID, actor.ID)
+	if errors.Is(err, ErrEventFull) {
+		return Event{}, errEventFull
+	}
 	if err != nil {
 		return Event{}, err
 	}

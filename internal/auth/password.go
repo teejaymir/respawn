@@ -1,13 +1,12 @@
-// Passwords: validation rules and bcrypt hashing with its limit.
+// Passwords: validation rules and bcrypt hashing. How many are hashed at once and who is next is in password_limiter.go.
 
 package auth
 
 import (
 	"context"
 	"errors"
-	"runtime"
+	"strings"
 	"sync"
-	"time"
 	"unicode/utf8"
 
 	"golang.org/x/crypto/bcrypt"
@@ -21,7 +20,7 @@ const maxPasswordBytes = 72
 // bcryptCost: computational cost per hash (~250 ms). Slows down brute force, noticeable only at login.
 const bcryptCost = 12
 
-// ValidatePassword checks the password rules (8 characters up to 72 bytes).
+// ValidatePassword checks the password rules (8 characters up to 72 bytes, no NUL character).
 func ValidatePassword(password string) error {
 	if utf8.RuneCountInString(password) < 8 {
 		return errors.New(messages.Text("auth.password_too_short"))
@@ -29,57 +28,20 @@ func ValidatePassword(password string) error {
 	if len(password) > maxPasswordBytes {
 		return errors.New(messages.Text("auth.password_too_long"))
 	}
+	if !CanHashPassword(password) {
+		return errors.New(messages.Text("common.invalid_characters"))
+	}
 	return nil
 }
 
 // CanHashPassword reports whether a password can be stored as a local hash at all. It is for
 // passwords Keycloak accepted already (internal/credentials takes them over), where the rules
 // of ValidatePassword for new passwords do not apply.
+//
+// bcrypt sees 72 bytes, and repeats a shorter password with a NUL byte in between until they are full. So a longer one, or one with a
+// NUL byte, shares its hash with others and is never stored.
 func CanHashPassword(password string) bool {
-	return password != "" && len(password) <= maxPasswordBytes
-}
-
-// ---------- Limit ----------
-
-// ErrPasswordCheckBusy: all places for hashing were taken for passwordCheckMaxWait. Nothing was checked and
-// nothing changed, the same request works a little later. internal/credentials turns it into a 503.
-var ErrPasswordCheckBusy = errors.New("auth: too many passwords are being checked")
-
-// passwordCheckMaxWait is how long a password check waits for a place. Long enough for the rush when the
-// doors of an event open, short enough that nobody gives up on a page that seems to hang.
-const passwordCheckMaxWait = 15 * time.Second
-
-// passwordChecks limits all bcrypt work of the process to one hash per processor. Without it a rush of
-// logins shares the processors among hundreds of hashes: every login takes ages, and every other page too.
-var passwordChecks = newPasswordLimiter(runtime.GOMAXPROCS(0), passwordCheckMaxWait)
-
-// passwordLimiter hands out places for bcrypt work. A place is only held while bcrypt computes, never
-// during a request to Keycloak or a transaction.
-type passwordLimiter struct {
-	places  chan struct{} // holds an element per taken place
-	maxWait time.Duration
-}
-
-// newPasswordLimiter creates a limiter with placeCount places on which a caller waits at most maxWait.
-func newPasswordLimiter(placeCount int, maxWait time.Duration) *passwordLimiter {
-	return &passwordLimiter{places: make(chan struct{}, placeCount), maxWait: maxWait}
-}
-
-// run calls compute as soon as a place is free. ErrPasswordCheckBusy if that takes too long, the error of the
-// context if it ends before (the browser is gone); compute did not run then.
-func (limiter *passwordLimiter) run(ctx context.Context, compute func()) error {
-	timer := time.NewTimer(limiter.maxWait)
-	defer timer.Stop()
-	select {
-	case limiter.places <- struct{}{}:
-	case <-timer.C:
-		return ErrPasswordCheckBusy
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-	defer func() { <-limiter.places }()
-	compute()
-	return nil
+	return password != "" && len(password) <= maxPasswordBytes && !strings.Contains(password, "\x00")
 }
 
 // ---------- Hashing ----------
@@ -92,8 +54,14 @@ type PasswordHash struct{ hash string }
 // IsEmpty reports whether there is no password.
 func (passwordHash PasswordHash) IsEmpty() bool { return passwordHash.hash == "" }
 
+// errUnhashablePassword: the caller has not checked the password with ValidatePassword or CanHashPassword.
+var errUnhashablePassword = errors.New("password cannot be hashed")
+
 // HashPassword creates a bcrypt hash including a random salt. ErrPasswordCheckBusy if no place gets free.
 func HashPassword(ctx context.Context, password string) (PasswordHash, error) {
+	if !CanHashPassword(password) {
+		return PasswordHash{}, errUnhashablePassword
+	}
 	var hash string
 	var hashError error
 	if err := passwordChecks.run(ctx, func() { hash, hashError = hashPassword(password) }); err != nil {
@@ -109,17 +77,18 @@ func hashPassword(password string) (string, error) {
 }
 
 // passwordMatches compares a password with the stored hash in constant time. ErrPasswordCheckBusy if no
-// place gets free.
+// place gets free. One that cannot have been stored (CanHashPassword) is wrong, although its hash may be the same. It costs the same
+// work, otherwise the time would tell it from other wrong ones.
 func passwordMatches(ctx context.Context, hash, password string) (bool, error) {
 	isMatch := false
 	err := passwordChecks.run(ctx, func() {
-		isMatch = bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
+		isMatch = bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil && CanHashPassword(password)
 	})
 	return isMatch, err
 }
 
-// dummyPasswordHash is checked for unknown users so that the response time does not reveal whether an email
-// address is registered. NewStore computes it at the start, without the limit: the first unknown address
+// dummyPasswordHash is checked where a login is refused without a hash of its own, for example for unknown users
+// (SimulatePasswordCheck). NewStore computes it at the start, without the limit: the first unknown address
 // would otherwise wait for two hashes instead of one.
 var dummyPasswordHash = sync.OnceValue(func() string {
 	hash, _ := hashPassword("dummy-password-for-timing")
@@ -127,9 +96,10 @@ var dummyPasswordHash = sync.OnceValue(func() string {
 })
 
 // SimulatePasswordCheck compares password with the dummy hash and throws the result away.
-// The login calls it for an unknown e-mail address, so that the answer takes as long as for
-// a wrong password and does not reveal whether the address is registered. That is also why it waits for a
-// place like a real check and answers ErrPasswordCheckBusy like one.
+// The login calls it when it refuses without having checked a hash: the e-mail address is unknown, or Keycloak has decided. So every
+// refusal costs the same work, waits for a place like a real check and answers ErrPasswordCheckBusy like one. Otherwise it would tell
+// whether the address is registered. The time is not even by that, because a question to Keycloak takes some as well; account.loginGuard sees
+// to it.
 func SimulatePasswordCheck(ctx context.Context, password string) error {
 	_, err := passwordMatches(ctx, dummyPasswordHash(), password)
 	return err

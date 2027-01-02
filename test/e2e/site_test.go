@@ -103,9 +103,12 @@ func (s *suite) checkSourceLink(t *testing.T) {
 	admin, orga, anonymous := s.adminClient, s.orgaClient, s.anonymous
 	const (
 		agplURL       = "/admin/settings/agpl"
-		defaultFooter = `<a class="source-link" href="https://github.com/teejaymir/respawn" target="_blank" rel="noopener noreferrer">Quellcode<span`
+		defaultFooter = `<a class="source-link" href="https://github.com/teejaymir/respawn" target="_blank" rel="noopener noreferrer">GitHub<span`
 		forkURL       = "https://git-e2e.example.org/fork"
 		forkFooter    = `<a class="source-link" href="` + forkURL + `" target="_blank" rel="noopener noreferrer">Unsere Fassung<span`
+		// Ohne Namen heißt nur der Link auf Respawn selbst „GitHub“, jede andere Adresse „Quellcode“
+		unnamedForkFooter = `<a class="source-link" href="` + forkURL + `" target="_blank" rel="noopener noreferrer">Quellcode<span`
+		emptyLabelField   = `name="label" type="text" maxlength="60" value=""`
 	)
 	storedLink := func() string {
 		return s.queryText(t, "SELECT coalesce(string_agg(key||'='||value, ' ' ORDER BY key), '') FROM site_settings WHERE key LIKE 'source.%'")
@@ -116,6 +119,8 @@ func (s *suite) checkSourceLink(t *testing.T) {
 		has(anonymous.get(t, "/news").Body, defaultFooter)+"|"+has(anonymous.get(t, "/login").Body, defaultFooter)+"|"+
 			has(anonymous.get(t, "/gibt-es-nicht").Body, defaultFooter))
 	s.check(t, "AGPL-Seite: Admin", "200|1", admin.get(t, agplURL).code()+"|"+has(admin.get(t, agplURL).Body, `value="https://github.com/teejaymir/respawn"`))
+	s.check(t, "… Standardname steht nicht im Feld, sondern im Hinweis (sonst ginge er mit einer neuen Adresse mit)", "1|1",
+		has(admin.get(t, agplURL).Body, emptyLabelField)+"|"+has(admin.get(t, agplURL).Body, "Leer: „GitHub“, bei einer eigenen Adresse „Quellcode“."))
 	s.check(t, "… Orga verboten (Seite, Speichern)", "403|403", orga.get(t, agplURL).code()+"|"+orga.postHTMX(t, agplURL, formValues("url", forkURL)).code())
 	s.check(t, "… Anonym → Login (Seite, Speichern)", "/login?return_to=%2Fadmin%2Fsettings%2Fagpl|/login?return_to=%2F",
 		anonymous.get(t, agplURL).redirectURL()+"|"+anonymous.post(t, agplURL, formValues("url", forkURL)).redirectURL())
@@ -172,6 +177,14 @@ func (s *suite) checkSourceLink(t *testing.T) {
 	// ---------- Zurück auf den Standard ----------
 	s.check(t, "Nur der Name leer: Standardname, Adresse bleibt", "303 "+agplURL+"|source.url="+forkURL,
 		admin.post(t, agplURL, formValues("label", "", "url", forkURL)).codeAndRedirect()+"|"+storedLink())
+	s.check(t, "… eigene Adresse ohne Namen heißt „Quellcode“, Feld bleibt leer", "1|1",
+		has(anonymous.get(t, "/news").Body, unnamedForkFooter)+"|"+has(admin.get(t, agplURL).Body, emptyLabelField))
+	s.check(t, "„GitHub“ für eine eigene Adresse wird gespeichert und steht im Feld", agplURL+"|source.label=GitHub source.url="+forkURL+"|1",
+		admin.postHTMX(t, agplURL, formValues("label", "GitHub", "url", forkURL)).header("HX-Redirect")+"|"+storedLink()+"|"+
+			has(admin.get(t, agplURL).Body, `value="GitHub"`))
+	s.check(t, "„Quellcode“ für die Standardadresse wird gespeichert und steht im Feld", agplURL+"|source.label=Quellcode|1",
+		admin.postHTMX(t, agplURL, formValues("label", "Quellcode", "url", "")).header("HX-Redirect")+"|"+storedLink()+"|"+
+			has(admin.get(t, agplURL).Body, `value="Quellcode"`))
 	s.check(t, "Beide leer: Standard ohne Eintrag in der Datenbank", agplURL+"||1",
 		admin.postHTMX(t, agplURL, formValues("label", "", "url", "")).header("HX-Redirect")+"|"+storedLink()+"|"+has(anonymous.get(t, "/news").Body, defaultFooter))
 }

@@ -4,7 +4,7 @@
 //
 // The counts are an approximation by design. They live in memory, per instance (like the
 // blocks of internal/ratelimit): after a restart they start from zero, and with several
-// instances each counts its own visitors. A guest has no cookie, so he is told apart by a hash of
+// instances each counts its own visitors. Guests have no session, so they are told apart by a hash of
 // client address and User-Agent – two people behind the same address with the same browser count
 // once, one person who changes network counts twice. The hash is an HMAC with a random key
 // that is created at every start and kept only in memory: what the tracker holds cannot be turned

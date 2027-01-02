@@ -6,7 +6,7 @@
 // The blocks live in memory, per instance (package internal/ratelimit); this package reads them
 // through the ratelimit.Registry, in which internal/server registers the limiters of the other
 // packages. The incidents are rows of security_incidents. The packages that report
-// something (account, emailconfirm, passwordreset, payments, tournaments) do not import this package and are
+// something (account, emailconfirm, passwordreset, payments, secondfactor, tournaments) do not import this package and are
 // not imported by it: blocks arrive through the registry, refused registrations through a hook
 // wired in internal/app/services.go, violation reports through a function internal/server passes to their route.
 //
@@ -56,6 +56,7 @@ const (
 	KindPaymentLookupBlocked     Kind = "payment_lookup_blocked"     // detail: the limiter
 	KindAccountPasswordBlocked   Kind = "account_password_blocked"   // detail: the limiter
 	KindTeamChangesBlocked       Kind = "team_changes_blocked"       // detail: the limiter
+	KindSecondFactorBlocked      Kind = "second_factor_blocked"      // detail: the limiter
 	KindCSPViolation             Kind = "csp_violation"              // detail: directive and blocked address
 	KindUnblocked                Kind = "unblocked"                  // detail: the limiter
 	// KindSuppressed stands for incidents beyond the hourly limit of a kind (detail: that kind).
@@ -66,12 +67,12 @@ const (
 // incidents appear together with the kind they belong to.
 var filterKinds = []Kind{KindLoginBlocked, KindRegistrationBlocked, KindRegistrationBotRejected,
 	KindEmailConfirmationBlocked, KindPasswordResetBlocked, KindPaymentLookupBlocked, KindAccountPasswordBlocked,
-	KindTeamChangesBlocked, KindCSPViolation, KindUnblocked}
+	KindTeamChangesBlocked, KindSecondFactorBlocked, KindCSPViolation, KindUnblocked}
 
 // blockKinds are the kinds that are blocks of a limiter: the page tells whether such a block is still
 // active, and the card on Admin → Übersicht adds them up.
 var blockKinds = []Kind{KindLoginBlocked, KindRegistrationBlocked, KindEmailConfirmationBlocked, KindPasswordResetBlocked,
-	KindPaymentLookupBlocked, KindAccountPasswordBlocked, KindTeamChangesBlocked}
+	KindPaymentLookupBlocked, KindAccountPasswordBlocked, KindTeamChangesBlocked, KindSecondFactorBlocked}
 
 // isBlockKind reports whether incidents of the kind are blocks of a limiter.
 func isBlockKind(kind Kind) bool {
@@ -81,9 +82,9 @@ func isBlockKind(kind Kind) bool {
 // kindOfLimiter returns the kind of incident a block of the limiter is.
 func kindOfLimiter(name ratelimit.LimiterName) (kind Kind, isKnown bool) {
 	switch name {
-	case ratelimit.LimiterLoginPerAccount, ratelimit.LimiterLoginPerNetwork:
+	case ratelimit.LimiterLoginPerAccount, ratelimit.LimiterLoginPerNetwork, ratelimit.LimiterLoginBusy:
 		return KindLoginBlocked, true
-	case ratelimit.LimiterRegistration:
+	case ratelimit.LimiterRegistration, ratelimit.LimiterAddressLookup:
 		return KindRegistrationBlocked, true
 	case ratelimit.LimiterEmailConfirmation:
 		return KindEmailConfirmationBlocked, true
@@ -91,10 +92,12 @@ func kindOfLimiter(name ratelimit.LimiterName) (kind Kind, isKnown bool) {
 		return KindPasswordResetBlocked, true
 	case ratelimit.LimiterPaymentLookup:
 		return KindPaymentLookupBlocked, true
-	case ratelimit.LimiterAccountPassword:
+	case ratelimit.LimiterAccountPassword, ratelimit.LimiterAccountPasswordBusy:
 		return KindAccountPasswordBlocked, true
 	case ratelimit.LimiterTeamChanges:
 		return KindTeamChangesBlocked, true
+	case ratelimit.LimiterSecondFactor, ratelimit.LimiterSecondFactorKnownDevice:
+		return KindSecondFactorBlocked, true
 	}
 	return "", false
 }

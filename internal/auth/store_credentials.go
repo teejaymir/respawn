@@ -5,10 +5,12 @@ package auth
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"respawn/internal/database"
+	"respawn/internal/detach"
 )
 
 // ErrEmailChanged: the account has another address than the one somebody has proven to read, or its Keycloak user was found for.
@@ -84,12 +86,20 @@ func (s *Store) ResetPassword(ctx context.Context, user User, passwordHash Passw
 	})
 }
 
+// proofLoadTimeout is how long VerifyLocalPassword may take to load the hash; it is one row that no save holds back from a reader.
+const proofLoadTimeout = 10 * time.Second
+
 // VerifyLocalPassword compares a password with the local bcrypt hash of the account. If it is correct, proof
 // stands for it; the caller passes it to everything the password permits.
 // Without a local hash it compares against a dummy hash and reports false, so the
 // response time does not reveal whether a local password exists.
+//
+// With a free place the password is checked to the end even if the visitor is gone, and so the hash is loaded to the end as well: whoever
+// hangs up must not get out of the attempt being counted. Only waiting for a place ends with the request.
 func (s *Store) VerifyLocalPassword(ctx context.Context, id int64, password string) (proof PasswordProof, isCorrect bool, err error) {
-	proof, err = s.LoadPasswordProof(ctx, id)
+	loadContext, cancel := detach.FromRequest(ctx, proofLoadTimeout)
+	defer cancel()
+	proof, err = s.LoadPasswordProof(loadContext, id)
 	if errors.Is(err, ErrNotFound) {
 		if err := SimulatePasswordCheck(ctx, password); err != nil {
 			return PasswordProof{}, false, err

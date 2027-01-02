@@ -70,6 +70,9 @@ Nach dem Anlegen steht unter dem Editor die Karte **Empfänger**. Füge dort ein
 | **Alle mit einer Rolle** | alle Konten mit dieser Rolle |
 | **Team** | alle mit einer Rolle, die zum [Team](team.md) gehört |
 
+Bei einem [Event ohne Eintritt](events.md#mit-oder-ohne-eintritt) haben die Teilnehmer den Status *angemeldet*. Hake ihn dort an, mit *bezahlt*
+allein erreichst du fast niemanden.
+
 Die Tabelle zeigt je Quelle, wie viele **Konten** sie umfasst, und **davon gezählt**, wie viele davon dieser
 Quelle zugerechnet werden: Wer in mehreren vorkommt, zählt nur einmal und bekommt nur eine Mail.
 

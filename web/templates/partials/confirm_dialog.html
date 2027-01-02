@@ -1,0 +1,17 @@
+{{/* Dialog of the page for the questions of hx-confirm (app.js, "Questions in a dialog of the page"). A page
+   that calls it once gets its questions here instead of in the browser's own dialog, which leaves full screen
+   and which browsers let people switch off after a few times – then a click silently does nothing. Questions
+   about actions under /admin and /management stay in the browser's dialog, except at the check-in desk: theme.css
+   could hide what this one says. Call it outside of everything htmx replaces. Needs no data. */}}
+{{define "confirm_dialog"}}
+<dialog class="confirm-dialog" data-confirm-dialog aria-labelledby="confirm-dialog-question">
+  <form method="dialog">
+    <p class="confirm-dialog__question" id="confirm-dialog-question" data-confirm-question></p>
+    <div class="form__actions">
+      {{/* Focused first: an Enter that was not meant for the question (a card scan at the desk) cancels */}}
+      <button class="btn btn--ghost" type="submit" value="cancel" autofocus>Abbrechen</button>
+      <button class="btn btn--primary" type="submit" value="confirm">Bestätigen</button>
+    </div>
+  </form>
+</dialog>
+{{end}}

@@ -11,7 +11,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"respawn/internal/attendance"
 	"respawn/internal/database"
 )
 
@@ -43,7 +42,7 @@ func beginRegistration(ctx context.Context, tx pgx.Tx, tournamentID int64) (regi
 // entry and spent tokens are read after that, so that a change during the wait counts.
 // The event is read before (beginRegistration and the like), so a change of its settings
 // during the wait does not count here: the entry then stands as if it had come first. If
-// the event stops letting orga take part, RemoveIneligibleOrga waits for the tournament
+// the event no longer lets the person take part, RemoveIneligible waits for the tournament
 // and removes the entry again, as long as the tournament is in the registration phase.
 // A blocked account counts as not eligible: it cannot register itself, and the
 // orga must not enter it either (the searches of the orga do not offer it).
@@ -70,7 +69,7 @@ func checkCanEnter(ctx context.Context, tx pgx.Tx, registration registrationCont
 	if err != nil {
 		return err
 	}
-	if !isActive || !attendance.IsEligibleForTournament(attendeeStatus, registration.event.CanOrgaJoin) {
+	if !isActive || !registration.event.Rules.CanPlay(attendeeStatus) {
 		return ErrNotEligible
 	}
 	if isEntered {

@@ -130,8 +130,9 @@ Events:
 - **Orga darf an Turnieren teilnehmen** (Standard aus). Ausschalten entfernt die Orga aus Turnieren in der
   Anmeldephase (Tokens erstattet).
 
-Teilnehmen dürfen beim Event **bezahlte** Nutzer und – wenn erlaubt – Nutzer mit Status **Orga**. Wird
-jemand im Event unberechtigt (Status geändert, abgemeldet, entfernt), verliert er seine Plätze in Turnieren
+Teilnehmen dürfen beim Event **bezahlte** Nutzer, bei einem [Event ohne Eintritt](events.md#mit-oder-ohne-eintritt) alle
+Angemeldeten, und – wenn erlaubt – Nutzer mit Status **Orga**. Wird jemand im Event unberechtigt (Status geändert,
+abgemeldet, entfernt, oder das Event kostet jetzt Eintritt), verliert er seine Plätze in Turnieren
 in der Anmeldephase (Tokens erstattet; als Kapitän wird sein Team aufgelöst). Laufende und beendete
 Turniere bleiben unverändert, ebenso ausgeloste. Nimmst du die Auslosung zurück oder setzt das Turnier zurück,
 entfernt Respawn alle, die inzwischen nicht mehr teilnehmen dürfen.
@@ -170,7 +171,7 @@ Orga-Tisch, trägst du ihn unter der Karte **Teams** selbst ein – ohne „Nutz
   der du unter **Mitglied hinzufügen** die weiteren Mitglieder einträgst – ohne Team-Passwort. Das
   Team-Passwort entsteht trotzdem, damit weitere Mitglieder auch selbst beitreten können.
 
-Die Suche zeigt nur, wer auch selbst teilnehmen dürfte: Teilnehmer des Events mit Status *bezahlt* (Orga
+Die Suche zeigt nur, wer auch selbst teilnehmen dürfte: Teilnehmer des Events mit Status *bezahlt*, ohne Eintritt alle Angemeldeten (Orga
 nur, wenn das Event es erlaubt), nicht gesperrt, noch nicht im Turnier und mit genug freien Tokens – mit
 der Zahl der freien Tokens. Die Kosten werden wie bei der Anmeldung gebucht. Eintragen geht in der ganzen
 Anmeldephase, auch nach der Startzeit, solange das Turnier nicht gestartet ist. Ist **Max. Teams**

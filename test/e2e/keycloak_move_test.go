@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -59,17 +60,29 @@ func (interruption *keycloakInterruption) abortRequest(s *suite, method, pathSuf
 
 // abortRequestWhen ist abortRequest für einen Moment, den arm selbst einrichtet: Der Browser bricht ab, sobald es abort aufruft.
 func (s *suite) abortRequestWhen(sender *client, path string, form url.Values, arm func(abort func())) {
+	s.abortRequestFrom(sender, nextRegistrationAddress(), path, form, arm)
+}
+
+// abortRequestFrom wie abortRequestWhen, aber von der angegebenen Testadresse (für die Tests der Grenzen je Netz). Liefert den Status, den
+// die App noch geschrieben hat. header sind weitere Header, je Name und Wert.
+func (s *suite) abortRequestFrom(sender *client, address, path string, form url.Values, arm func(abort func()), header ...string) int {
 	requestContext, abort := context.WithCancel(context.Background())
 	defer abort()
 	request := httptest.NewRequestWithContext(requestContext, http.MethodPost, s.baseURL+path, strings.NewReader(form.Encode()))
+	request.RemoteAddr = net.JoinHostPort(address, "1234")
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	for index := 0; index+1 < len(header); index += 2 {
+		request.Header.Set(header[index], header[index+1])
+	}
 	if sender.httpClient.Jar != nil { // s.anonymous hat keinen
 		for _, cookie := range sender.httpClient.Jar.Cookies(request.URL) {
 			request.AddCookie(cookie)
 		}
 	}
 	arm(abort)
-	s.application.Handler.ServeHTTP(httptest.NewRecorder(), request)
+	recorder := httptest.NewRecorder()
+	s.application.Handler.ServeHTTP(recorder, request)
+	return recorder.Code
 }
 
 // checksDuring liefert das Ergebnis von action und wie oft Keycloak dabei ein Passwort geprüft hat: „401|2“.
@@ -498,5 +511,5 @@ func (s *suite) testPasswordHookLast(t *testing.T, fake *keycloaktest.Server, te
 		t.Fatalf("konto laden: %v", err)
 	}
 	s.check(t, "Passwort in Keycloak geändert: Beim Melden sind die Sitzungen beendet und die Kopie ist neu", "ok|0|true",
-		outcomeOf(changer.service.ChangePassword(context.Background(), user, password, "neuespw123", ""))+"|"+seen)
+		outcomeOf(changer.service.ChangePassword(context.Background(), user, credentials.CurrentPassword{Password: password}, "neuespw123", ""))+"|"+seen)
 }

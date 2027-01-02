@@ -22,7 +22,7 @@ kannst, kannst du auch in der App.
 
 Browser installieren eine Seite nur, wenn die Adresse mit **`https://`** beginnt. Steht in der Adressleiste
 `http://` (so laufen viele Lanpartys im lokalen Netz), gibt es keinen Installieren-Knopf – die Seite funktioniert
-dann ganz normal, nur eben als Seite im Browser. Als Lesezeichen auf dem Startbildschirm lässt sie sich trotzdem
+dann nur als Seite im Browser. Andere im selben Netz können dabei mitlesen: Nimm für Respawn ein Passwort, das du sonst nirgends benutzt. Als Lesezeichen auf dem Startbildschirm lässt sie sich trotzdem
 ablegen. Ob die Lanparty HTTPS anbietet, weiß die Orga; für sie steht die Einrichtung unter
 [HTTPS](../betrieb/https.md#respawn-als-app-ermöglichen).
 

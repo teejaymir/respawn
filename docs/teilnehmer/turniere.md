@@ -28,7 +28,7 @@ Auf der [Event-Seite](events.md) steht unter **Turniere** jedes Turnier mit Star
 
 ## Wer darf mitmachen?
 
-- Du brauchst beim Event den Status **bezahlt**. Mit Status **Orga** geht es nur, wenn die Orga das
+- Du brauchst beim Event den Status **bezahlt**. Ist der Eintritt frei, genügt **angemeldet**. Mit Status **Orga** geht es nur, wenn die Orga das
   für dieses Event erlaubt hat.
 - Du brauchst genug freie **Tokens** für die Kosten des Turniers.
 - Die Anmeldung schließt zur Startzeit, spätestens wenn die Orga das Turnier **auslost** (bzw. bei
@@ -102,7 +102,7 @@ Verlassen und auflösen kannst du dein Team immer.
 Ist die Anmeldung geschlossen (nach der Auslosung oder dem Start), steht dort nur: „Du bist dabei. Die
 Anmeldung ist geschlossen – zum Abmelden sprich die Orga an.“ Tokens gibt es nach dem Start nicht mehr
 zurück. Wer seinen Status *bezahlt* beim Event verliert, wird aus Turnieren in der Anmeldephase
-automatisch ausgetragen. War die Person Kapitän, löst sich ihr Team auf.
+automatisch ausgetragen, ebenso alle ohne Zahlung, wenn ein freies Event nachträglich Eintritt kostet. War die Person Kapitän, löst sich ihr Team auf.
 
 ## Turnierbaum und Tabellen lesen
 

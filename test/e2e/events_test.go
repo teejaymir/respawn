@@ -11,10 +11,11 @@ import (
 // createEvent legt wie newevent() der Bash-Suite als Orga ein Event vom 10. bis
 // 12.08.2030 an und liefert seine ID; fields sind weitere Formularwerte in der
 // Schreibweise von curl -d ("max_participants=10&min_age=0"). Auch Turniere nutzen das.
+// Ohne Angabe zum Eintritt kostet das Event 25 € (withEntryFee).
 func (s *suite) createEvent(t *testing.T, name, fields string) string {
 	t.Helper()
 	s.orgaClient.postHTMX(t, "/management/events",
-		curlForm(t, "name="+name+"&starts_at=2030-08-10T18:00&ends_at=2030-08-12T14:00&"+fields))
+		withEntryFee(curlForm(t, "name="+name+"&starts_at=2030-08-10T18:00&ends_at=2030-08-12T14:00&"+fields)))
 	return s.queryText(t, "SELECT id FROM events WHERE name=$1", name)
 }
 
@@ -42,13 +43,13 @@ func (s *suite) testEvents(t *testing.T) {
 	s.check(t, "Orga: Hauptmenü Verwaltung aktiv", "1", has(orga.get(t, "/management/events").Body, `href="/management" aria-current="page">Verwaltung</a>`))
 	s.check(t, "Orga: Verwaltungsmenü Events", "1", has(orga.get(t, "/management/events").Body, `href="/management/events"`))
 	s.check(t, "Formular", "200", orga.get(t, "/management/events/new").code())
-	page := orga.postHTMX(t, "/management/events", curlForm(t, "name=&starts_at=2030-05-10T18:00&ends_at=2030-05-10T17:00")).Body
+	page := orga.postHTMX(t, "/management/events", withEntryFee(curlForm(t, "name=&starts_at=2030-05-10T18:00&ends_at=2030-05-10T17:00"))).Body
 	s.check(t, "Anlegen: Name fehlt (HTMX)", "1", has(page, "Bitte einen Namen"))
 	s.check(t, "Anlegen: Ende vor Beginn", "1", has(page, "Ende muss nach dem Beginn"))
-	s.check(t, "Anlegen: Fehler HTMX 200", "200", orga.postHTMX(t, "/management/events", curlForm(t, "name=X&starts_at=&ends_at=")).code())
-	s.check(t, "Anlegen: Fehler ohne HTMX 422", "422", orga.post(t, "/management/events", curlForm(t, "name=X&starts_at=kaputt&ends_at=")).code())
+	s.check(t, "Anlegen: Fehler HTMX 200", "200", orga.postHTMX(t, "/management/events", withEntryFee(curlForm(t, "name=X&starts_at=&ends_at="))).code())
+	s.check(t, "Anlegen: Fehler ohne HTMX 422", "422", orga.post(t, "/management/events", withEntryFee(curlForm(t, "name=X&starts_at=kaputt&ends_at="))).code())
 	createRedirect := orga.postHTMX(t, "/management/events",
-		curlForm(t, "name=Respawn 2030&starts_at=2030-05-10T18:00&ends_at=2030-05-12T14:00&max_participants=2&max_tournament_tokens=10&min_age=18")).header("HX-Redirect")
+		withEntryFee(curlForm(t, "name=Respawn 2030&starts_at=2030-05-10T18:00&ends_at=2030-05-12T14:00&max_participants=2&max_tournament_tokens=10&min_age=18"))).header("HX-Redirect")
 	s.eventID = s.queryText(t, "SELECT id FROM events WHERE name='Respawn 2030'")
 	eventID := s.eventID
 	if eventID == "" {
@@ -58,11 +59,11 @@ func (s *suite) testEvents(t *testing.T) {
 	// Grundangaben für die Anlege-Fehler der Regeln ($EVBASE)
 	ruleTestBase := "name=Regeltest&starts_at=2030-06-10T18:00&ends_at=2030-06-12T14:00"
 	s.check(t, "Anlegen: Teilnehmerzahl fehlt", "1",
-		has(orga.postHTMX(t, "/management/events", curlForm(t, ruleTestBase+"&max_tournament_tokens=10&min_age=18")).Body, "Teilnehmerzahl von 1 bis 10000"))
+		has(orga.postHTMX(t, "/management/events", withEntryFee(curlForm(t, ruleTestBase+"&max_tournament_tokens=10&min_age=18"))).Body, "Teilnehmerzahl von 1 bis 10000"))
 	s.check(t, "Anlegen: Mindestalter zu hoch", "1",
-		has(orga.postHTMX(t, "/management/events", curlForm(t, ruleTestBase+"&max_participants=10&max_tournament_tokens=10&min_age=120")).Body, "Mindestalter von 0 bis 99"))
+		has(orga.postHTMX(t, "/management/events", withEntryFee(curlForm(t, ruleTestBase+"&max_participants=10&max_tournament_tokens=10&min_age=120"))).Body, "Mindestalter von 0 bis 99"))
 	s.check(t, "Anlegen: Anmeldebeginn nach dem Ende", "1",
-		has(orga.postHTMX(t, "/management/events", curlForm(t, ruleTestBase+"&max_participants=10&max_tournament_tokens=10&min_age=18&registration_opens_at=2030-07-01T00:00")).Body, "vor dem Ende des Events beginnen"))
+		has(orga.postHTMX(t, "/management/events", withEntryFee(curlForm(t, ruleTestBase+"&max_participants=10&max_tournament_tokens=10&min_age=18&registration_opens_at=2030-07-01T00:00"))).Body, "vor dem Ende des Events beginnen"))
 	s.check(t, "Regeln gespeichert", "2|18|true",
 		s.queryText(t, "SELECT max_participants||'|'||min_age||'|'||(registration_opens_at IS NULL) FROM events WHERE id=$1", eventID))
 	s.check(t, "Formular: Mindestalter vorbelegt", "1",
@@ -113,8 +114,8 @@ func (s *suite) testEvents(t *testing.T) {
 	s.check(t, "unbekanntes Event (Admin) 404", "404", orga.get(t, "/management/events/999999").code())
 
 	// ---------- Vergangene und laufende Events, Löschen ----------
-	pastEventID := s.queryText(t, "INSERT INTO events (name, starts_at, ends_at, max_participants, min_age) VALUES ('Respawn 2020', '2020-05-08 18:00+02', '2020-05-10 14:00+02', 50, 0) RETURNING id")
-	runningEventID := s.queryText(t, "INSERT INTO events (name, starts_at, ends_at, max_participants, min_age) VALUES ('Läuft-Party', now() - interval '1 hour', now() + interval '1 day', 50, 0) RETURNING id")
+	pastEventID := s.queryText(t, "INSERT INTO events (name, starts_at, ends_at, max_participants, min_age, entry_fee_cents) VALUES ('Respawn 2020', '2020-05-08 18:00+02', '2020-05-10 14:00+02', 50, 0, 2500) RETURNING id")
+	runningEventID := s.queryText(t, "INSERT INTO events (name, starts_at, ends_at, max_participants, min_age, entry_fee_cents) VALUES ('Läuft-Party', now() - interval '1 hour', now() + interval '1 day', 50, 0, 2500) RETURNING id")
 	s.check(t, "vergangenes: anmelden 409", "409", gast.post(t, "/events/"+pastEventID+"/attendance", nil).code())
 	s.check(t, "vergangenes: abmelden 409", "409", gast.deleteHTMX(t, "/events/"+pastEventID+"/attendance").code())
 	s.check(t, "vergangenes: nicht auf der Startseite", "0", has(anonymous.get(t, "/").Body, "Respawn 2020"))

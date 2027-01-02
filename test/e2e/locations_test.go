@@ -279,7 +279,7 @@ func (s *suite) testLocations(t *testing.T) {
 		has(page, "Dieser Sitzplan gehört nicht zur gewählten Location.")+"|"+has(page, `<option value="`+gymLocationID+`" selected>`)+"|"+has(page, `<option value="`+gymPlanID+`">Turnhallenplan`))
 	s.check(t, "Event: unbekannte Location → Fehler", "1",
 		has(orga.saveEvent(t, eventID, curlForm(t, eventForm+"&location_id=999999")).Body, "Diese Location gibt es nicht (mehr)."))
-	s.check(t, "Event: Fehler ohne HTMX 422", "422", orga.post(t, eventURL, curlForm(t, eventForm+"&location_id="+gymLocationID+"&seating_plan_id="+planID)).code())
+	s.check(t, "Event: Fehler ohne HTMX 422", "422", orga.post(t, eventURL, withEntryFee(curlForm(t, eventForm+"&location_id="+gymLocationID+"&seating_plan_id="+planID))).code())
 	s.check(t, "… nichts gespeichert", "||",
 		s.queryText(t, "SELECT coalesce(location_id::text,'')||'|'||coalesce(seating_plan_id::text,'')||'|' FROM events WHERE id=$1", eventID))
 	s.check(t, "Event mit Location + Plan speichern", eventURL,
@@ -352,7 +352,7 @@ func (s *suite) testLocations(t *testing.T) {
 			has(anonymous.get(t, "/events/"+eventID).Body, `event-card__location">Buergerhaus Musterstadt · Hauptstrasse 14, 49074 Osnabrueck</p>`)
 	}())
 	createRedirect = orga.postHTMX(t, "/management/events",
-		curlForm(t, "name=Turnhallenfest&starts_at=2030-09-10T18:00&ends_at=2030-09-11T14:00&max_participants=10&max_tournament_tokens=10&min_age=0&location_id="+gymLocationID+"&seating_plan_id=")).header("HX-Redirect")
+		withEntryFee(curlForm(t, "name=Turnhallenfest&starts_at=2030-09-10T18:00&ends_at=2030-09-11T14:00&max_participants=10&max_tournament_tokens=10&min_age=0&location_id="+gymLocationID+"&seating_plan_id="))).header("HX-Redirect")
 	gymEventID := s.queryText(t, "SELECT id FROM events WHERE name='Turnhallenfest'")
 	s.check(t, "Event anlegen mit Location ohne Plan", "/management/events/"+gymEventID+"|"+gymLocationID+"|",
 		createRedirect+"|"+s.queryText(t, "SELECT location_id||'|'||coalesce(seating_plan_id::text,'') FROM events WHERE id=$1", gymEventID))

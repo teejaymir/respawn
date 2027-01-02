@@ -43,7 +43,7 @@ func (s *suite) testEmailConfirmation(t *testing.T) {
 	defer fake.Close()
 
 	// mailForm schaltet den Mailserver auf den Fake; requiresConfirmation setzt den Schalter
-	// „Neue Konten müssen ihre E-Mail-Adresse bestätigen“
+	// „E-Mail-Adressen müssen bestätigt werden“
 	mailForm := func(isEnabled, requiresConfirmation bool) url.Values {
 		form := formValues("host", fake.Host(), "port", strconv.Itoa(fake.Port()), "encryption", "none",
 			"from_address", "respawn@respawn.test", "from_name", "Respawn E2E")
@@ -51,7 +51,7 @@ func (s *suite) testEmailConfirmation(t *testing.T) {
 			form.Set("is_enabled", "on")
 		}
 		if requiresConfirmation {
-			form.Set("requires_registration_confirmation", "on")
+			form.Set("requires_confirmed_addresses", "on")
 		}
 		return form
 	}
@@ -127,6 +127,7 @@ func (s *suite) testEmailConfirmation(t *testing.T) {
 	s.check(t, "Registrierung mit Pflicht: Seite „Bitte bestätige“ statt Anmeldung", "200|1|1|1",
 		registered.code()+"|"+has(registered.Body, "Bitte bestätige deine E-Mail-Adresse")+"|"+has(registered.Body, firstEmail)+"|"+
 			has(registered.Body, `action="/account/confirm-email/request"`))
+	s.check(t, "… noch keine Anmeldung, also kein bekanntes Gerät", "", setCookieOf(registered, knownDevicesCookieName))
 	s.check(t, "… nicht angemeldet", "1", has(first.get(t, "/account").redirectURL(), "/login"))
 	s.check(t, "… Konto gesperrt bis zur Bestätigung", "false|true", confirmationState(firstEmail))
 	firstID := userIDFor(firstEmail)
@@ -198,6 +199,8 @@ func (s *suite) testEmailConfirmation(t *testing.T) {
 	s.check(t, "Bestätigte Adresse: erneut senden 409", "409", first.postHTMX(t, "/account/confirm-email/resend", nil).code())
 
 	// ---------- Adresswechsel setzt zurück, „Bestätigung senden“, fremde Adresse ----------
+	// Ohne den Schalter gilt eine neue Adresse sofort, nur unbestätigt; mit ihm ist sie erst vorgemerkt (Bereich „Geänderte E-Mail-Adresse“)
+	admin.postHTMX(t, "/admin/settings/mail", mailForm(true, false))
 	const changedEmail = "bestaetigung1-neu@example.org"
 	changedForm := first.postHTMX(t, "/account/email", formValues("email", changedEmail, "email_confirm", changedEmail, "current_password", password))
 	s.check(t, "Adresse ändern", "200", changedForm.code())
@@ -227,6 +230,8 @@ func (s *suite) testEmailConfirmation(t *testing.T) {
 	s.check(t, "… POST ebenso, nichts bestätigt", "409|false",
 		anonymous.post(t, "/account/confirm-email", formValues("token", foreignToken)).code()+"|"+
 			s.queryText(t, "SELECT (email_confirmed_at IS NOT NULL)::text FROM users WHERE id = $1", firstID))
+
+	admin.postHTMX(t, "/admin/settings/mail", mailForm(true, true))
 
 	// ---------- Grenzen ----------
 	// Die letzte Mail fünf Minuten zurückdatieren: dann geht die nächste
@@ -402,7 +407,7 @@ func (s *suite) testEmailConfirmation(t *testing.T) {
 	admin.postHTMX(t, "/admin/settings/mail", mailForm(false, false))
 	admin.postHTMX(t, "/admin/settings/appearance/public-url", formValues("public_url", discordPublicURL))
 	s.check(t, "… Mailserver aus, Schalter aus", "false|false",
-		s.queryText(t, "SELECT is_enabled::text||'|'||requires_registration_confirmation::text FROM mail_settings WHERE id=1"))
+		s.queryText(t, "SELECT is_enabled::text||'|'||requires_confirmed_addresses::text FROM mail_settings WHERE id=1"))
 }
 
 // checkEmailFormButtons prüft „E-Mail ändern“ bei unbestätigter Adresse und eingeschaltetem Mailserver; changedForm ist die
